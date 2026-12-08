@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-available-years"
+description = "Enables the available_years command without any pre-configured scope."
+commands.allow = ["available_years"]
+
+[[permission]]
+identifier = "deny-available-years"
+description = "Denies the available_years command without any pre-configured scope."
+commands.deny = ["available_years"]

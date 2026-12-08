@@ -40,7 +40,10 @@ pub fn edited_summary(versions: &[String], at: DateTime<Utc>) -> Vec<u8> {
         .map(|(i, text)| {
             let mut e = Dictionary::new();
             // Seconds since 2001, stored as a real (as Messages does).
-            e.insert("d".into(), Value::Real((at.timestamp() - MESSAGES_EPOCH + i as i64 * 30) as f64));
+            e.insert(
+                "d".into(),
+                Value::Real((at.timestamp() - MESSAGES_EPOCH + i as i64 * 30) as f64),
+            );
             e.insert("t".into(), Value::Data(typedstream::encode(text)));
             Value::Dictionary(e)
         })
@@ -48,7 +51,10 @@ pub fn edited_summary(versions: &[String], at: DateTime<Utc>) -> Vec<u8> {
     let mut ec = Dictionary::new();
     ec.insert("0".into(), Value::Array(events));
     let mut root = Dictionary::new();
-    root.insert("otr".into(), part_map(versions.last().map_or(0, String::len)));
+    root.insert(
+        "otr".into(),
+        part_map(versions.last().map_or(0, String::len)),
+    );
     root.insert("ec".into(), Value::Dictionary(ec));
     plist_bytes(&Value::Dictionary(root))
 }
@@ -71,7 +77,9 @@ pub fn write_db(story: &Story, path: &Path) -> Result<(), Box<dyn std::error::Er
     conn.execute_batch(SCHEMA)?;
     let tx = conn.transaction()?;
     {
-        let mut h = tx.prepare("INSERT INTO handle (ROWID, id, country, service) VALUES (?1, ?2, 'us', ?3)")?;
+        let mut h = tx.prepare(
+            "INSERT INTO handle (ROWID, id, country, service) VALUES (?1, ?2, 'us', ?3)",
+        )?;
         for row in &story.handles {
             h.execute(params![row.rowid, row.id, row.service])?;
         }
@@ -79,7 +87,8 @@ pub fn write_db(story: &Story, path: &Path) -> Result<(), Box<dyn std::error::Er
             "INSERT INTO chat (ROWID, guid, style, state, account_id, chat_identifier, service_name, display_name, group_id)
              VALUES (?1, ?2, ?3, 3, 'synthetic-account', ?4, ?5, ?6, ?7)",
         )?;
-        let mut ch = tx.prepare("INSERT INTO chat_handle_join (chat_id, handle_id) VALUES (?1, ?2)")?;
+        let mut ch =
+            tx.prepare("INSERT INTO chat_handle_join (chat_id, handle_id) VALUES (?1, ?2)")?;
         for chat in &story.chats {
             let style = if chat.is_group { 43 } else { 45 };
             c.execute(params![
@@ -105,12 +114,16 @@ pub fn write_db(story: &Story, path: &Path) -> Result<(), Box<dyn std::error::Er
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?9, 1, 1, ?11, ?12, ?13, ?14, ?15, ?16,
                 ?17, ?18, ?19, ?20, ?21, ?22, 1)",
         )?;
-        let mut cm = tx.prepare("INSERT INTO chat_message_join (chat_id, message_id, message_date) VALUES (?1, ?2, ?3)")?;
+        let mut cm = tx.prepare(
+            "INSERT INTO chat_message_join (chat_id, message_id, message_date) VALUES (?1, ?2, ?3)",
+        )?;
         let mut a = tx.prepare(
             "INSERT INTO attachment (ROWID, guid, filename, uti, mime_type, transfer_name, total_bytes, is_outgoing)
              VALUES (?1, ?2, ?3, 'public.jpeg', 'image/jpeg', ?4, 245760, ?5)",
         )?;
-        let mut ma = tx.prepare("INSERT INTO message_attachment_join (message_id, attachment_id) VALUES (?1, ?2)")?;
+        let mut ma = tx.prepare(
+            "INSERT INTO message_attachment_join (message_id, attachment_id) VALUES (?1, ?2)",
+        )?;
 
         let mut attachment_id = 0i64;
         for (i, row) in story.rows.iter().enumerate() {

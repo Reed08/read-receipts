@@ -186,8 +186,20 @@ mod tests {
         let ds = b.build();
         let (_, ids) = people_table(&ds);
         let r = reply_speed(&analyze(&ds), &ids).unwrap();
-        assert_eq!(r.fastest, PersonReply { person_id: ids.p(0), median_sec: 30 });
-        assert_eq!(r.slowest, PersonReply { person_id: ids.p(2), median_sec: 3000 });
+        assert_eq!(
+            r.fastest,
+            PersonReply {
+                person_id: ids.p(0),
+                median_sec: 30
+            }
+        );
+        assert_eq!(
+            r.slowest,
+            PersonReply {
+                person_id: ids.p(2),
+                median_sec: 3000
+            }
+        );
         assert_eq!(r.my_median_sec, None);
     }
 

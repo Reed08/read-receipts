@@ -114,7 +114,10 @@ mod tests {
             family_name: Some("Quinn".into()),
             ..Default::default()
         };
-        assert_eq!(c.names(), Some(("Avery Quinn".into(), Some("Avery".into()))));
+        assert_eq!(
+            c.names(),
+            Some(("Avery Quinn".into(), Some("Avery".into())))
+        );
         c.nickname = Some("Ave".into());
         assert_eq!(c.names(), Some(("Avery Quinn".into(), Some("Ave".into()))));
         let n = ContactCard {

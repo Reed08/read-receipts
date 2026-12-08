@@ -154,8 +154,8 @@ pub fn glow_up(ds: &Dataset, ctx: &EngineContext, ids: &Ids) -> Option<GlowUp> {
 
 #[cfg(test)]
 mod tests {
-    use super::super::testkit::*;
     use super::super::people_table;
+    use super::super::testkit::*;
     use super::*;
 
     fn burst(b: &mut Builder, month: u32, p: PersonIdx, n: u32) {
@@ -167,7 +167,16 @@ mod tests {
     #[test]
     fn ranks_top_five_and_decoys() {
         let mut b = Builder::new(8);
-        for (p, n) in [(0, 30), (1, 90), (2, 60), (3, 50), (4, 40), (5, 25), (6, 21), (7, 5)] {
+        for (p, n) in [
+            (0, 30),
+            (1, 90),
+            (2, 60),
+            (3, 50),
+            (4, 40),
+            (5, 25),
+            (6, 21),
+            (7, 5),
+        ] {
             burst(&mut b, 3, p, n);
         }
         // Group messages don't count toward the top 5.
@@ -214,7 +223,13 @@ mod tests {
         let (_, ids) = people_table(&ds);
         let r = monthly_race(&ds, &ctx(), &ids).unwrap();
         assert_eq!(r.months.len(), 12);
-        let p0 = |m: usize| r.months[m].iter().find(|e| e.person_id == ids.p(0)).unwrap().cumulative;
+        let p0 = |m: usize| {
+            r.months[m]
+                .iter()
+                .find(|e| e.person_id == ids.p(0))
+                .unwrap()
+                .cumulative
+        };
         assert_eq!((p0(0), p0(1), p0(2), p0(11)), (10, 10, 15, 15));
     }
 

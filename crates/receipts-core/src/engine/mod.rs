@@ -110,7 +110,9 @@ pub fn compute(ds: &Dataset, ctx: &EngineContext) -> WrappedStats {
         meta: Meta {
             year: ctx.year,
             tz: ctx.tz.clone(),
-            generated_at: ctx.generated_at.to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
+            generated_at: ctx
+                .generated_at
+                .to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
             is_partial_year: ctx.is_partial(),
             range_start: ctx.range_start.to_string(),
             range_end: ctx.range_end.to_string(),
@@ -132,7 +134,10 @@ pub fn compute(ds: &Dataset, ctx: &EngineContext) -> WrappedStats {
         reactions,
         personality,
         streak: days::streak(ds, &ids),
-        signature_phrase: ctx.include_text.then(|| text_stats::signature_phrase(ds)).flatten(),
+        signature_phrase: ctx
+            .include_text
+            .then(|| text_stats::signature_phrase(ds))
+            .flatten(),
         smashes: ctx.include_text.then(|| text_stats::smashes(ds)).flatten(),
         who_said_it: ctx
             .include_text
@@ -162,8 +167,11 @@ fn people_table(ds: &Dataset) -> (Vec<Person>, Ids) {
     }
     let mut order: Vec<(PersonIdx, u32)> = counts.into_iter().collect();
     order.sort_by(|a, b| {
-        b.1.cmp(&a.1)
-            .then_with(|| ds.people[a.0 as usize].key.cmp(&ds.people[b.0 as usize].key))
+        b.1.cmp(&a.1).then_with(|| {
+            ds.people[a.0 as usize]
+                .key
+                .cmp(&ds.people[b.0 as usize].key)
+        })
     });
     let mut person = HashMap::new();
     let mut people = Vec::with_capacity(order.len());
@@ -238,7 +246,9 @@ pub(crate) mod testkit {
     use chrono::{NaiveDate, NaiveDateTime, TimeZone, Utc};
 
     use super::EngineContext;
-    use crate::norm::{ChatInfo, Dataset, MsgKind, NormMsg, PersonIdx, PersonInfo, Reaction, ReactionKind};
+    use crate::norm::{
+        ChatInfo, Dataset, MsgKind, NormMsg, PersonIdx, PersonInfo, Reaction, ReactionKind,
+    };
 
     pub fn ctx() -> EngineContext {
         EngineContext::new(
@@ -302,7 +312,15 @@ pub(crate) mod testkit {
             self.ds.chats.len() as u32 - 1
         }
 
-        fn push(&mut self, t: NaiveDateTime, from_me: bool, person: Option<PersonIdx>, chat: u32, kind: MsgKind, text: &str) {
+        fn push(
+            &mut self,
+            t: NaiveDateTime,
+            from_me: bool,
+            person: Option<PersonIdx>,
+            chat: u32,
+            kind: MsgKind,
+            text: &str,
+        ) {
             assert!(person.is_none_or(|p| p < self.n_people));
             let is_group = self.ds.chats[chat as usize].is_group;
             self.ds.msgs.push(NormMsg {
@@ -318,19 +336,55 @@ pub(crate) mod testkit {
         }
 
         /// 1:1 message with person `p`.
-        pub fn dm(&mut self, t: NaiveDateTime, p: PersonIdx, from_me: bool, text: &str) -> &mut Self {
-            self.push(t, from_me, Some(p), p, MsgKind::Message { has_attachment: false }, text);
+        pub fn dm(
+            &mut self,
+            t: NaiveDateTime,
+            p: PersonIdx,
+            from_me: bool,
+            text: &str,
+        ) -> &mut Self {
+            self.push(
+                t,
+                from_me,
+                Some(p),
+                p,
+                MsgKind::Message {
+                    has_attachment: false,
+                },
+                text,
+            );
             self
         }
 
         /// Group message; `sender = None` is me.
-        pub fn gm(&mut self, t: NaiveDateTime, chat: u32, sender: Option<PersonIdx>, text: &str) -> &mut Self {
-            self.push(t, sender.is_none(), sender, chat, MsgKind::Message { has_attachment: false }, text);
+        pub fn gm(
+            &mut self,
+            t: NaiveDateTime,
+            chat: u32,
+            sender: Option<PersonIdx>,
+            text: &str,
+        ) -> &mut Self {
+            self.push(
+                t,
+                sender.is_none(),
+                sender,
+                chat,
+                MsgKind::Message {
+                    has_attachment: false,
+                },
+                text,
+            );
             self
         }
 
         /// Tapback in the 1:1 chat with `p`.
-        pub fn tap(&mut self, t: NaiveDateTime, p: PersonIdx, from_me: bool, kind: ReactionKind) -> &mut Self {
+        pub fn tap(
+            &mut self,
+            t: NaiveDateTime,
+            p: PersonIdx,
+            from_me: bool,
+            kind: ReactionKind,
+        ) -> &mut Self {
             let r = Reaction {
                 kind,
                 target_from_me: Some(!from_me),
@@ -364,7 +418,10 @@ mod tests {
         let c = EngineContext::new(2025, tz, now, false, false);
         assert!(!c.is_partial());
         assert_eq!(c.days_in_range(), 365);
-        assert_eq!(EngineContext::new(2024, tz, now, false, false).days_in_year(), 366);
+        assert_eq!(
+            EngineContext::new(2024, tz, now, false, false).days_in_year(),
+            366
+        );
     }
 
     use chrono::TimeZone;
@@ -376,7 +433,12 @@ mod tests {
             .dm(at(1, 1, 10, 1, 0), 2, false, "hi")
             .dm(at(1, 2, 10, 0, 0), 2, false, "yo")
             .dm(at(1, 3, 10, 0, 0), 0, true, "👍🏽")
-            .tap(at(1, 3, 10, 1, 0), 0, false, crate::norm::ReactionKind::Love);
+            .tap(
+                at(1, 3, 10, 1, 0),
+                0,
+                false,
+                crate::norm::ReactionKind::Love,
+            );
         let ds = b.build();
         let s = compute(&ds, &ctx());
         assert_eq!(s.totals.sent, 2);

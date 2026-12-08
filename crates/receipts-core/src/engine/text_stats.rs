@@ -53,9 +53,9 @@ pub fn signature_phrase(ds: &Dataset) -> Option<SignaturePhrase> {
             continue;
         }
         let n = phrase.split(' ').count();
-        let better = best.as_ref().is_none_or(|b| {
-            ratio > b.0 || ratio == b.0 && (n > b.1 || n == b.1 && *phrase < b.2)
-        });
+        let better = best
+            .as_ref()
+            .is_none_or(|b| ratio > b.0 || ratio == b.0 && (n > b.1 || n == b.1 && *phrase < b.2));
         if better {
             best = Some((ratio, n, phrase.clone(), count));
         }
@@ -119,7 +119,8 @@ pub fn who_said_it(ds: &Dataset, ids: &Ids) -> Option<Vec<WhoSaidIt>> {
             .entry(key)
             .or_default()
             .insert((!m.from_me).then_some(m.person).flatten());
-        if !m.from_me && !m.is_group
+        if !m.from_me
+            && !m.is_group
             && let Some(p) = m.person
         {
             *received.entry(p).or_default() += 1;
@@ -137,7 +138,11 @@ pub fn who_said_it(ds: &Dataset, ids: &Ids) -> Option<Vec<WhoSaidIt>> {
 
     // Each person's best candidate quote (smallest hash = a stable shuffle).
     let mut pick: BTreeMap<PersonId, (u64, String)> = BTreeMap::new();
-    for m in ds.msgs.iter().filter(|m| m.is_message() && !m.from_me && !m.is_group) {
+    for m in ds
+        .msgs
+        .iter()
+        .filter(|m| m.is_message() && !m.from_me && !m.is_group)
+    {
         let Some(p) = m.person else { continue };
         let Some(&(_, id, _)) = top.iter().find(|t| t.2 == p) else {
             continue;
@@ -162,9 +167,8 @@ pub fn who_said_it(ds: &Dataset, ids: &Ids) -> Option<Vec<WhoSaidIt>> {
         .enumerate()
         .filter_map(|(i, id)| {
             let (h, phrase) = pick.get(id)?;
-            let mut choices: Vec<PersonId> = (0..CHOICES)
-                .map(|k| order[(i + k) % order.len()])
-                .collect();
+            let mut choices: Vec<PersonId> =
+                (0..CHOICES).map(|k| order[(i + k) % order.len()]).collect();
             choices.rotate_left((*h % CHOICES as u64) as usize);
             Some(WhoSaidIt {
                 phrase: phrase.clone(),
@@ -191,7 +195,16 @@ mod tests {
             b.dm(t(0), 0, true, "ok see you later")
                 .dm(t(1), 0, false, "ok see you later")
                 .dm(t(2), 1, false, "sounds good see you")
-                .dm(t(3), 1, true, if i < 8 { "that's so real" } else { "sounds good" });
+                .dm(
+                    t(3),
+                    1,
+                    true,
+                    if i < 8 {
+                        "that's so real"
+                    } else {
+                        "sounds good"
+                    },
+                );
         }
         let s = signature_phrase(&b.build()).unwrap();
         assert_eq!(s.phrase, "that's so real");
@@ -216,9 +229,19 @@ mod tests {
         let mut b = Builder::new(4);
         for p in 0..4u32 {
             for d in 0..(10 - p) {
-                b.dm(at(2, 1 + d, 9, p, 0), p, false, "shared line said by everyone here");
+                b.dm(
+                    at(2, 1 + d, 9, p, 0),
+                    p,
+                    false,
+                    "shared line said by everyone here",
+                );
             }
-            b.dm(at(3, 1, 9, p, 0), p, false, &format!("only person {p} would ever say this"));
+            b.dm(
+                at(3, 1, 9, p, 0),
+                p,
+                false,
+                &format!("only person {p} would ever say this"),
+            );
             b.dm(at(3, 2, 9, p, 0), p, false, "short");
             b.dm(at(3, 3, 9, p, 0), p, false, "my code is 123456 ok thanks");
         }
@@ -230,7 +253,13 @@ mod tests {
             assert!(item.phrase.starts_with("only person"));
             assert_eq!(item.choices.len(), 3);
             assert!(item.choices.contains(&item.answer_id));
-            let p = item.phrase.split(' ').nth(2).unwrap().parse::<u32>().unwrap();
+            let p = item
+                .phrase
+                .split(' ')
+                .nth(2)
+                .unwrap()
+                .parse::<u32>()
+                .unwrap();
             assert_eq!(item.answer_id, ids.p(p));
         }
         assert!(!quotable("see https://example.com now please"));

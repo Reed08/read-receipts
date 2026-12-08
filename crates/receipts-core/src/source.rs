@@ -11,12 +11,8 @@ use imessage_database::{
     message_types::variants::{Tapback, TapbackAction, Variant},
     rusqlite::Connection,
     tables::{
-        capabilities::Capabilities,
-        chat::Chat,
-        chat_handle::ChatToHandle,
-        handle::Handle,
-        messages::Message,
-        table::get_connection,
+        capabilities::Capabilities, chat::Chat, chat_handle::ChatToHandle, handle::Handle,
+        messages::Message, table::get_connection,
     },
     util::{
         dates::{MESSAGES_EPOCH_UNIX_SECS, TIMESTAMP_FACTOR, to_utc},
@@ -28,7 +24,9 @@ use phonenumber::country;
 use crate::contacts::ContactCard;
 use crate::engine::text;
 use crate::guard;
-use crate::norm::{ChatIdx, ChatInfo, Dataset, MsgKind, NormMsg, PersonIdx, Reaction, ReactionKind};
+use crate::norm::{
+    ChatIdx, ChatInfo, Dataset, MsgKind, NormMsg, PersonIdx, Reaction, ReactionKind,
+};
 use crate::people::{self, Resolution};
 use crate::stats::Progress;
 
@@ -228,7 +226,9 @@ fn build_chats(db: &Db, res: &Resolution) -> Result<Chats, SourceError> {
     let mut rowids: Vec<i32> = chat_rows.keys().copied().collect();
     rowids.sort_unstable();
     for rowid in rowids {
-        let Some(&d) = dedup.get(&rowid) else { continue };
+        let Some(&d) = dedup.get(&rowid) else {
+            continue;
+        };
         let set = members_of.entry(d).or_default();
         for h in participants.get(&rowid).into_iter().flatten() {
             if let Some(&p) = res.handle_person.get(h) {
@@ -270,14 +270,17 @@ pub fn load(
     let chats = build_chats(db, &res)?;
 
     // Query a day of slack on each side; the exact local-year filter is below.
-    let start = NaiveDate::from_ymd_opt(opts.year, 1, 1).ok_or(SourceError::Unsupported(
-        "year out of range".into(),
-    ))?;
+    let start = NaiveDate::from_ymd_opt(opts.year, 1, 1)
+        .ok_or(SourceError::Unsupported("year out of range".into()))?;
     let end = NaiveDate::from_ymd_opt(opts.year + 1, 1, 1)
         .ok_or(SourceError::Unsupported("year out of range".into()))?;
     let ctx = QueryContext {
-        start: Some(raw_timestamp(local_midnight(&opts.tz, start) - chrono::Duration::days(1))),
-        end: Some(raw_timestamp(local_midnight(&opts.tz, end) + chrono::Duration::days(1))),
+        start: Some(raw_timestamp(
+            local_midnight(&opts.tz, start) - chrono::Duration::days(1),
+        )),
+        end: Some(raw_timestamp(
+            local_midnight(&opts.tz, end) + chrono::Duration::days(1),
+        )),
         ..QueryContext::default()
     };
     // Skip the reply-count subquery, the recently-deleted join and filter
@@ -386,7 +389,12 @@ pub fn load(
         chats: chats.infos,
     };
     apply_exclusions(&mut ds, opts.excluded_people);
-    tracing::info!(messages = ds.msgs.len(), people = ds.people.len(), chats = ds.chats.len(), "loaded");
+    tracing::info!(
+        messages = ds.msgs.len(),
+        people = ds.people.len(),
+        chats = ds.chats.len(),
+        "loaded"
+    );
     Ok(ds)
 }
 
@@ -409,7 +417,8 @@ pub fn apply_exclusions(ds: &mut Dataset, excluded_keys: &[String]) {
     let chats = &ds.chats;
     ds.msgs.retain(|m| {
         let info = &chats[m.chat as usize];
-        let excluded_one_to_one = !info.is_group && info.members.iter().any(|p| excluded.contains(p));
+        let excluded_one_to_one =
+            !info.is_group && info.members.iter().any(|p| excluded.contains(p));
         let excluded_sender = m.person.is_some_and(|p| excluded.contains(&p)) && !m.from_me;
         chat_has_mine.contains(&m.chat) && !excluded_one_to_one && !excluded_sender
     });
@@ -440,7 +449,13 @@ mod tests {
         }
     }
 
-    fn tap(t: i64, sender: Option<PersonIdx>, target: &str, kind: ReactionKind, added: bool) -> TapEvent {
+    fn tap(
+        t: i64,
+        sender: Option<PersonIdx>,
+        target: &str,
+        kind: ReactionKind,
+        added: bool,
+    ) -> TapEvent {
         TapEvent {
             msg: msg(t, sender.is_none(), sender, 0),
             sender,
@@ -485,10 +500,26 @@ mod tests {
         let mut ds = Dataset {
             people: vec![person("+1"), person("+2"), person("+3")],
             chats: vec![
-                ChatInfo { is_group: false, members: vec![0], name: None },
-                ChatInfo { is_group: false, members: vec![1], name: None },
-                ChatInfo { is_group: true, members: vec![0, 2], name: None },
-                ChatInfo { is_group: false, members: vec![2], name: None },
+                ChatInfo {
+                    is_group: false,
+                    members: vec![0],
+                    name: None,
+                },
+                ChatInfo {
+                    is_group: false,
+                    members: vec![1],
+                    name: None,
+                },
+                ChatInfo {
+                    is_group: true,
+                    members: vec![0, 2],
+                    name: None,
+                },
+                ChatInfo {
+                    is_group: false,
+                    members: vec![2],
+                    name: None,
+                },
             ],
             msgs: vec![
                 msg(1, true, Some(0), 0),

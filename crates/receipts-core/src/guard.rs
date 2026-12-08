@@ -9,9 +9,7 @@ pub const ENV_ALLOW_REAL: &str = "IMW_ALLOW_REAL_DATA";
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum GuardError {
-    #[error(
-        "debug builds don't read real Messages or Contacts data; set IMW_DB_PATH to a fixture"
-    )]
+    #[error("debug builds don't read real Messages or Contacts data; set IMW_DB_PATH to a fixture")]
     RealDataBlocked,
     #[error("could not find the home directory")]
     NoHome,
@@ -86,8 +84,12 @@ mod tests {
 
     #[test]
     fn spots_real_paths() {
-        assert!(is_real_data_path(Path::new("/Users/x/Library/Messages/chat.db")));
-        assert!(is_real_data_path(Path::new("~/library/messages/chat.db-wal")));
+        assert!(is_real_data_path(Path::new(
+            "/Users/x/Library/Messages/chat.db"
+        )));
+        assert!(is_real_data_path(Path::new(
+            "~/library/messages/chat.db-wal"
+        )));
         assert!(is_real_data_path(Path::new(
             "/Users/x/Library/Application Support/AddressBook/Sources/a.abcddb"
         )));
@@ -98,9 +100,15 @@ mod tests {
     #[test]
     fn blocks_without_opt_in() {
         let real = Path::new("/Users/x/Library/Messages/chat.db");
-        assert_eq!(check_path_with(real, false), Err(GuardError::RealDataBlocked));
+        assert_eq!(
+            check_path_with(real, false),
+            Err(GuardError::RealDataBlocked)
+        );
         assert_eq!(check_path_with(real, true), Ok(()));
-        assert_eq!(check_path_with(Path::new("fixtures/synthetic.db"), false), Ok(()));
+        assert_eq!(
+            check_path_with(Path::new("fixtures/synthetic.db"), false),
+            Ok(())
+        );
     }
 
     #[test]

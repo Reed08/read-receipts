@@ -24,7 +24,11 @@ fn db_with(rows: &[(Option<&str>, Option<Vec<u8>>)]) -> Connection {
             params![rowid, format!("00000000-0000-4000-8000-{rowid:012}"), text, body, date + rowid],
         )
         .unwrap();
-        conn.execute("INSERT INTO chat_message_join VALUES (1, ?1, 0)", params![rowid]).unwrap();
+        conn.execute(
+            "INSERT INTO chat_message_join VALUES (1, ?1, 0)",
+            params![rowid],
+        )
+        .unwrap();
     }
     conn
 }
@@ -71,12 +75,23 @@ fn edits_and_unsends_parse() {
     ]);
     let edited = write::edited_summary(&["first typo".into(), "final".into()], at);
     let date = write::raw(at) + 60_000_000_000;
-    conn.execute("UPDATE message SET date_edited = ?1, message_summary_info = ?2 WHERE ROWID = 1", params![date, edited]).unwrap();
-    conn.execute("UPDATE message SET date_edited = ?1, message_summary_info = ?2 WHERE ROWID = 2", params![date, write::unsent_summary()]).unwrap();
+    conn.execute(
+        "UPDATE message SET date_edited = ?1, message_summary_info = ?2 WHERE ROWID = 1",
+        params![date, edited],
+    )
+    .unwrap();
+    conn.execute(
+        "UPDATE message SET date_edited = ?1, message_summary_info = ?2 WHERE ROWID = 2",
+        params![date, write::unsent_summary()],
+    )
+    .unwrap();
     let caps = Capabilities::determine(&conn).unwrap();
     let ctx = QueryContext::default();
     let mut stmt = Message::stream_rows(&conn, &caps, &ctx).unwrap();
-    let rows: Vec<Message> = Message::rows(&mut stmt, []).unwrap().map(Result::unwrap).collect();
+    let rows: Vec<Message> = Message::rows(&mut stmt, [])
+        .unwrap()
+        .map(Result::unwrap)
+        .collect();
     assert!(matches!(rows[0].variant(), Variant::Edited));
     assert_eq!(rows[0].edited_parts.as_ref().unwrap().parts.len(), 1);
     assert_eq!(rows[0].text.as_deref(), Some("final"));
@@ -95,7 +110,9 @@ fn generated_database_reads_back() {
     let dir = std::env::temp_dir().join(format!("synth-roundtrip-{}", std::process::id()));
     let expected = synth_db::generate(&dir).unwrap();
     let conn = imessage_database::tables::table::get_connection(&dir.join("synthetic.db")).unwrap();
-    let caps = Capabilities::determine(&conn).unwrap().without_derived_features();
+    let caps = Capabilities::determine(&conn)
+        .unwrap()
+        .without_derived_features();
     let ctx = QueryContext::default();
     let mut stmt = Message::stream_rows(&conn, &caps, &ctx).unwrap();
     let (mut rows, mut edited, mut unsent, mut tapbacks, mut decoded) = (0, 0, 0, 0, 0);

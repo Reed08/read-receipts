@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-log-smoke"
+description = "Enables the log_smoke command without any pre-configured scope."
+commands.allow = ["log_smoke"]
+
+[[permission]]
+identifier = "deny-log-smoke"
+description = "Denies the log_smoke command without any pre-configured scope."
+commands.deny = ["log_smoke"]

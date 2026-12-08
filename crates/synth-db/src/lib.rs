@@ -129,7 +129,13 @@ pub fn generate(dir: &Path) -> Result<Expected, Box<dyn std::error::Error>> {
     story.check_conversation_gaps()?;
     write::write_db(&story, &dir.join("synthetic.db"))?;
     let expected = story.expected();
-    std::fs::write(dir.join("expected.json"), serde_json::to_string_pretty(&expected)? + "\n")?;
-    std::fs::write(dir.join("contacts.json"), serde_json::to_string_pretty(&story.contacts())? + "\n")?;
+    std::fs::write(
+        dir.join("expected.json"),
+        serde_json::to_string_pretty(&expected)? + "\n",
+    )?;
+    std::fs::write(
+        dir.join("contacts.json"),
+        serde_json::to_string_pretty(&story.contacts())? + "\n",
+    )?;
     Ok(expected)
 }

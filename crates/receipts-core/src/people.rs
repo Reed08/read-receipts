@@ -104,10 +104,7 @@ pub fn initials(name: &str) -> String {
     match letters.as_slice() {
         [] => "#".to_owned(),
         [one] => one.to_uppercase().collect(),
-        [first, .., last] => first
-            .to_uppercase()
-            .chain(last.to_uppercase())
-            .collect(),
+        [first, .., last] => first.to_uppercase().chain(last.to_uppercase()).collect(),
     }
 }
 
@@ -168,7 +165,10 @@ pub fn resolve_people(
         match kind.key() {
             Some(k) => {
                 let g = handle_groups[&h.rowid];
-                keys_by_group.entry(g).or_default().push((h.rowid, k.to_owned()));
+                keys_by_group
+                    .entry(g)
+                    .or_default()
+                    .push((h.rowid, k.to_owned()));
             }
             None => excluded_handles.push(h.rowid),
         }
@@ -233,11 +233,16 @@ mod tests {
         assert!(matches!(p("+12015550142"), HandleKind::Phone(k) if k == "+12015550142"));
         assert!(matches!(p("(201) 555-0142"), HandleKind::Phone(k) if k == "+12015550142"));
         assert!(matches!(p("2015550142"), HandleKind::Phone(k) if k == "+12015550142"));
-        assert!(matches!(p(" Jordan@Example.com "), HandleKind::Email(k) if k == "jordan@example.com"));
+        assert!(
+            matches!(p(" Jordan@Example.com "), HandleKind::Email(k) if k == "jordan@example.com")
+        );
         assert!(matches!(p("262966"), HandleKind::ShortCode));
         assert!(matches!(p("72975"), HandleKind::ShortCode));
         assert!(matches!(p("urn:biz:1234-abcd"), HandleKind::Business));
-        assert!(matches!(p("no-reply@shop.example.com"), HandleKind::Business));
+        assert!(matches!(
+            p("no-reply@shop.example.com"),
+            HandleKind::Business
+        ));
         assert!(matches!(p("+442071838750"), HandleKind::Phone(k) if k == "+442071838750"));
     }
 

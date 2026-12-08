@@ -1,0 +1,37 @@
+{
+  "name": "read-receipts",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Your year in texts, wrapped up. A local-only recap of your iMessages.",
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "dev:web": "vite --open",
+    "build": "vite build",
+    "preview": "vite preview",
+    "check": "svelte-check --tsconfig ./tsconfig.app.json --fail-on-warnings && tsc -p tsconfig.node.json",
+    "test": "vitest run",
+    "tauri": "tauri",
+    "synth": "cargo run -q --release -p synth-db -- fixtures && UPDATE_DEMO=1 cargo test -q -p receipts-core --test synthetic demo_stats",
+    "gen:types": "UPDATE_TYPES=1 cargo test -q -p receipts-core --test types_ts",
+    "lint:rs": "cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings",
+    "verify": "pnpm check && pnpm test && pnpm lint:rs && cargo test --workspace && pnpm build && pnpm tauri build --no-bundle"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "2.13.0",
+    "mediabunny": "1.66.5"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "@tauri-apps/cli": "2.13.0",
+    "@tsconfig/svelte": "^5.0.9",
+    "@types/node": "^26.6.6",
+    "svelte": "^5.60.2",
+    "svelte-check": "^4.7.9",
+    "typescript": "~6.0.3",
+    "vite": "8.4.1",
+    "vitest": "^5.1.2"
+  },
+  "packageManager": "pnpm@12.26.0"
+}

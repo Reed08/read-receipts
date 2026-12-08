@@ -1,0 +1,16 @@
+[package]
+name = "receipts-macos"
+description = "macOS Contacts (CNContactStore) provider for Read Receipts."
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+receipts-core = { path = "../receipts-core" }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-foundation = "0.3"
+objc2-contacts = "0.3"
+block2 = "0.6"

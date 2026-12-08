@@ -82,13 +82,30 @@ fn planted_facts() {
     assert_eq!(s.totals.received, e.received);
     assert_eq!(s.people.len() as u32, e.people_count);
     for key in &e.excluded_keys {
-        assert!(s.people.iter().all(|p| &p.key != key), "{key} should be excluded");
+        assert!(
+            s.people.iter().all(|p| &p.key != key),
+            "{key} should be excluded"
+        );
     }
-    let merged = s.people.iter().find(|p| p.display_name == e.merged.display_name).unwrap();
+    let merged = s
+        .people
+        .iter()
+        .find(|p| p.display_name == e.merged.display_name)
+        .unwrap();
     assert_eq!(merged.key, e.merged.key);
     assert!(merged.matched_contact);
-    assert_eq!(s.people.iter().filter(|p| p.display_name == e.merged.display_name).count(), 1);
-    let unknown = s.people.iter().find(|p| p.display_name == e.uncontacted_name).unwrap();
+    assert_eq!(
+        s.people
+            .iter()
+            .filter(|p| p.display_name == e.merged.display_name)
+            .count(),
+        1
+    );
+    let unknown = s
+        .people
+        .iter()
+        .find(|p| p.display_name == e.uncontacted_name)
+        .unwrap();
     assert!(!unknown.matched_contact);
 
     // Top 5, in order, with exact 1:1 totals.
@@ -96,7 +113,12 @@ fn planted_facts() {
     let names: Vec<&str> = top.ranked.iter().map(|r| name(&s, r.person_id)).collect();
     assert_eq!(names, e.top5);
     for r in &top.ranked {
-        let want = e.one_to_one.iter().find(|(n, _)| n == name(&s, r.person_id)).unwrap().1;
+        let want = e
+            .one_to_one
+            .iter()
+            .find(|(n, _)| n == name(&s, r.person_id))
+            .unwrap()
+            .1;
         assert_eq!(r.total, want);
     }
     assert_eq!(top.decoys.len(), 2);
@@ -117,17 +139,34 @@ fn planted_facts() {
     assert_eq!(name(&s, s.glow_up.as_ref().unwrap().person_id), e.glow_up);
     let st = s.streak.as_ref().unwrap();
     assert_eq!(name(&s, st.person_id), e.streak.name);
-    assert_eq!((st.days, st.start.as_str(), st.end.as_str()), (e.streak.days, e.streak.start.as_str(), e.streak.end.as_str()));
+    assert_eq!(
+        (st.days, st.start.as_str(), st.end.as_str()),
+        (
+            e.streak.days,
+            e.streak.start.as_str(),
+            e.streak.end.as_str()
+        )
+    );
 
     // Group chat MVP.
     let g = s.group_mvp.as_ref().unwrap();
-    assert_eq!(s.groups[g.group_id as usize].name.as_deref(), Some(e.group_mvp.name.as_str()));
+    assert_eq!(
+        s.groups[g.group_id as usize].name.as_deref(),
+        Some(e.group_mvp.name.as_str())
+    );
     assert_eq!(g.total, e.group_mvp.total);
     assert_eq!(name(&s, g.mvp.person_id), e.group_mvp.mvp);
     assert_eq!(g.mvp.count, e.group_mvp.mvp_count);
     assert_eq!(name(&s, g.quietest.person_id), e.group_mvp.quietest);
     assert_eq!(g.quietest.count, e.group_mvp.quietest_count);
-    assert_eq!((g.me_count, g.me_rank, g.members), (e.group_mvp.me_count, e.group_mvp.me_rank, e.group_mvp.members));
+    assert_eq!(
+        (g.me_count, g.me_rank, g.members),
+        (
+            e.group_mvp.me_count,
+            e.group_mvp.me_rank,
+            e.group_mvp.members
+        )
+    );
 
     // Carrying the convo.
     let c = s.carrying.as_ref().unwrap();
@@ -149,8 +188,22 @@ fn planted_facts() {
 
     // Laughs, emoji, reactions.
     let lf = s.laughs.as_ref().unwrap();
-    let got = (lf.lol, lf.lmao, lf.haha, lf.crying, lf.skull, lf.haha_tapbacks);
-    let want = (e.laughs.lol, e.laughs.lmao, e.laughs.haha, e.laughs.crying, e.laughs.skull, e.laughs.haha_tapbacks);
+    let got = (
+        lf.lol,
+        lf.lmao,
+        lf.haha,
+        lf.crying,
+        lf.skull,
+        lf.haha_tapbacks,
+    );
+    let want = (
+        e.laughs.lol,
+        e.laughs.lmao,
+        e.laughs.haha,
+        e.laughs.crying,
+        e.laughs.skull,
+        e.laughs.haha_tapbacks,
+    );
     assert_eq!(got, want);
     let kinds = [
         (LaughKind::Lol, e.laughs.lol),
@@ -166,14 +219,26 @@ fn planted_facts() {
     let top3: Vec<(String, u32)> = em.top.iter().map(|x| (x.emoji.clone(), x.count)).collect();
     assert_eq!(top3, e.emoji_top);
     let re = s.reactions.as_ref().unwrap();
-    assert_eq!((re.received, re.given), (e.reactions_received, e.reactions_given));
+    assert_eq!(
+        (re.received, re.given),
+        (e.reactions_received, e.reactions_given)
+    );
     assert_eq!(name(&s, re.most_reactive.person_id), e.most_reactive);
     assert_eq!(name(&s, re.tough_crowd.person_id), e.tough_crowd);
 
     // Text-only sections.
     let sig = s.signature_phrase.as_ref().unwrap();
-    assert_eq!((sig.phrase.as_str(), sig.count), (e.signature_phrase.as_str(), e.signature_count));
-    let smashes: Vec<String> = s.smashes.as_ref().unwrap().iter().map(|x| x.text.clone()).collect();
+    assert_eq!(
+        (sig.phrase.as_str(), sig.count),
+        (e.signature_phrase.as_str(), e.signature_count)
+    );
+    let smashes: Vec<String> = s
+        .smashes
+        .as_ref()
+        .unwrap()
+        .iter()
+        .map(|x| x.text.clone())
+        .collect();
     assert_eq!(smashes, e.smashes);
     let quiz = s.who_said_it.as_ref().unwrap();
     assert_eq!(quiz.len(), 5);
@@ -209,8 +274,16 @@ fn excluded_people_disappear() {
     let avery_key = full.people[id(&full, &e.avery_name) as usize].key.clone();
     let s = run_with(&options(false, vec![avery_key]), &contacts());
     assert!(s.people.iter().all(|p| p.display_name != e.avery_name));
-    let avery_total = e.one_to_one.iter().find(|(n, _)| n == &e.avery_name).unwrap().1;
-    assert_eq!(s.totals.sent + s.totals.received + avery_total, e.sent + e.received);
+    let avery_total = e
+        .one_to_one
+        .iter()
+        .find(|(n, _)| n == &e.avery_name)
+        .unwrap()
+        .1;
+    assert_eq!(
+        s.totals.sent + s.totals.received + avery_total,
+        e.sent + e.received
+    );
     assert_eq!(s.top_people.unwrap().ranked.len(), 5);
 }
 
@@ -247,14 +320,24 @@ fn local_time_edges() {
 
     // Year boundaries are local: the first and last moments of 2026 in New York.
     let msgs: Vec<_> = ds.msgs.iter().filter(|m| m.is_message()).collect();
-    assert!(msgs.iter().any(|m| m.person == Some(avery_idx) && fmt(m) == "2026-01-01 00:15"));
+    assert!(
+        msgs.iter()
+            .any(|m| m.person == Some(avery_idx) && fmt(m) == "2026-01-01 00:15")
+    );
     assert!(msgs.iter().any(|m| fmt(m) == "2026-12-31 22:01"));
     assert!(msgs.iter().all(|m| fmt(m).starts_with("2026-")));
 
     // Spring forward: no wall-clock 02:xx on March 8; 01:30 and 03:30 exist.
-    let mar8: Vec<_> = msgs.iter().filter(|m| fmt(m).starts_with("2026-03-08")).collect();
+    let mar8: Vec<_> = msgs
+        .iter()
+        .filter(|m| fmt(m).starts_with("2026-03-08"))
+        .collect();
     assert!(mar8.iter().all(|m| m.local.hour() != 2));
-    let avery_mar8: Vec<String> = mar8.iter().filter(|m| m.person == Some(avery_idx)).map(|m| fmt(m)).collect();
+    let avery_mar8: Vec<String> = mar8
+        .iter()
+        .filter(|m| m.person == Some(avery_idx))
+        .map(|m| fmt(m))
+        .collect();
     assert!(avery_mar8.contains(&"2026-03-08 01:30".into()));
     assert!(avery_mar8.contains(&"2026-03-08 03:30".into()));
 
@@ -282,7 +365,10 @@ fn database_is_never_modified() {
     let _ = run(true);
     let _ = receipts_core::available_years(&path, None).unwrap();
     assert_eq!(std::fs::metadata(&path).unwrap().modified().unwrap(), mtime);
-    assert!(std::fs::read(&path).unwrap() == before, "database bytes changed");
+    assert!(
+        std::fs::read(&path).unwrap() == before,
+        "database bytes changed"
+    );
     for suffix in ["-wal", "-shm", "-journal"] {
         let mut side = path.as_os_str().to_owned();
         side.push(suffix);
@@ -299,7 +385,11 @@ fn computes_quickly() {
     let rows = s.totals.sent + s.totals.received;
     eprintln!("computed {rows} messages in {ms} ms");
     // Release target: < 2 s. Debug builds get headroom.
-    let limit = if cfg!(debug_assertions) { 15_000 } else { 2_000 };
+    let limit = if cfg!(debug_assertions) {
+        15_000
+    } else {
+        2_000
+    };
     assert!(ms < limit, "{ms} ms");
 }
 
@@ -315,6 +405,9 @@ fn demo_stats_are_current() {
         std::fs::write(&path, &json).unwrap();
     }
     let committed = std::fs::read_to_string(&path).unwrap_or_default();
-    assert!(committed == json, "fixtures/demo-stats.json is stale: run `pnpm synth`");
+    assert!(
+        committed == json,
+        "fixtures/demo-stats.json is stale: run `pnpm synth`"
+    );
     insta::assert_json_snapshot!("demo_stats", s);
 }

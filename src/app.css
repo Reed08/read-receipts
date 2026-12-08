@@ -1,0 +1,31 @@
+:root {
+  --bg: #fbfaf7;
+  --fg: #1b1b1f;
+  --muted: #6b6b76;
+  --line: #e4e2dc;
+  --accent: #5b3df5;
+  color-scheme: light dark;
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #131317;
+    --fg: #f1f0ec;
+    --muted: #9a99a3;
+    --line: #2b2b32;
+    --accent: #9d8bff;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+}

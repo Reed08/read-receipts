@@ -48,7 +48,11 @@ pub fn busiest_day(ds: &Dataset, ctx: &EngineContext, ids: &Ids) -> Option<Busie
     }
     let date = ctx.range_start + chrono::Duration::days(best as i64);
     let mut who: HashMap<PersonIdx, u32> = HashMap::new();
-    for m in ds.msgs.iter().filter(|m| m.is_message() && m.local.date() == date) {
+    for m in ds
+        .msgs
+        .iter()
+        .filter(|m| m.is_message() && m.local.date() == date)
+    {
         if let Some(p) = m.person {
             *who.entry(p).or_default() += 1;
         }
@@ -109,7 +113,8 @@ pub fn streak(ds: &Dataset, ids: &Ids) -> Option<Streak> {
         let both: Vec<NaiveDate> = days.intersection(theirs).copied().collect();
         let mut run_start = 0;
         for i in 0..both.len() {
-            let breaks = i + 1 == both.len() || both[i + 1] != both[i].succ_opt().unwrap_or(both[i]);
+            let breaks =
+                i + 1 == both.len() || both[i + 1] != both[i].succ_opt().unwrap_or(both[i]);
             if breaks {
                 let len = (i - run_start + 1) as u32;
                 let cand = (len, both[run_start], id);
@@ -172,7 +177,12 @@ mod tests {
         let jan1 = at(1, 1, 6, 0, 0);
         for d in 0..365 {
             for h in 0..12 {
-                b.dm(jan1 + chrono::Duration::days(d) + chrono::Duration::hours(h), 0, false, "x");
+                b.dm(
+                    jan1 + chrono::Duration::days(d) + chrono::Duration::hours(h),
+                    0,
+                    false,
+                    "x",
+                );
             }
         }
         // A day with 30 is busier, but not 3× the median of 12.
@@ -208,10 +218,12 @@ mod tests {
         let mut b = Builder::new(2);
         // Person 0: 10 days both ways, then a gap, then 3 more.
         for d in 1..=10 {
-            b.dm(at(5, d, 9, 0, 0), 0, true, "a").dm(at(5, d, 9, 5, 0), 0, false, "b");
+            b.dm(at(5, d, 9, 0, 0), 0, true, "a")
+                .dm(at(5, d, 9, 5, 0), 0, false, "b");
         }
         for d in 12..=14 {
-            b.dm(at(5, d, 9, 0, 0), 0, true, "a").dm(at(5, d, 9, 5, 0), 0, false, "b");
+            b.dm(at(5, d, 9, 0, 0), 0, true, "a")
+                .dm(at(5, d, 9, 5, 0), 0, false, "b");
         }
         // Person 1: 20 days but only one way.
         for d in 1..=20 {

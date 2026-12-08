@@ -108,9 +108,7 @@ fn is_lol(w: &str) -> bool {
 }
 
 fn is_lmao(w: &str) -> bool {
-    let rest = w
-        .strip_prefix("lmfao")
-        .or_else(|| w.strip_prefix("lmao"));
+    let rest = w.strip_prefix("lmfao").or_else(|| w.strip_prefix("lmao"));
     rest.is_some_and(|r| r.chars().all(|c| c == 'o'))
 }
 
@@ -169,12 +167,17 @@ mod tests {
 
     #[test]
     fn strips_links() {
-        assert_eq!(without_urls("look https://example.com/a?b=c now www.Example.com"), "look now");
+        assert_eq!(
+            without_urls("look https://example.com/a?b=c now www.Example.com"),
+            "look now"
+        );
     }
 
     #[test]
     fn classifies_laughs() {
-        let c = laughs("LOL lolol lool lmao LMFAO lmaooo haha hahaha ahah ha hah 😂🤣💀💀 hhaa lollipop");
+        let c = laughs(
+            "LOL lolol lool lmao LMFAO lmaooo haha hahaha ahah ha hah 😂🤣💀💀 hhaa lollipop",
+        );
         assert_eq!(c.lol, 3);
         assert_eq!(c.lmao, 3);
         assert_eq!(c.haha, 3);
@@ -200,7 +203,14 @@ mod tests {
         for s in ["asdfghjkl", "ajskdhfkajsdf", "SDKJFHSKDJFH"] {
             assert!(is_smash(s), "{s}");
         }
-        for s in ["tomorrow", "strengths", "hahahaha", "asdf", "asdf1234jkl", "everyone"] {
+        for s in [
+            "tomorrow",
+            "strengths",
+            "hahahaha",
+            "asdf",
+            "asdf1234jkl",
+            "everyone",
+        ] {
             assert!(!is_smash(s), "{s}");
         }
     }

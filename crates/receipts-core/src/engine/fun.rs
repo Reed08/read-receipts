@@ -5,7 +5,9 @@ use std::collections::HashMap;
 use super::text::{self, LaughCounts};
 use super::{Ids, round1};
 use crate::norm::{Dataset, PersonIdx, ReactionKind};
-use crate::stats::{EmojiCount, EmojiStats, LaughKind, Laughs, NovelRef, PersonRate, Reactions, Typing};
+use crate::stats::{
+    EmojiCount, EmojiStats, LaughKind, Laughs, NovelRef, PersonRate, Reactions, Typing,
+};
 
 const MIN_WORDS: u32 = 2000;
 const WORDS_PER_MINUTE: u32 = 36;
@@ -221,12 +223,24 @@ mod tests {
         let mut b = Builder::new(3);
         for i in 0..40u32 {
             let t = at(1 + i / 28, 1 + i % 28, 10, 0, 0);
-            b.dm(t, 0, true, "x").dm(t, 1, true, "x").dm(t, 2, true, "x");
+            b.dm(t, 0, true, "x")
+                .dm(t, 1, true, "x")
+                .dm(t, 2, true, "x");
             if i < 20 {
-                b.tap(at(1 + i / 28, 1 + i % 28, 10, 1, 0), 0, false, ReactionKind::Love);
+                b.tap(
+                    at(1 + i / 28, 1 + i % 28, 10, 1, 0),
+                    0,
+                    false,
+                    ReactionKind::Love,
+                );
             }
             if i < 12 {
-                b.tap(at(1 + i / 28, 1 + i % 28, 10, 2, 0), 1, false, ReactionKind::Like);
+                b.tap(
+                    at(1 + i / 28, 1 + i % 28, 10, 2, 0),
+                    1,
+                    false,
+                    ReactionKind::Like,
+                );
             }
         }
         b.tap(at(3, 1, 10, 0, 0), 2, true, ReactionKind::Like);
@@ -235,7 +249,19 @@ mod tests {
         let r = reactions(&ds, &ids).unwrap();
         assert_eq!(r.received, 32);
         assert_eq!(r.given, 1);
-        assert_eq!(r.most_reactive, PersonRate { person_id: ids.p(0), rate: 0.5 });
-        assert_eq!(r.tough_crowd, PersonRate { person_id: ids.p(2), rate: 0.0 });
+        assert_eq!(
+            r.most_reactive,
+            PersonRate {
+                person_id: ids.p(0),
+                rate: 0.5
+            }
+        );
+        assert_eq!(
+            r.tough_crowd,
+            PersonRate {
+                person_id: ids.p(2),
+                rate: 0.0
+            }
+        );
     }
 }

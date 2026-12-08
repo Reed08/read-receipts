@@ -96,31 +96,223 @@ fn cast() -> Vec<Persona> {
         quotes: &[],
     };
     let mut v = vec![
-        p("Avery", "Quinn", Pattern::Daily(0.92), (8, 14), 25.0, (8, 12), 0.12),
-        p("Jordan", "Blake", Pattern::Daily(0.86), (7, 12), 240.0, (9, 13), 0.10),
-        p("Taylor", "Reed", Pattern::Daily(0.78), (6, 10), 120.0, (10, 14), 0.09),
-        p("Casey", "Morgan", Pattern::Daily(0.70), (5, 9), 360.0, (11, 15), 0.45),
-        p("Sam", "Patel", Pattern::Daily(0.66), (5, 9), 90.0, (0, 2), 0.08),
-        p("Jamie", "Fox", Pattern::Daily(0.62), (4, 7), 180.0, (12, 17), 0.10),
-        p("Morgan", "Lee", Pattern::Daily(0.40), (2, 3), 4500.0, (9, 11), 0.004),
-        p("Riley", "Chen", Pattern::GlowUp, (4, 8), 300.0, (12, 18), 0.11),
-        p("Rowan", "Ellis", Pattern::Streak, (2, 5), 480.0, (12, 18), 0.10),
+        p(
+            "Avery",
+            "Quinn",
+            Pattern::Daily(0.92),
+            (8, 14),
+            25.0,
+            (8, 12),
+            0.12,
+        ),
+        p(
+            "Jordan",
+            "Blake",
+            Pattern::Daily(0.86),
+            (7, 12),
+            240.0,
+            (9, 13),
+            0.10,
+        ),
+        p(
+            "Taylor",
+            "Reed",
+            Pattern::Daily(0.78),
+            (6, 10),
+            120.0,
+            (10, 14),
+            0.09,
+        ),
+        p(
+            "Casey",
+            "Morgan",
+            Pattern::Daily(0.70),
+            (5, 9),
+            360.0,
+            (11, 15),
+            0.45,
+        ),
+        p(
+            "Sam",
+            "Patel",
+            Pattern::Daily(0.66),
+            (5, 9),
+            90.0,
+            (0, 2),
+            0.08,
+        ),
+        p(
+            "Jamie",
+            "Fox",
+            Pattern::Daily(0.62),
+            (4, 7),
+            180.0,
+            (12, 17),
+            0.10,
+        ),
+        p(
+            "Morgan",
+            "Lee",
+            Pattern::Daily(0.40),
+            (2, 3),
+            4500.0,
+            (9, 11),
+            0.004,
+        ),
+        p(
+            "Riley",
+            "Chen",
+            Pattern::GlowUp,
+            (4, 8),
+            300.0,
+            (12, 18),
+            0.11,
+        ),
+        p(
+            "Rowan",
+            "Ellis",
+            Pattern::Streak,
+            (2, 5),
+            480.0,
+            (12, 18),
+            0.10,
+        ),
         p("Drew", "Kim", Pattern::None, (2, 3), 600.0, (12, 18), 0.05),
-        p("Alex", "Rivera", Pattern::Daily(0.05), (2, 4), 600.0, (12, 18), 0.07),
-        p("Pat", "Shore", Pattern::Daily(0.22), (2, 5), 900.0, (9, 12), 0.15),
-        p("Chris", "Shore", Pattern::Daily(0.08), (2, 4), 1200.0, (17, 20), 0.06),
-        p("Kai", "Shore", Pattern::Daily(0.18), (3, 6), 420.0, (15, 20), 0.12),
-        p("Noor", "Haddad", Pattern::Daily(0.20), (3, 7), 300.0, (12, 19), 0.09),
-        p("Eli", "Brooks", Pattern::Daily(0.18), (3, 6), 540.0, (12, 19), 0.08),
-        p("Priya", "Nair", Pattern::Daily(0.16), (3, 6), 200.0, (12, 19), 0.10),
-        p("Leo", "Martins", Pattern::Daily(0.15), (3, 6), 660.0, (12, 19), 0.07),
-        p("Maya", "Ortiz", Pattern::Daily(0.14), (3, 6), 150.0, (12, 19), 0.11),
-        p("Theo", "Grant", Pattern::Daily(0.12), (2, 5), 800.0, (12, 19), 0.06),
-        p("Zoe", "Park", Pattern::Daily(0.12), (3, 6), 260.0, (12, 19), 0.09),
-        p("Ivy", "Laurent", Pattern::Daily(0.10), (2, 5), 700.0, (12, 19), 0.08),
-        p("Quinn", "Harper", Pattern::Daily(0.08), (2, 4), 500.0, (12, 19), 0.07),
-        p("Remy", "Stone", Pattern::Daily(0.06), (2, 4), 450.0, (12, 19), 0.07),
-        p("Sky", "Adler", Pattern::Daily(0.04), (2, 4), 520.0, (12, 19), 0.07),
+        p(
+            "Alex",
+            "Rivera",
+            Pattern::Daily(0.05),
+            (2, 4),
+            600.0,
+            (12, 18),
+            0.07,
+        ),
+        p(
+            "Pat",
+            "Shore",
+            Pattern::Daily(0.22),
+            (2, 5),
+            900.0,
+            (9, 12),
+            0.15,
+        ),
+        p(
+            "Chris",
+            "Shore",
+            Pattern::Daily(0.08),
+            (2, 4),
+            1200.0,
+            (17, 20),
+            0.06,
+        ),
+        p(
+            "Kai",
+            "Shore",
+            Pattern::Daily(0.18),
+            (3, 6),
+            420.0,
+            (15, 20),
+            0.12,
+        ),
+        p(
+            "Noor",
+            "Haddad",
+            Pattern::Daily(0.20),
+            (3, 7),
+            300.0,
+            (12, 19),
+            0.09,
+        ),
+        p(
+            "Eli",
+            "Brooks",
+            Pattern::Daily(0.18),
+            (3, 6),
+            540.0,
+            (12, 19),
+            0.08,
+        ),
+        p(
+            "Priya",
+            "Nair",
+            Pattern::Daily(0.16),
+            (3, 6),
+            200.0,
+            (12, 19),
+            0.10,
+        ),
+        p(
+            "Leo",
+            "Martins",
+            Pattern::Daily(0.15),
+            (3, 6),
+            660.0,
+            (12, 19),
+            0.07,
+        ),
+        p(
+            "Maya",
+            "Ortiz",
+            Pattern::Daily(0.14),
+            (3, 6),
+            150.0,
+            (12, 19),
+            0.11,
+        ),
+        p(
+            "Theo",
+            "Grant",
+            Pattern::Daily(0.12),
+            (2, 5),
+            800.0,
+            (12, 19),
+            0.06,
+        ),
+        p(
+            "Zoe",
+            "Park",
+            Pattern::Daily(0.12),
+            (3, 6),
+            260.0,
+            (12, 19),
+            0.09,
+        ),
+        p(
+            "Ivy",
+            "Laurent",
+            Pattern::Daily(0.10),
+            (2, 5),
+            700.0,
+            (12, 19),
+            0.08,
+        ),
+        p(
+            "Quinn",
+            "Harper",
+            Pattern::Daily(0.08),
+            (2, 4),
+            500.0,
+            (12, 19),
+            0.07,
+        ),
+        p(
+            "Remy",
+            "Stone",
+            Pattern::Daily(0.06),
+            (2, 4),
+            450.0,
+            (12, 19),
+            0.07,
+        ),
+        p(
+            "Sky",
+            "Adler",
+            Pattern::Daily(0.04),
+            (2, 4),
+            520.0,
+            (12, 19),
+            0.07,
+        ),
     ];
     // Planted personalities.
     v[JAMIE].starter = Starter::Them(0.85);
@@ -458,7 +650,13 @@ impl Story {
         rowid
     }
 
-    fn add_chat(&mut self, identifier: &str, service: &'static str, name: Option<&str>, handles: Vec<i32>) -> usize {
+    fn add_chat(
+        &mut self,
+        identifier: &str,
+        service: &'static str,
+        name: Option<&str>,
+        handles: Vec<i32>,
+    ) -> usize {
         let rowid = self.chats.len() as i32 + 1;
         let is_group = handles.len() > 1;
         let guid = if is_group {
@@ -513,11 +711,26 @@ impl Story {
         let roommates = [TAYLOR, SAM, JAMIE, DREW];
         let family = [PAT, CHRIS, KAI];
         let unnamed = [NOOR, ELI];
-        let g = self.add_chat("chat100001", "iMessage", Some("Roommates 🏠"), members(&roommates, &self.primary));
+        let g = self.add_chat(
+            "chat100001",
+            "iMessage",
+            Some("Roommates 🏠"),
+            members(&roommates, &self.primary),
+        );
         self.groups.push(g);
-        let g = self.add_chat("chat100002", "iMessage", Some("Family"), members(&family, &self.primary));
+        let g = self.add_chat(
+            "chat100002",
+            "iMessage",
+            Some("Family"),
+            members(&family, &self.primary),
+        );
         self.groups.push(g);
-        let g = self.add_chat("chat100003", "iMessage", None, members(&unnamed, &self.primary));
+        let g = self.add_chat(
+            "chat100003",
+            "iMessage",
+            None,
+            members(&unnamed, &self.primary),
+        );
         self.groups.push(g);
         self.group_members = vec![roommates.to_vec(), family.to_vec(), unnamed.to_vec()];
     }
@@ -529,7 +742,11 @@ impl Story {
         self.tz
             .from_local_datetime(&t)
             .earliest()
-            .or_else(|| self.tz.from_local_datetime(&(t + Duration::hours(1))).earliest())
+            .or_else(|| {
+                self.tz
+                    .from_local_datetime(&(t + Duration::hours(1)))
+                    .earliest()
+            })
             .expect("valid local time")
             .with_timezone(&Utc)
     }
@@ -555,7 +772,14 @@ impl Story {
         )
     }
 
-    fn push(&mut self, utc: DateTime<Utc>, chat: usize, handle: i32, from_me: bool, body: Body) -> String {
+    fn push(
+        &mut self,
+        utc: DateTime<Utc>,
+        chat: usize,
+        handle: i32,
+        from_me: bool,
+        body: Body,
+    ) -> String {
         let guid = self.guid();
         self.rows.push(Row {
             utc,
@@ -569,7 +793,13 @@ impl Story {
         guid
     }
 
-    fn count(&mut self, utc: DateTime<Utc>, from_me: bool, persona: Option<usize>, group: Option<usize>) {
+    fn count(
+        &mut self,
+        utc: DateTime<Utc>,
+        from_me: bool,
+        persona: Option<usize>,
+        group: Option<usize>,
+    ) {
         if self.in_year(utc) {
             let local = self.local(utc);
             self.counted.push(Counted {
@@ -615,7 +845,9 @@ impl Story {
         }
         let mut text = (*self.rng.pick(MY_TEXTS)).to_owned();
         if self.rng.chance(0.35) {
-            let i = self.rng.weighted(&SUFFIXES.iter().map(|s| s.3).collect::<Vec<_>>());
+            let i = self
+                .rng
+                .weighted(&SUFFIXES.iter().map(|s| s.3).collect::<Vec<_>>());
             let (suffix, laugh, emoji, _) = SUFFIXES[i];
             text = format!("{text} {suffix}");
             if year {
@@ -663,13 +895,22 @@ impl Story {
             return Body::Attachment;
         }
         if r < 0.065 {
-            return Body::Url(format!("https://example.com/watch/{}", self.their_count % 499));
+            return Body::Url(format!(
+                "https://example.com/watch/{}",
+                self.their_count % 499
+            ));
         }
         // People share most of their vocabulary with me.
-        let pool = if self.rng.chance(0.6) { MY_TEXTS } else { THEIR_TEXTS };
+        let pool = if self.rng.chance(0.6) {
+            MY_TEXTS
+        } else {
+            THEIR_TEXTS
+        };
         let mut t = (*self.rng.pick(pool)).to_owned();
         if self.rng.chance(0.3) {
-            let i = self.rng.weighted(&SUFFIXES.iter().map(|s| s.3).collect::<Vec<_>>());
+            let i = self
+                .rng
+                .weighted(&SUFFIXES.iter().map(|s| s.3).collect::<Vec<_>>());
             t = format!("{t} {}", SUFFIXES[i].0);
         }
         self.text_body(t)
@@ -678,7 +919,11 @@ impl Story {
     fn counts(body: &Body) -> bool {
         match body {
             Body::Text { .. } | Body::Attachment | Body::Url(_) => true,
-            Body::Unsent | Body::Empty | Body::KeptAudio | Body::Tapback { .. } | Body::GroupEvent { .. } => false,
+            Body::Unsent
+            | Body::Empty
+            | Body::KeptAudio
+            | Body::Tapback { .. }
+            | Body::GroupEvent { .. } => false,
         }
     }
 
@@ -695,7 +940,10 @@ impl Story {
         group: bool,
         on_mine: bool,
     ) {
-        let kind = TAPBACKS[self.rng.weighted(&TAPBACKS.iter().map(|t| t.1).collect::<Vec<_>>())].0;
+        let kind = TAPBACKS[self
+            .rng
+            .weighted(&TAPBACKS.iter().map(|t| t.1).collect::<Vec<_>>())]
+        .0;
         self.push(
             at,
             chat,
@@ -763,10 +1011,23 @@ impl Story {
             // An unsent message right after: never counted.
             self.push(t + Duration::seconds(8), chat, handle, true, Body::Unsent);
         }
-        let rate = if from_me { self.cast[persona].tap_rate } else { 0.09 };
+        let rate = if from_me {
+            self.cast[persona].tap_rate
+        } else {
+            0.09
+        };
         if self.rng.chance(rate) {
             let at = t + Duration::seconds(self.rng.range(10, 120));
-            self.tapback(at, chat, handle, !from_me, &guid, Some(persona), false, from_me);
+            self.tapback(
+                at,
+                chat,
+                handle,
+                !from_me,
+                &guid,
+                Some(persona),
+                false,
+                from_me,
+            );
         }
     }
 
@@ -775,7 +1036,14 @@ impl Story {
     }
 
     /// A conversation: alternating runs. Returns the time of its last message.
-    fn convo(&mut self, persona: usize, start: DateTime<Utc>, me_first: bool, runs: i64, cap_hour: u32) -> DateTime<Utc> {
+    fn convo(
+        &mut self,
+        persona: usize,
+        start: DateTime<Utc>,
+        me_first: bool,
+        runs: i64,
+        cap_hour: u32,
+    ) -> DateTime<Utc> {
         let mut t = start;
         let mut me = me_first;
         let p_reply = self.cast[persona].reply_median;
@@ -811,7 +1079,15 @@ impl Story {
     }
 
     /// Schedule a conversation no earlier than 3 h after the previous one.
-    fn schedule(&mut self, persona: usize, desired: DateTime<Utc>, me_first: bool, runs: i64, cap_hour: u32, fixed: bool) {
+    fn schedule(
+        &mut self,
+        persona: usize,
+        desired: DateTime<Utc>,
+        me_first: bool,
+        runs: i64,
+        cap_hour: u32,
+        fixed: bool,
+    ) {
         let earliest = self
             .last_end
             .get(&persona)
@@ -923,7 +1199,12 @@ impl Story {
             (AVERY, 2025, 12, 31) => vec![(23, 30, 0, me)],
             (AVERY, 2026, 1, 1) => vec![(0, 15, 0, them), (0, 16, 0, me)],
             // Spring forward: 01:30 EST then 03:30 EDT (59 real minutes later).
-            (AVERY, 2026, 3, 8) => vec![(1, 30, 0, me), (1, 31, 0, them), (3, 30, 0, them), (3, 32, 0, me)],
+            (AVERY, 2026, 3, 8) => vec![
+                (1, 30, 0, me),
+                (1, 31, 0, them),
+                (3, 30, 0, them),
+                (3, 32, 0, me),
+            ],
             (RILEY, 2026, 2, 14) | (RILEY, 2026, 5, 2) => vec![(13, 0, 0, them), (13, 4, 0, me)],
             _ => vec![],
         };
@@ -960,10 +1241,11 @@ impl Story {
         let start = NaiveDate::from_ymd_opt(YEAR, 1, 1).expect("date");
         let end = NaiveDate::from_ymd_opt(YEAR, 12, 31).expect("date");
         // (group, daily chance, burst size, sender weights incl. me last)
-        let plans: [(usize, f64, (i64, i64), Vec<u32>); 3] = [
-            (0, 0.75, (4, 12), vec![40, 20, 15, 0, 25]),
-            (1, 0.40, (3, 8), vec![35, 15, 25, 25]),
-            (2, 0.06, (2, 6), vec![35, 35, 30]),
+        type Plan = (usize, f64, (i64, i64), &'static [u32]);
+        let plans: [Plan; 3] = [
+            (0, 0.75, (4, 12), &[40, 20, 15, 0, 25]),
+            (1, 0.40, (3, 8), &[35, 15, 25, 25]),
+            (2, 0.06, (2, 6), &[35, 35, 30]),
         ];
         let bbq = NaiveDate::from_ymd_opt(YEAR, 7, 4).expect("date");
         let mut day = start;
@@ -977,9 +1259,15 @@ impl Story {
                     continue;
                 };
                 let minute = self.rng.range(12 * 60, 20 * 60);
-                let mut t = self.local_to_utc(day.and_hms_opt(0, 0, 0).expect("time") + Duration::minutes(minute));
+                let mut t = self.local_to_utc(
+                    day.and_hms_opt(0, 0, 0).expect("time") + Duration::minutes(minute),
+                );
                 for _ in 0..size {
-                    t += Duration::seconds(if size > 100 { self.rng.range(20, 130) } else { self.rng.range(20, 480) });
+                    t += Duration::seconds(if size > 100 {
+                        self.rng.range(20, 130)
+                    } else {
+                        self.rng.range(20, 480)
+                    });
                     let who = self.rng.weighted(weights);
                     let members = self.group_members[*g].clone();
                     let sender = members.get(who).copied(); // None = me
@@ -1073,7 +1361,10 @@ impl Story {
         // Avery on New Year's Eve, after the regular conversation, and just after midnight.
         let nye = self.at(YEAR, 12, 31, 22, 0);
         let prev = self.last_end[&AVERY];
-        assert!(nye - prev > Duration::seconds(GAP_3H), "NYE plant too close");
+        assert!(
+            nye - prev > Duration::seconds(GAP_3H),
+            "NYE plant too close"
+        );
         self.convos.push((AVERY, true));
         self.dm(AVERY, nye, true, None);
         self.dm(AVERY, nye + Duration::minutes(1), false, None);
@@ -1092,7 +1383,10 @@ impl Story {
         let spam_chat = self.add_chat("+12015550199", "SMS", None, vec![spam]);
         for i in 0..60u32 {
             let t = self.at(YEAR, 1 + i % 12, 1 + i % 27, 9 + i % 10, 7);
-            let text = format!("Your verification code is {}. Don't share it.", 100_000 + i * 7919);
+            let text = format!(
+                "Your verification code is {}. Don't share it.",
+                100_000 + i * 7919
+            );
             let b = self.text_body(text);
             self.push(t, code_chat, code, false, b);
         }
@@ -1121,7 +1415,13 @@ impl Story {
         for i in 0..10u32 {
             let t = self.at(YEAR, 1 + i, 12, 21, 30);
             self.push(t, chat, handle, i % 2 == 0, Body::Empty);
-            self.push(t + Duration::seconds(5), chat, handle, true, Body::KeptAudio);
+            self.push(
+                t + Duration::seconds(5),
+                chat,
+                handle,
+                true,
+                Body::KeptAudio,
+            );
         }
     }
 
@@ -1183,7 +1483,8 @@ impl Story {
         // 1:1 totals per persona.
         let mut one: BTreeMap<usize, u32> = BTreeMap::new();
         for c in counted.iter().filter(|c| c.group.is_none()) {
-            *one.entry(c.persona.expect("1:1 has a persona")).or_default() += 1;
+            *one.entry(c.persona.expect("1:1 has a persona"))
+                .or_default() += 1;
         }
         let mut ranked: Vec<(usize, u32)> = one.iter().map(|(&p, &n)| (p, n)).collect();
         ranked.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
@@ -1212,7 +1513,11 @@ impl Story {
                 *who.entry(p).or_default() += 1;
             }
         }
-        let busiest_top = who.iter().max_by_key(|(_, n)| **n).map(|(p, _)| *p).expect("someone");
+        let busiest_top = who
+            .iter()
+            .max_by_key(|(_, n)| **n)
+            .map(|(p, _)| *p)
+            .expect("someone");
 
         // 3 AM club.
         let late: Vec<&Counted> = counted.iter().filter(|c| c.local.hour() < 5).collect();
@@ -1222,11 +1527,16 @@ impl Story {
                 *late_who.entry(p).or_default() += 1;
             }
         }
-        let late_top = late_who.iter().max_by_key(|(_, n)| **n).map(|(p, _)| *p).expect("late");
+        let late_top = late_who
+            .iter()
+            .max_by_key(|(_, n)| **n)
+            .map(|(p, _)| *p)
+            .expect("late");
 
         // Roommates.
         let room: Vec<&Counted> = counted.iter().filter(|c| c.group == Some(0)).collect();
-        let mut room_counts: BTreeMap<usize, u32> = self.group_members[0].iter().map(|&p| (p, 0)).collect();
+        let mut room_counts: BTreeMap<usize, u32> =
+            self.group_members[0].iter().map(|&p| (p, 0)).collect();
         let mut me_count = 0;
         for c in &room {
             match c.persona {
@@ -1243,22 +1553,49 @@ impl Story {
             *mine_to.entry(c.persona.expect("1:1")).or_default() += 1;
         }
         let mut taps_from: BTreeMap<usize, u32> = BTreeMap::new();
-        for t in self.taps.iter().filter(|t| !t.from_me && t.on_mine && !t.group) {
+        for t in self
+            .taps
+            .iter()
+            .filter(|t| !t.from_me && t.on_mine && !t.group)
+        {
             *taps_from.entry(t.persona.expect("sender")).or_default() += 1;
         }
         let rates: Vec<(usize, f64)> = mine_to
             .iter()
             .filter(|(_, n)| **n >= 30)
-            .map(|(&p, &n)| (p, f64::from(taps_from.get(&p).copied().unwrap_or(0)) / f64::from(n)))
+            .map(|(&p, &n)| {
+                (
+                    p,
+                    f64::from(taps_from.get(&p).copied().unwrap_or(0)) / f64::from(n),
+                )
+            })
             .collect();
-        let most_reactive = rates.iter().max_by(|a, b| a.1.total_cmp(&b.1)).expect("rates").0;
-        let tough_crowd = rates.iter().min_by(|a, b| a.1.total_cmp(&b.1)).expect("rates").0;
+        let most_reactive = rates
+            .iter()
+            .max_by(|a, b| a.1.total_cmp(&b.1))
+            .expect("rates")
+            .0;
+        let tough_crowd = rates
+            .iter()
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .expect("rates")
+            .0;
 
-        let mut emoji: Vec<(String, u32)> = self.tally.emoji.iter().map(|(e, n)| ((*e).to_owned(), *n)).collect();
+        let mut emoji: Vec<(String, u32)> = self
+            .tally
+            .emoji
+            .iter()
+            .map(|(e, n)| ((*e).to_owned(), *n))
+            .collect();
         emoji.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
         emoji.truncate(3);
 
-        let mut smashes: Vec<String> = SMASHES.iter().map(|s| s.to_lowercase()).collect::<BTreeSet<_>>().into_iter().collect();
+        let mut smashes: Vec<String> = SMASHES
+            .iter()
+            .map(|s| s.to_lowercase())
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect();
         smashes.sort_by(|a, b| b.len().cmp(&a.len()).then(a.cmp(b)));
         smashes.truncate(5);
 
@@ -1268,7 +1605,13 @@ impl Story {
             .filter(|p| !self.cast[*p].quotes.is_empty())
             .map(|p| {
                 let used = self.quotes_used.get(&p).copied().unwrap_or(0);
-                (self.name(p), self.cast[p].quotes[..used].iter().map(|q| (*q).to_owned()).collect())
+                (
+                    self.name(p),
+                    self.cast[p].quotes[..used]
+                        .iter()
+                        .map(|q| (*q).to_owned())
+                        .collect(),
+                )
             })
             .collect();
 
@@ -1361,7 +1704,11 @@ impl Story {
             starts += 1 + times.windows(2).filter(|w| w[1] - w[0] > GAP_3H).count();
         }
         if starts != self.convos.len() {
-            return Err(format!("{} gaps vs {} planned conversations", starts, self.convos.len()));
+            return Err(format!(
+                "{} gaps vs {} planned conversations",
+                starts,
+                self.convos.len()
+            ));
         }
         Ok(())
     }

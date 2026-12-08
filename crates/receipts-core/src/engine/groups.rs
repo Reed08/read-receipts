@@ -40,7 +40,11 @@ pub fn groups_table(ds: &Dataset, ids: &Ids) -> (Vec<GroupChat>, HashMap<ChatIdx
     (groups, map)
 }
 
-pub fn group_mvp(ds: &Dataset, ids: &Ids, group_ids: &HashMap<ChatIdx, GroupId>) -> Option<GroupMvp> {
+pub fn group_mvp(
+    ds: &Dataset,
+    ids: &Ids,
+    group_ids: &HashMap<ChatIdx, GroupId>,
+) -> Option<GroupMvp> {
     let counts = message_counts(ds);
     let (&chat, &total) = counts
         .iter()
@@ -125,10 +129,22 @@ mod tests {
         let g = group_mvp(&ds, &ids, &gids).unwrap();
         assert_eq!(g.group_id, 0);
         assert_eq!(g.total, 241);
-        assert_eq!(g.mvp, MemberCount { person_id: ids.p(0), count: 120 });
+        assert_eq!(
+            g.mvp,
+            MemberCount {
+                person_id: ids.p(0),
+                count: 120
+            }
+        );
         // Persons 2 and 3 are both silent; the tie goes to the lower id.
         let silent = ids.p(2).min(ids.p(3));
-        assert_eq!(g.quietest, MemberCount { person_id: silent, count: 0 });
+        assert_eq!(
+            g.quietest,
+            MemberCount {
+                person_id: silent,
+                count: 0
+            }
+        );
         assert_eq!((g.me_rank, g.me_count, g.members), (2, 60, 5));
     }
 }

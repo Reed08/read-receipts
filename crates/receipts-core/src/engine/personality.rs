@@ -128,7 +128,10 @@ mod tests {
         e.reactions_per_100 = 16.5; // 1.1
         let p = pick(&e);
         assert_eq!(p.primary, ArchetypeId::EmojiArtist);
-        assert_eq!(p.traits, vec![ArchetypeId::NightOwl, ArchetypeId::ConversationStarter]);
+        assert_eq!(
+            p.traits,
+            vec![ArchetypeId::NightOwl, ArchetypeId::ConversationStarter]
+        );
     }
 
     #[test]
