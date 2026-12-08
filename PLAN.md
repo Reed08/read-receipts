@@ -1,0 +1,290 @@
+# PLAN.md: Read Receipts
+
+**Read Receipts** is a macOS app that turns a year of iMessages into an animated, shareable, Stories-style recap. It runs 100% locally and is GPL-3.0-or-later.
+This file is the single source of truth: a fresh session should be able to continue from here alone. **Update the Status and Decision log sections as you go.**
+
+---
+
+## 0. Status
+
+| Milestone | State |
+|---|---|
+| 1. Plan, risks, slide list, PLAN.md, CLAUDE.md | ✅ done (2026-12-08) |
+| 2. Scaffold, synthetic DB, stats engine + tests | ⏳ next |
+| 3. One polished slide + MP4 export (template) | ⬜ |
+| 4. Remaining slides + navigation | ⬜ |
+| 5. Onboarding, privacy options, release polish | ⬜ |
+
+### Decisions
+- ~~D1: Name~~ **Decided 2026-12-08: "Read Receipts".** "iMessage" (Apple) and "Wrapped" (Spotify) are trademarks, so neither goes in the product name. They may appear only as plain description, e.g. "your year in iMessages", plus a non-affiliation disclaimer in the README. Use these identifiers everywhere:
+
+  | Thing | Value |
+  |---|---|
+  | Display / window / `productName` | `Read Receipts` |
+  | Bundle identifier (`tauri.conf.json` `identifier`) | `io.github.reed08.readreceipts`. Don't change it after the first release: FDA and Contacts grants are tied to it. |
+  | npm package name | `read-receipts` |
+  | Tauri app crate (`src-tauri`) | `read-receipts` (lib `read_receipts_lib`) |
+  | Library crates | `receipts-core`, `receipts-macos`, `synth-db` |
+  | Env vars | keep the `IMW_` prefix (`IMW_DB_PATH`, `IMW_ALLOW_REAL_DATA`). It's internal only, and CLAUDE.md refers to it. |
+  | GitHub repo | currently `Reed08/imessage-wrapped`. **User action:** rename it to `read-receipts` on GitHub (GitHub redirects the old URL), then run `git remote set-url origin git@github.com:Reed08/read-receipts.git`. The README and release links use `read-receipts`. |
+  | Tagline | "Your year in texts, wrapped up." (Generic wording; no Spotify branding.) |
+- ~~D2: Animation library~~ **Decided 2026-12-08: no animation library.** GSAP's proprietary license very likely conflicts with GPL-3.0. Every slide already has to be a pure function of `t` for export, so a small in-house timeline (`src/lib/engine/timeline.ts`, see §5) fits better than a library with its own clock. The user delegated stack choices.
+
+---
+
+## 1. Product summary
+
+1. **Onboarding:** welcome → Full Disk Access guide → Contacts permission (optional) → pick a year (defaults to the current year) and privacy options.
+2. **Crunching:** the Rust engine reads chat.db read-only and returns one typed `WrappedStats` object, with progress events along the way.
+3. **The Show:** 13–15 full-screen 9:16 slides. Tap or arrow keys to navigate, hold to pause. Slides with too little data hide themselves.
+4. **Bonus Round** (opt-in after the finale): text-based slides and the interactive game.
+5. **Share:** highlight MP4 (<60 s, 1080×1920, rendered frame by frame), Summary Card PNG, names-redaction choice.
+6. **Demo mode:** the whole experience runs on bundled fake data, with no permissions needed.
+
+---
+
+## 2. Architecture
+
+```
+repo/
+├─ Cargo.toml                 # cargo workspace: crates/*, src-tauri
+├─ package.json               # pnpm; scripts below
+├─ crates/
+│  ├─ receipts-core/             # PURE Rust lib, no Tauri. Source → normalize → engine → WrappedStats
+│  │  ├─ src/source/          #   imessage-database adapter → Vec<NormMsg> (only place that touches chat.db)
+│  │  ├─ src/contacts/        #   ContactsProvider trait + FakeContacts (fixture JSON) + matching/normalization
+│  │  ├─ src/engine/          #   one module per stat family, pure fns over &[NormMsg]
+│  │  └─ src/stats.rs         #   WrappedStats (serde + ts-rs derive → src/lib/stats/types.ts)
+│  ├─ receipts-macos/            # CNContactStore via objc2-contacts (behind the ContactsProvider trait). macOS-only.
+│  └─ synth-db/               # bin: generates fixtures/synthetic.db + fixtures/expected.json + fixtures/contacts.json
+├─ src-tauri/                 # thin shell: commands, capabilities, Info.plist strings, CSP
+├─ src/                       # Svelte 5 SPA (plain Vite, no SvelteKit)
+│  ├─ lib/stats/              # generated types.ts, privacy.ts (applyPrivacy), demo loader
+│  ├─ lib/engine/             # Stage (Pixi app), Player (live clock), Exporter (frame loop + Mediabunny), audio
+│  ├─ lib/slides/<slide-id>/  # one folder per slide: index.ts (definition) + assets
+│  ├─ lib/slides/registry.ts  # ordered list: main show, bonus, highlight
+│  └─ screens/                # Onboarding, Crunching, Show, End, Export (Svelte)
+└─ fixtures/                  # demo-stats.json (committed), synthetic.db + expected.json (generated, gitignored)
+```
+
+### Data flow
+`chat.db` → `source::load(year, tz)` → `Vec<NormMsg>` → `engine::compute(&msgs, &people, &opts)` → `WrappedStats` → JSON over Tauri IPC → `applyPrivacy(stats, opts)` in TS → slides.
+- **The front end reads only `WrappedStats`.** Slides never call Tauri commands.
+- `NormMsg` is our own struct (timestamp in local time, `from_me`, `person_id`, `chat_id`, `is_group`, kind, text (only kept in memory), reaction info). The engine never sees imessage-database types, so it's trivially unit-testable with hand-built vectors.
+- People live in one `people` table in the stats object; everything else refers to people by id. **Redacting names means rewriting one table.** Group chat names live in the same kind of table.
+
+### Tauri commands (the entire IPC surface)
+- `access_status() -> {fullDiskAccess, contacts: granted|denied|notDetermined}`
+- `request_contacts() -> status`
+- `available_years() -> [i32]`
+- `compute_stats(opts: StatsOptions, progress: Channel<Progress>) -> WrappedStats`
+- `save_file(bytes, suggestedName)` via the dialog + fs plugins (scoped to the user-chosen path)
+- `open_fda_settings()` opens `x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles` (a local URL scheme, not network)
+- `relaunch()` (process plugin), needed after FDA is granted
+
+`StatsOptions { year, tz (IANA, default system via iana-time-zone), include_text: bool (default false), excluded_people: [PersonKey] }`
+
+### Safety rails (enforced in code, not just in docs)
+- **Data path guard:** in debug builds, `source` refuses `~/Library/Messages/*` unless `IMW_ALLOW_REAL_DATA=1` (which Claude never sets). Dev and tests use `IMW_DB_PATH=fixtures/synthetic.db`. Contacts likewise: debug builds use `FakeContacts` unless that flag is set.
+- **Read-only:** open via `imessage_database::tables::table::get_connection` (read-only). If that fails on a live WAL database, fall back to copying `chat.db`, `-wal` and `-shm` into a private temp dir, opening the copy read-only, and deleting it when done. Test: the fixture's mtime and hash are unchanged after a run.
+- **No network:** CSP is `default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src ipc: http://ipc.localhost`. No http or updater plugins. All fonts and audio are bundled. CI greps the built `dist/` for `http(s)://` outside license comments.
+- **No content in logs:** `tracing` logs only counts and timings. Structs that hold text don't derive `Debug` (or they redact it). Snapshot tests don't contain text unless it is synthetic.
+- **No text unless opted in:** when `include_text` is false, every text-bearing field is `None`, computed in Rust. The UI can't leak what it never received.
+
+---
+
+## 3. Data rules (stats engine)
+
+**Verify against imessage-database 5.0.1 docs before coding.** Facts gathered on 2026-12-08:
+- `get_connection(path)` opens read-only. `Capabilities::determine(&db)` is passed to the queries.
+- `Message::stream_rows(db, caps, &QueryContext)`. `QueryContext::set_start/set_end("YYYY-MM-DD", &tz)` sets the year bounds in local time.
+- `Message` has `text` ("decoded from attributedBody when available"; check whether a method has to be called to populate it), `components`, `variant()`, `is_tapback()`, `is_announcement()`, `group_action()`, `is_fully_unsent()`, `is_edited()`, `date() -> DateTime<Utc>` (handles the 2001 epoch and ns/s), `chat_rowid()`, `associated_message_type/guid`, `item_type`, `is_from_me`, `handle_id`.
+- `HandleGroups::from_db(db)?.finalize()` merges handles by exact id or `person_centric_id`. `ChatToHandle::participants_by_chat`, `dedupe`, `representatives` and `Chat::by_rowid` handle group chats.
+
+**Counting rules**
+- A **message** is a non-tapback, non-announcement (item_type 0, no group_action), not-fully-unsent message with text or an attachment, or an app/sticker balloon that isn't a reaction. Edited messages count once.
+- **Tapbacks/reactions** (`is_tapback()`, including emoji/sticker tapbacks) are counted separately, only for Tough Crowd, the Laugh Report (the "Haha" tapback) and personality.
+- **Excluded senders:** short codes (≤ 6 digits), handles that look like businesses/alerts, and chats where I never sent a message (spam, 2FA). People and chats the user excludes are removed before computing.
+- **Time:** convert with `date()` to UTC, then to the chosen IANA tz (`chrono-tz`). The year boundaries and every hour/day bucket use local time. DST is handled by chrono-tz. Known limitation: messages sent while traveling are bucketed in the current tz.
+- **People merging:** (1) `HandleGroups` (same id / `person_centric_id`). (2) Normalize: phone → E.164 (`phonenumber` crate, default region from system locale), email → lowercase/trimmed. (3) Contacts: every phone/email on a CNContact maps to that one person. (4) Without Contacts, use the normalized handle as the person, display it nicely (`+1 (555) 010-1234`), and let the user rename their top people on a "Who's this?" screen (names stored only in memory).
+- **1:1 vs group:** a chat with >1 other participant is a group. 1:1 stats use only 1:1 chats, except where a slide says otherwise.
+- **Conversation:** messages in a chat that are separated by a gap of more than 3 h start a new conversation. The **starter** is the sender of the first message.
+- **Reply time:** in 1:1 chats, the time from their message to my next message within the same conversation. Per person, we report the median (we need ≥ 10 reply pairs).
+- **Double text:** the same sender sends again ≥ 20 min after their own last message, with no reply in between.
+- **Words:** Unicode word segmentation (`unicode-segmentation`). **Emoji:** grapheme clusters that are emoji (`emojis` crate), skin tones normalized.
+- **Performance target:** 1M messages in under 10 s on an M1. A single streaming pass, then per-metric aggregation.
+
+### `WrappedStats` (sketch; Rust is the source of truth, TS is generated by ts-rs)
+```ts
+WrappedStats {
+  meta: { year, tz, generatedAt, isPartialYear, rangeStart, rangeEnd, includeText, demo: boolean, engineVersion }
+  people: Person[]            // { id, displayName, firstName?, initials, matchedContact, colorIndex }
+  groups: GroupChat[]         // { id, name, memberIds }
+  totals: { sent, received, words, chars, perDay, activeDays }          // always present
+  // every section below is `| null` = hide its slide
+  typing: { wordsSent, novels, novelRef, typingMinutes } | null
+  busiestDay: { date, count, topPersonId, daily: number[] /*365/366*/ } | null
+  topPeople: { ranked: { personId, sent, received, total }[] /*≤5*/, decoys: personId[] } | null
+  monthlyRace: { months: { personId, cumulative }[][] } | null
+  glowUp: { personId, before, after, factor } | null
+  carrying: { startedPct, chaseYou: personId|null, youChase: personId|null, doubleTexts } | null
+  groupMvp: { groupId, mvp: {personId,count}, quietest: {personId,count}, meRank } | null
+  lateNight: { count, pct, topPersonId, latestLocalTime } | null
+  replySpeed: { fastest: {personId, medianSec}, slowest: {...}, myMedianSec } | null
+  laughs: { lol, lmao, haha, crying /*😂🤣*/, skull /*💀*/, hahaTapbacks, winner } | null
+  emoji: { top: { emoji, count }[] /*3*/, distinct } | null
+  reactions: { mostReactive: {personId, rate}, toughCrowd: {personId, rate}, received, given } | null
+  personality: { primary: ArchetypeId, traits: ArchetypeId[], evidence: Record<string, number> }   // always present
+  streak: { personId, days, start, end } | null
+  // include_text only:
+  signaturePhrase: { phrase, count, vsOthers } | null
+  smashes: { text, length }[] | null
+  whoSaidIt: { phrase, answerId, choices: personId[] }[] | null
+}
+```
+
+### Planted facts (synth-db → expected.json → integration test)
+The generator is seeded and deterministic. It writes about 40k messages with ~25 fake people (fake names, 555-01xx numbers, `example.com` emails), plus:
+busiest day = a known date; known top-5 order; one person with phone in two formats + email (must merge to 1); a short-code 2FA sender (must be excluded); tapbacks of every type (must not be counted); group renames/joins (system events, not counted); one group with a clear MVP and a 0-message lurker; a Glow Up person (rare H1, heavy Q4); 3 AM chats with one person; messages straddling Dec 31/Jan 1 local vs UTC and a DST transition; some messages with `text` NULL and only `attributedBody`; edited and unsent messages; laughs and emoji with known counts; keyboard smashes; a 30-day streak.
+- **attributedBody:** the generator must write real typedstream blobs. First check whether `crabstep` (imessage-database's parser) can also serialize. If it can't, write a minimal NSAttributedString/NSString typedstream encoder and **round-trip test it through imessage-database's own parser**. Fallback: reuse the crate's GPL test blobs, with attribution.
+- **Schema:** hand-write `crates/synth-db/schema.sql` covering the tables and columns imessage-database queries for the newest schema (message, handle, chat, chat_message_join, chat_handle_join, attachment, message_attachment_join, chat_recoverable_message_join, and any others the crate's `Capabilities` probes). Iterate until `stream_rows` accepts it. Take column names from the crate's source/docs, **never from the local machine's real DB**.
+
+---
+
+## 4. Final slide list
+
+### What changed from the original ideas, and why
+| Change | Why |
+|---|---|
+| Split the **Big Numbers** differently: *Your Year in Texts* = message count, sent vs received; *Thumb Marathon* = words → novels → hours typed | "Novels" is about words, not message count. That gives each slide one idea and two clean number reveals. |
+| **Guess Who** merged into **Top 5** (a guess beat right before #1; in video it becomes the drumroll) | The guess is the buildup. A separate slide would spoil or repeat the reveal. |
+| **Conversation Starter** merged into **Carrying the Convo** | Both measure "who puts in the effort", so it's one idea. |
+| **Race to the Top** → Bonus | It repeats Top 5 and would spoil #1 if placed earlier. It's a great replay *after* the finale. |
+| **Signature Phrase**, **Keyboard Smash**, **Who Said It?** → Bonus, shown only when "Include words from messages" is on | They are message text, and quotes are off by default. The main show must work fully without them. |
+| **Laugh Report** also counts "Haha" tapbacks | A lot of laughing happens as reactions. |
+| **Added: Cold Open** (intro), **Streak** (bonus: longest daily streak with one person) | The show needs a buildup intro. A streak is cheap to compute and always reads as warm. |
+| **Texting Personality** moved near the end | A synthesis reveal belongs right before the finale, Wrapped-style. |
+| Added **exclude people** and **business/2FA filtering** | Avoids awkward top-5s (an ex, a bank's 2FA codes) and keeps the tone kind. |
+| Added a **Summary Card PNG** export next to the video | The most-shared artifact and nearly free to make. |
+
+### Main show (15 max; order is the energy curve)
+| # | id | Slide | Hide when | Tone notes |
+|---|---|---|---|---|
+| 1 | `cold-open` | **Cold Open**: "2026. You had a lot to say." Bubbles assemble into the year | never | buildup |
+| 2 | `year-in-texts` | **Your Year in Texts**: counter rolls to total; sent vs received split; "that's N a day" | never (gate for the whole show: <200 messages → "not enough to wrap" screen) | |
+| 3 | `thumb-marathon` | **Thumb Marathon**: words typed → "≈ N × *Pride and Prejudice*" (public-domain books by length) → hours of thumb time (est. 36 wpm, labeled as an estimate) | <2k words sent | |
+| 4 | `popped-off` | **The Day It Popped Off**: year timeline draws itself, the spike erupts, date + count + who | max day < 3× median day | |
+| 5 | `3am-club` | **3 AM Club**: messages 0:00–4:59, who you're up with, latest night | <20 late msgs | cozy, not judgy |
+| 6 | `speed-demon` | **Speed Demon vs. Ghost**: fastest vs slowest typical replier (to you) + your own median | <3 people with ≥10 reply pairs | "Ghost" = "playing it cool" |
+| 7 | `laugh-report` | **Laugh Report**: lol vs lmao vs haha vs 😂 vs 💀 bar battle, winner crowned | <20 laughs | |
+| 8 | `emoji-podium` | **Emoji Podium**: top 3 rain down and land on the podium | <3 distinct emoji with ≥5 uses | |
+| 9 | `tough-crowd` | **Tough Crowd**: who reacts to you most / least (rate, not count) | <30 reactions received | least = "hardest to impress" |
+| 10 | `carrying` | **Carrying the Convo**: you start N% of convos; who you chase, who chases you; double-text count | <20 conversations | playful both ways |
+| 11 | `group-mvp` | **Group Chat MVP**: top group, MVP vs quietest legend, your rank | no group with ≥100 msgs & ≥3 members | lurker = "silent legend" |
+| 12 | `glow-up` | **Glow Up**: rarely → constantly texted, before/after line | no one with ≥3× growth & ≥50 msgs | "new favorite" |
+| 13 | `top-5` | **Top 5**: countdown 5→2, then a "Guess #1?" (3 choices; auto in video), drumroll, reveal with particles | <5 people with ≥20 msgs (falls back to Top 3) | |
+| 14 | `personality` | **Texting Personality**: archetype reveal + 2 traits with evidence (Night Owl, Early Bird, Instant Replier, Paragraph Writer, Rapid-Fire, Emoji Artist, Conversation Starter, Group Chat Hero, Hype Reactor, Steady Texter as the always-positive fallback) | never | always flattering |
+| 15 | `summary` | **Summary Card**: top stats on one screenshot-ready slide; save PNG | never | |
+
+### Bonus round (after the finale, "Want more?")
+`race` Race to the Top (monthly bar race) · `streak` Longest Streak · `signature` Signature Phrase* (your phrase with the highest your-usage vs everyone-else ratio, so no word-frequency list is needed) · `smash` Keyboard Smash Hall of Fame* · `who-said-it` Who Said It?* (interactive, never in video).
+\* Only appears when "Include words from messages" is on.
+
+### Highlight video (≤ 60 s, 30 fps)
+cold-open 3 s → year-in-texts 6 → thumb-marathon 6 → popped-off 6 → 3am-club 5 → emoji-podium 6 → top-5 condensed 14 (auto guess) → personality 7 → summary 6 ≈ **59 s** with transitions. Skipped slides give their time to the others. Each slide definition has `videoDuration` and an optional `videoVariant`.
+
+---
+
+## 5. Slide system (built in M3; this is the contract)
+
+```ts
+interface SlideDef {
+  id: string; title: string;                       // title doubles as accessible label
+  section: 'main' | 'bonus'; highlight?: boolean;
+  isAvailable(s: WrappedStats): boolean;           // usually `s.section !== null`
+  duration: number; videoDuration?: number;        // seconds
+  needsText?: boolean; interactive?: boolean;
+  altText(s: WrappedStats): string;                // screen-reader sentence (aria-live)
+  build(ctx: SlideContext): SlideInstance;         // create Pixi objects + a PAUSED timeline
+}
+interface SlideInstance { seek(t: number): void; onInput?(e): void; sfx: SfxCue[]; destroy(): void }
+```
+**Determinism rules (required for frame-by-frame export):** a slide's visual state is a pure function of `t`. No `Math.random` (use `ctx.rng(seed)`), no `Date.now`/`performance.now`, no rAF inside slides. Particles use closed-form motion (`p0 + v·t + ½g·t²`), not integration. All visible content is drawn in the Pixi canvas (an HTML overlay would be missing from the video). Fonts are loaded (`document.fonts.load`) before the first frame.
+**Timeline (in-house, no dependency):** `timeline()` collects tweens declaratively, e.g. `tl.to(sprite, { x: [0, 540], alpha: [0, 1] }, { at: 0.4, dur: 0.6, ease: 'backOut', stagger: 0.05 })`, plus `tl.call(at, fn)` only for SFX cue *registration* (never for visual state). `tl.seek(t)` is **stateless**: for each (target, prop) it applies the last tween that started at or before `t`, clamped and eased, so seeking in any order gives identical results. Easing: the standard Penner set plus a closed-form damped spring. Keep it at ~200 lines with full unit tests (out-of-order seek, overlapping tweens, stagger, t before start and after end).
+**Player (live):** a clock drives `seek(t)` each rAF. Tap right/left (or →/←/space) for next/prev, hold >200 ms to pause, Esc for the menu. A Stories-style progress bar. `prefers-reduced-motion` means fewer particles, no flashes, and crossfades.
+**Exporter:** an offscreen 1080×1920 Pixi renderer (forced WebGL) → for frame i: `seek(i/fps)`, `render()`, `await CanvasSource.add(i/fps, 1/fps)`. Audio: `OfflineAudioContext` renders music plus the slide SFX cues → `AudioBufferSource`. Codecs: `avc` video and `aac` audio, checked with `canEncode`. If AAC is missing (WebKit before Safari 26 lacks AudioEncoder), register `@mediabunny/aac-encoder`. Show a progress bar, allow cancel, then save via dialog.
+**Look:** original identity. Huge display type (bundled OFL fonts, e.g. Bricolage Grotesque + Inter, never loaded remotely), a bold palette per slide, chat-bubble motifs, particles, punchy transitions, and buildup before each reveal. No Spotify-like branding, no Apple UI imitation, system emoji only for content.
+**Audio:** royalty-free only. SFX (whoosh, tick, drumroll, pop) are synthesized in WebAudio, which makes them original and deterministic. Music: 1–2 **CC0** tracks with their license in `src/assets/audio/LICENSES.md` (the user picks them; a synthesized placeholder loop until then).
+**Adding a slide** = a new folder in `src/lib/slides/`, an entry in `registry.ts`, an engine section (if new data is needed), a fixture fact, and tests. `docs/ADDING_A_SLIDE.md` is written in M3 using the template slide.
+
+---
+
+## 6. Privacy UX
+- Onboarding says it plainly: "Nothing leaves your Mac. No internet, no analytics. Messages are read, never changed."
+- **Before the show:** "Include words from your messages" (signature phrase, smashes, Who Said It), **off** by default. "Leave people out" picker.
+- **Before export:** Names: *As in Contacts / First names only (default) / Initials / Hidden ("Friend 1")*, with a live preview. Group chat names follow the same choice. `applyPrivacy` is a pure TS function with unit tests. Text slides are never in the video.
+- No persistence: stats live in memory only. Nothing is cached to disk except the user's own exported files (and the transient WAL-safe temp copy, which is deleted right away).
+
+---
+
+## 7. Risks and mitigations
+| # | Risk | Impact | Mitigation |
+|---|---|---|---|
+| R1 | Dependency licenses vs GPL-3.0 | Legal/distribution | Resolved for animation (in-house timeline, no GSAP). Allow only GPL-compatible deps (MIT/Apache/BSD/MPL/ISC/OFL/CC0); add `cargo deny` + a JS license check in CI (M5). |
+| R2 | **WebCodecs in Tauri's WKWebView.** VideoEncoder needs WebKit ≥16.4, and AudioEncoder needs Safari/WebKit 26+. WKWebView follows the installed Safari/WebKit. | Export broken on older macOS | **M2 smoke test** inside the Tauri window: `typeof VideoEncoder`, `canEncode('avc')`, `canEncode('aac')`. AAC fallback: `@mediabunny/aac-encoder`. Minimum macOS 14 (with a current Safari); feature-detect and show a friendly error. Plan B if VideoEncoder is unusable: send frames to Rust and encode with AVFoundation (big; escalate). |
+| R3 | **Synthetic DB doesn't match the real schema/typedstream** | Engine passes tests but breaks on real data | Build the schema from crate source, use the round-trip typedstream test, and keep the integration test on imessage-database's own query path. Before release, the **user** runs a manual "real data smoke test" (release build; counts only, nothing logged) and reports the numbers. |
+| R4 | chat.db schema drift on future macOS | Crash or wrong counts | Rely on imessage-database `Capabilities`; pin the crate and update it deliberately; turn errors into friendly messages ("Your macOS version isn't supported yet"). |
+| R5 | Live WAL database while Messages runs | Open fails / stale data | Read-only open; snapshot-copy fallback (see Safety rails). |
+| R6 | Full Disk Access UX: the grant needs a relaunch, and in dev it applies to the terminal | Onboarding friction | Detect → deep link to Settings → "Relaunch" button; screenshots in the guide. Dev never needs FDA (fixture path). |
+| R7 | Contacts matching (formats, country codes, duplicate cards) | Split people / wrong names | E.164 normalization, HandleGroups, a manual rename screen; planted-fact tests for format variants. |
+| R8 | Unsigned app blocked by Gatekeeper (macOS 15+ removed the right-click bypass) | Non-programmers can't install | Document signing/notarization with an Apple Developer ID ($99/yr) in CI secrets; README walkthrough for unsigned builds (System Settings → Privacy & Security → Open Anyway). |
+| R9 | Tone: top-5 includes an ex or someone deceased; "Ghost"/"lurker" reads as mean | Hurt feelings | Exclude-people picker, positive copy review in M4, no negative superlatives about the user. |
+| R10 | Trademarks ("iMessage", "Wrapped", Apple emoji in marketing) | Takedown | Renamed to Read Receipts (D1); README disclaimer of non-affiliation; README screenshots use demo data. |
+| R11 | Export perf/memory (1800 frames at 1080×1920) | Slow or OOM | Await `add()` for backpressure, interleave audio, target ≤ 2× realtime on M1, and allow cancel. |
+| R12 | Visual quality is hard to judge for an agent | Bland slides | `pnpm dev:web` with `?slide=<id>&t=<sec>` freeze-frame URLs; the user reviews screenshots/GIFs at the end of each milestone. |
+| R13 | The emoji/grapheme and word segmentation edge cases | Wrong counts | Dedicated unit tests (ZWJ, skin tones, flags). |
+
+---
+
+## 8. Milestones (each ends with `pnpm verify` green, a PLAN.md update and a summary, then stop)
+
+### M2: Scaffold, synthetic DB, stats engine with tests
+1. Use the names and identifiers in §0 Decisions (D1). Check current docs: Tauri 2 (2.13 at time of writing), create-tauri-app, Svelte 5, Vite, imessage-database 5.0.1, ts-rs, objc2-contacts 0.3.x.
+2. Scaffold: Tauri 2 + Svelte 5 + TS + Vite (plain SPA; if the `svelte-ts` template generates SvelteKit, scaffold `pnpm create vite --template svelte-ts` and run `pnpm tauri init` instead). Set up the cargo workspace (`crates/*`, `src-tauri`), LICENSE (GPL-3.0 text), `.gitignore` (fixtures/*.db, target, dist), CSP, and no unused plugins.
+3. Scripts: `pnpm verify` = `pnpm check && pnpm test && cargo fmt --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace && pnpm build && pnpm tauri build --no-bundle` (check that the flag exists in the current CLI). Also `pnpm synth`, `pnpm dev:web`.
+4. **WebCodecs smoke test (R2):** a temporary debug panel in the Tauri window that prints VideoEncoder/AudioEncoder presence and Mediabunny `canEncode('avc'|'aac')`. Record the results in the Decision log.
+5. `synth-db`: schema.sql, seeded generator, typedstream encoder + round-trip test, planted facts → `expected.json`, fake contacts → `contacts.json`.
+6. `receipts-core`: the data-path guard, source adapter, people merging + ContactsProvider (Fake), and the engine modules for every section in §3. Unit tests per module (hand-built `NormMsg`), an integration test against synthetic.db asserting expected.json, a snapshot of `fixtures/demo-stats.json` (`insta`), and a read-only/unchanged-file test. ts-rs generates `src/lib/stats/types.ts`. Add a TS test that demo-stats.json typechecks.
+7. Tauri commands wired up (`compute_stats` with a progress channel, `available_years`, `access_status`). `receipts-macos` Contacts provider compiles but is never invoked in dev/tests.
+8. A minimal UI: a "Load demo / Load fixture" button that dumps a **counts-only** summary table (proves end to end).
+**Done when:** `pnpm verify` is green, planted facts pass, the stats for 40k msgs compute in < 2 s, and the smoke-test results are recorded.
+
+### M3: One polished slide + MP4 export (the template)
+Build the engine (timeline, Stage, Player, Exporter, audio/SFX, fonts, rng, transitions), privacy `applyPrivacy`, and the **Top 5** slide (it exercises buildup, interaction, particles, names, and a video variant) to full polish. Export a highlight MP4 of that one slide plus the Summary Card PNG from demo data. Freeze-frame dev URLs. Write `docs/ADDING_A_SLIDE.md`. Tests: determinism (seek(t) twice → identical render-state snapshot), applyPrivacy, registry availability. **Done when:** the user approves the look and the MP4 plays in QuickTime and Photos.
+
+### M4: Remaining slides + navigation
+All main + bonus slides per §4, the show flow (Cold Open → … → Summary → Bonus prompt), navigation/hold/progress/reduced-motion, alt text, the highlight-video sequence ≤ 60 s, and a copy/tone pass. **Done when:** demo mode runs the whole show and the highlight export is ≤ 60 s.
+
+### M5: Onboarding, privacy options, release polish
+Onboarding (Welcome, FDA with relaunch, Contacts, year picker, "Who's this?" rename screen, privacy toggles, exclude people), clear error screens, demo mode entry point, app icon, README (GIF made from demo data, install for non-programmers, a privacy explainer, a non-affiliation disclaimer), CONTRIBUTING, ADDING_A_SLIDE, GitHub Actions (CI on macOS; a release workflow with `tauri-action` producing a universal DMG on tags; documented signing/notarization secrets), and a manual real-data smoke test by the user.
+
+---
+
+## 9. Decision log
+| Date | Decision |
+|---|---|
+| 2026-12-08 | Plain Svelte 5 SPA (no SvelteKit): a single-window app doesn't need routing or SSR. |
+| 2026-12-08 | Engine in a pure `receipts-core` crate; Tauri is a thin shell. Lets us test without a window. |
+| 2026-12-08 | Engine works on our own `NormMsg`, not imessage-database types. Lets us use hand-built test vectors and keeps the crate dependency in one module. |
+| 2026-12-08 | Types: Rust → TS via ts-rs; WrappedStats is the only front-end data input; sections are nullable (null = hide). |
+| 2026-12-08 | Text-derived stats are computed only when `include_text` is set (default off). Name redaction happens in TS `applyPrivacy` over the `people` table. |
+| 2026-12-08 | Contacts via CNContactStore (objc2-contacts) with a permission prompt, not by reading AddressBook files. Matches "fallback if denied". |
+| 2026-12-08 | Audio: synthesized SFX, CC0 music only; mixed with OfflineAudioContext for export. |
+| 2026-12-08 | Versions seen: tauri 2.13.0, svelte 5.60, vite 8.4, pixi.js 8.23, mediabunny 1.66 (MPL-2.0) + @mediabunny/aac-encoder, imessage-database 5.0.1 (GPL-3.0+), objc2-contacts 0.3.2, gsap 3.15 (proprietary no-charge), animejs 5.0 (MIT). |
+| 2026-12-08 | Name: **Read Receipts**, bundle id `io.github.reed08.readreceipts` (see §0 D1). |
+| 2026-12-08 | No animation library: in-house stateless timeline (§5). GSAP's license conflicts with GPL. anime.js would work, but its own clock and mutable state fight the pure-function-of-t rule, and v5 is new. |
+| 2026-12-08 | Kept Tauri over Electron. Electron's Chromium would remove the WebCodecs/AAC risk (R2), but it adds ~150 MB and a Node runtime. The Mediabunny AAC fallback covers the gap. Revisit only if the M2 smoke test shows VideoEncoder is unusable in WKWebView. |
+
+## 10. Next steps
+1. User (optional): rename the GitHub repo to `read-receipts` (see D1).
+2. Start M2 in a new thread: "Read CLAUDE.md and PLAN.md, then do milestone 2."
