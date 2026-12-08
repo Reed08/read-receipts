@@ -11,7 +11,7 @@ This file is the single source of truth: a fresh session should be able to conti
 |---|---|
 | 1. Plan, risks, slide list, PLAN.md, CLAUDE.md | ✅ done (2026-12-08) |
 | 2. Scaffold, synthetic DB, stats engine + tests | ✅ done (2026-12-08, branch `m2-engine`) |
-| 3. One polished slide + MP4 export (template) | ⏳ next |
+| 3. One polished slide + MP4 export (template) | ⏳ next (branch `m3-slide-export` created, not started) |
 | 4. Remaining slides + navigation | ⬜ |
 | 5. Onboarding, privacy options, release polish | ⬜ |
 
@@ -26,7 +26,7 @@ This file is the single source of truth: a fresh session should be able to conti
   | Tauri app crate (`src-tauri`) | `read-receipts` (lib `read_receipts_lib`) |
   | Library crates | `receipts-core`, `receipts-macos`, `synth-db` |
   | Env vars | keep the `IMW_` prefix (`IMW_DB_PATH`, `IMW_ALLOW_REAL_DATA`). It's internal only, and CLAUDE.md refers to it. |
-  | GitHub repo | currently `Reed08/imessage-wrapped`. **User action:** rename it to `read-receipts` on GitHub (GitHub redirects the old URL), then run `git remote set-url origin git@github.com:Reed08/read-receipts.git`. The README and release links use `read-receipts`. |
+  | GitHub repo | `Reed08/read-receipts` (renamed 2026-12-08; `origin` is `git@github.com:Reed08/read-receipts.git`). The README and release links use `read-receipts`. |
   | Tagline | "Your year in texts, wrapped up." (Generic wording; no Spotify branding.) |
 - ~~D2: Animation library~~ **Decided 2026-12-08: no animation library.** GSAP's proprietary license very likely conflicts with GPL-3.0. Every slide already has to be a pure function of `t` for export, so a small in-house timeline (`src/lib/engine/timeline.ts`, see §5) fits better than a library with its own clock. The user delegated stack choices.
 
@@ -106,7 +106,7 @@ repo/
 - **Tapbacks/reactions** (`is_tapback()`, including emoji/sticker tapbacks) are counted separately, only for Tough Crowd, the Laugh Report (the "Haha" tapback) and personality.
 - **Excluded senders:** short codes (≤ 6 digits), handles that look like businesses/alerts, and chats where I never sent a message (spam, 2FA). People and chats the user excludes are removed before computing.
 - **Time:** convert with `date()` to UTC, then to the chosen IANA tz (`chrono-tz`). The year boundaries and every hour/day bucket use local time. DST is handled by chrono-tz. Known limitation: messages sent while traveling are bucketed in the current tz.
-- **People merging:** (1) `HandleGroups` (same id / `person_centric_id`). (2) Normalize: phone → E.164 (`phonenumber` crate, default region from system locale), email → lowercase/trimmed. (3) Contacts: every phone/email on a CNContact maps to that one person. (4) Without Contacts, use the normalized handle as the person, display it nicely (`+1 (555) 010-1234`), and let the user rename their top people on a "Who's this?" screen (names stored only in memory).
+- **People merging:** (1) `HandleGroups` (same id / `person_centric_id`). (2) Normalize: phone → E.164 (`phonenumber` crate; region from the first preferred locale that names a 2-letter region, see §3 rules below; bare digits if none), email → lowercase/trimmed. (3) Contacts: every phone/email on a CNContact maps to that one person. (4) Without Contacts, use the normalized handle as the person, display it nicely (`+1 (555) 010-1234`), and let the user rename their top people on a "Who's this?" screen (names stored only in memory).
 - **1:1 vs group:** a chat with >1 other participant is a group. 1:1 stats use only 1:1 chats, except where a slide says otherwise.
 - **Conversation:** messages in a chat that are separated by a gap of more than 3 h start a new conversation. The **starter** is the sender of the first message.
 - **Reply time:** in 1:1 chats, the time from their message to my next message within the same conversation. Per person, we report the median (we need ≥ 10 reply pairs).
@@ -308,9 +308,10 @@ Onboarding (Welcome, FDA with relaunch, Contacts, year picker, "Who's this?" ren
 | 2026-12-08 | Kept Tauri over Electron. Electron's Chromium would remove the WebCodecs/AAC risk (R2), but it adds ~150 MB and a Node runtime. The Mediabunny AAC fallback covers the gap. Revisit only if the M2 smoke test shows VideoEncoder is unusable in WKWebView. |
 
 ## 10. Next steps
-1. User: review and merge branch `m2-engine` (not merged or pushed yet). Optional: rename the GitHub repo to `read-receipts` (see D1).
-2. User (optional): this machine's Rust toolchain prints `stripping debug info with rust-objcopy failed` in release builds (`libLLVM.dylib` missing from the `llvm-tools` component). It's harmless, but `rustup component remove llvm-tools && rustup component add llvm-tools` (or `rustup update`) should fix it.
-3. Start M3 in a new thread: "Read CLAUDE.md and PLAN.md, then do milestone 3." Before writing slides, run `pnpm synth` (the fixtures are gitignored except `demo-stats.json`).
+Done on 2026-12-08: M2 merged into `main` and pushed (`origin/main` at `03ec79f`); `m2-engine` deleted; GitHub repo renamed to `read-receipts`; `rustup component add llvm-tools` fixed the `rust-objcopy` strip warning in release builds; `pnpm synth` run (fixtures present, `demo-stats.json` unchanged); branch `m3-slide-export` created from `main` (no commits of its own yet; these doc updates were committed directly on `main` with the user's permission).
+
+1. Start M3 in a new thread: "Read CLAUDE.md and PLAN.md, then do milestone 3." Work on branch `m3-slide-export` (already checked out).
+2. On a fresh clone or another machine: `pnpm install && pnpm synth` first (the fixtures are gitignored except `demo-stats.json`; tests generate their own copy, but `pnpm tauri dev` reads `fixtures/synthetic.db`).
 
 ### Notes for M3
 - The debug screen in `src/App.svelte` (Load demo / Load fixture, counts-only table, WebCodecs panel) is temporary; replace it with the real screens when they exist.

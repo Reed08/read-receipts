@@ -17,7 +17,7 @@ Tauri 2 · Svelte 5 + TypeScript + Vite (no SvelteKit) · Rust (`imessage-databa
 ## Commands
 - `pnpm verify`: everything that has to pass before you call anything done (types, lint, tests, build)
 - `pnpm test` (vitest) · `pnpm check` (svelte-check + tsc) · `cargo test --workspace`
-- `pnpm synth`: regenerate the synthetic DB and demo stats in `fixtures/`
+- `pnpm synth`: regenerate the synthetic DB, expected facts, fake contacts and demo stats in `fixtures/` (run once after a fresh clone; also updates the insta snapshot)
 - `pnpm gen:types`: regenerate `src/lib/stats/types.ts` after changing `crates/receipts-core/src/stats.rs`
 - `pnpm dev:web`: slides in a browser with demo stats · `pnpm tauri dev`: app with the synthetic DB
 
@@ -26,6 +26,6 @@ Tauri 2 · Svelte 5 + TypeScript + Vite (no SvelteKit) · Rust (`imessage-databa
 - Check current docs before using an API from memory.
 - Run `pnpm verify` before saying anything is done, and report failures honestly.
 - If the same fix fails twice, stop and write up the problem for escalation.
-- Git: work on one branch per milestone (e.g. `m2-engine`), never directly on `main`. Commit at each checkpoint where the relevant tests pass. At the end of a milestone, `pnpm verify` must pass before the final commit. Merge to `main`, push or open PRs only when the user says so.
+- Git: work on one branch per milestone (e.g. `m3-slide-export`), never directly on `main`. Commit at each checkpoint where the relevant tests pass. At the end of a milestone, `pnpm verify` must pass before the final commit. Merge to `main`, push or open PRs only when the user says so.
 - Never commit `fixtures/` files other than `demo-stats.json`, build output, secrets, or anything derived from real data.
 - At the end of each milestone: give a short summary, update PLAN.md, recommend a model and effort for the next milestone, then stop and wait.
