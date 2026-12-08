@@ -18,6 +18,7 @@ Tauri 2 · Svelte 5 + TypeScript + Vite (no SvelteKit) · Rust (`imessage-databa
 - `pnpm verify`: everything that has to pass before you call anything done (types, lint, tests, build)
 - `pnpm test` (vitest) · `pnpm check` (svelte-check + tsc) · `cargo test --workspace`
 - `pnpm synth`: regenerate the synthetic DB and demo stats in `fixtures/`
+- `pnpm gen:types`: regenerate `src/lib/stats/types.ts` after changing `crates/receipts-core/src/stats.rs`
 - `pnpm dev:web`: slides in a browser with demo stats · `pnpm tauri dev`: app with the synthetic DB
 
 ## Workflow
