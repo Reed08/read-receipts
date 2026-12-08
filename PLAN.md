@@ -10,8 +10,8 @@ This file is the single source of truth: a fresh session should be able to conti
 | Milestone | State |
 |---|---|
 | 1. Plan, risks, slide list, PLAN.md, CLAUDE.md | ✅ done (2026-12-08) |
-| 2. Scaffold, synthetic DB, stats engine + tests | ✅ done (2026-12-08, branch `m2-engine`) |
-| 3. One polished slide + MP4 export (template) | ⏳ next (branch `m3-slide-export` created, not started) |
+| 2. Scaffold, synthetic DB, stats engine + tests | ✅ done (2026-12-08, merged to `main`) |
+| 3. One polished slide + MP4 export (template) | ⏳ next (branch `m3-slide-export` created, not started). Recommended: **Opus, high effort** (see §11) |
 | 4. Remaining slides + navigation | ⬜ |
 | 5. Onboarding, privacy options, release polish | ⬜ |
 
@@ -106,7 +106,7 @@ repo/
 - **Tapbacks/reactions** (`is_tapback()`, including emoji/sticker tapbacks) are counted separately, only for Tough Crowd, the Laugh Report (the "Haha" tapback) and personality.
 - **Excluded senders:** short codes (≤ 6 digits), handles that look like businesses/alerts, and chats where I never sent a message (spam, 2FA). People and chats the user excludes are removed before computing.
 - **Time:** convert with `date()` to UTC, then to the chosen IANA tz (`chrono-tz`). The year boundaries and every hour/day bucket use local time. DST is handled by chrono-tz. Known limitation: messages sent while traveling are bucketed in the current tz.
-- **People merging:** (1) `HandleGroups` (same id / `person_centric_id`). (2) Normalize: phone → E.164 (`phonenumber` crate; region from the first preferred locale that names a 2-letter region, see §3 rules below; bare digits if none), email → lowercase/trimmed. (3) Contacts: every phone/email on a CNContact maps to that one person. (4) Without Contacts, use the normalized handle as the person, display it nicely (`+1 (555) 010-1234`), and let the user rename their top people on a "Who's this?" screen (names stored only in memory).
+- **People merging:** (1) `HandleGroups` (same id / `person_centric_id`). (2) Normalize: phone → E.164 (`phonenumber` crate; region from the first preferred locale that names a 2-letter region, see "Phone region" below; bare digits if none), email → lowercase/trimmed. (3) Contacts: every phone/email on a CNContact maps to that one person. (4) Without Contacts, use the normalized handle as the person, display it nicely (`+1 (555) 010-1234`), and let the user rename their top people on a "Who's this?" screen (names stored only in memory).
 - **1:1 vs group:** a chat with >1 other participant is a group. 1:1 stats use only 1:1 chats, except where a slide says otherwise.
 - **Conversation:** messages in a chat that are separated by a gap of more than 3 h start a new conversation. The **starter** is the sender of the first message.
 - **Reply time:** in 1:1 chats, the time from their message to my next message within the same conversation. Per person, we report the median (we need ≥ 10 reply pairs).
@@ -272,7 +272,20 @@ interface SlideInstance { seek(t: number): void; onInput?(e): void; sfx: SfxCue[
 **Done when:** `pnpm verify` is green, planted facts pass, the stats for 40k msgs compute in < 2 s, and the smoke-test results are recorded.
 
 ### M3: One polished slide + MP4 export (the template)
-Build the engine (timeline, Stage, Player, Exporter, audio/SFX, fonts, rng, transitions), privacy `applyPrivacy`, and the **Top 5** slide (it exercises buildup, interaction, particles, names, and a video variant) to full polish. Export a highlight MP4 of that one slide plus the Summary Card PNG from demo data. Freeze-frame dev URLs. Write `docs/ADDING_A_SLIDE.md`. Tests: determinism (seek(t) twice → identical render-state snapshot), applyPrivacy, registry availability. **Done when:** the user approves the look and the MP4 plays in QuickTime and Photos.
+Everything M4 copies is set here, so favor clean, small, well-named pieces over cleverness. Contract: §5. Data: `demoStats()` in `pnpm dev:web`.
+1. **Timeline** (`src/lib/engine/timeline.ts`) + easings + seeded `rng`, with full unit tests (see §5).
+2. **Look foundation:** bundle 1–2 OFL fonts (download once at dev time into `src/assets/fonts/` with their `OFL.txt`; never loaded remotely), design tokens (palette, type scale, spacing for 1080×1920), and shared helpers slides reuse (big-number text, bubble shape, particle emitter with closed-form motion, transitions).
+3. **Stage + Player:** Pixi 8 app (forced WebGL) at a fixed 1080×1920 logical size, scaled to fit the window; a live clock driving `seek(t)`; tap/arrows/space/hold/Esc; progress bar; `prefers-reduced-motion`. Freeze-frame dev URLs `?slide=<id>&t=<sec>` (R12) and a `?slide=<id>` loop.
+4. **`applyPrivacy`** (`src/lib/stats/privacy.ts`, the name modes in §6) + unit tests.
+5. **Top 5 slide** (`src/lib/slides/top-5/`): countdown 5→2, a "Guess #1?" beat (3 choices from `topPeople.decoys`; auto-resolves in the video variant), drumroll, reveal with particles. Live and video variants. Alt text.
+6. **Checkpoint with the user (stop and wait):** share freeze-frame screenshots at key beats (and a short screen capture if possible) and ask for feedback on the look *before* polishing. Taste is the main risk in this milestone; adjust, then continue.
+7. **Audio:** WebAudio-synthesized SFX (tick, whoosh, drumroll, pop) driven by the slide's SFX cues; a synthesized placeholder music loop; `OfflineAudioContext` mix for export.
+8. **Exporter:** offscreen renderer → Mediabunny `CanvasSource` (avc) + `AudioBufferSource` (aac, `@mediabunny/aac-encoder` fallback), progress + cancel. Saving: add Tauri's dialog + fs plugins, granting only save-dialog and writing to the path the user picked (in `pnpm dev:web`, fall back to a browser download). Export the Top 5 video variant from demo data.
+9. **PNG export:** save one frame as a PNG through the same path (a full Summary Card slide comes in M4; M3 proves the pipeline).
+10. Replace the debug screen's entry point with a minimal "Play demo / Export" screen. Keep the counts-only debug view behind a dev-only toggle.
+11. `docs/ADDING_A_SLIDE.md`, using Top 5 as the worked example.
+**Tests:** timeline, rng, determinism (render state after `seek(t)` is identical whether reached directly or after other seeks), applyPrivacy, registry availability, and an export smoke test where feasible.
+**Done when:** `pnpm verify` is green, the user approves the look, and the exported MP4 plays in QuickTime and Photos with audio in sync.
 
 ### M4: Remaining slides + navigation
 All main + bonus slides per §4, the show flow (Cold Open → … → Summary → Bonus prompt), navigation/hold/progress/reduced-motion, alt text, the highlight-video sequence ≤ 60 s, and a copy/tone pass. **Done when:** demo mode runs the whole show and the highlight export is ≤ 60 s.
@@ -310,7 +323,7 @@ Onboarding (Welcome, FDA with relaunch, Contacts, year picker, "Who's this?" ren
 ## 10. Next steps
 Done on 2026-12-08: M2 merged into `main` and pushed (`origin/main` at `03ec79f`); `m2-engine` deleted; GitHub repo renamed to `read-receipts`; `rustup component add llvm-tools` fixed the `rust-objcopy` strip warning in release builds; `pnpm synth` run (fixtures present, `demo-stats.json` unchanged); branch `m3-slide-export` created from `main` (no commits of its own yet; these doc updates were committed directly on `main` with the user's permission).
 
-1. Start M3 in a new thread: "Read CLAUDE.md and PLAN.md, then do milestone 3." Work on branch `m3-slide-export` (already checked out).
+1. Start M3 in a new **Opus, high effort** thread: "Read CLAUDE.md and PLAN.md, then do milestone 3." Work on branch `m3-slide-export` (already checked out).
 2. On a fresh clone or another machine: `pnpm install && pnpm synth` first (the fixtures are gitignored except `demo-stats.json`; tests generate their own copy, but `pnpm tauri dev` reads `fixtures/synthetic.db`).
 
 ### Notes for M3
@@ -318,3 +331,26 @@ Done on 2026-12-08: M2 merged into `main` and pushed (`origin/main` at `03ec79f`
 - `pnpm dev:web` serves the debug screen; demo data comes from `src/lib/stats/demo.ts` (`demoStats()`).
 - In December 2026 the fixture year (2026) shows as a partial year in the app, because the app uses the real "now". Demo stats use a fixed `now` (`synth_db::DEMO_NOW`), so they show the full year.
 - The synthetic "me" is an Instant Replier with no secondary traits; Top 5 is Avery, Jordan, Taylor, Casey, Sam; busiest day 2026-07-04.
+
+---
+
+## 11. How we work (for the maintainer and future threads)
+**Per milestone:** a new thread, started with "Read CLAUDE.md and PLAN.md, then do milestone N." It works on that milestone's branch, commits at checkpoints, keeps PLAN.md current, runs `pnpm verify`, then stops with a summary and a recommended model and effort for the next milestone, **recorded in §0 Status and §10**. The user reviews, merges, and starts the next thread.
+**One writer at a time:** only one thread changes files in this checkout at a time. Review or fix threads start after the milestone thread has stopped.
+
+| Work | Model, effort |
+|---|---|
+| M3 (template: engine, export, first slide; taste matters most) | Opus, high |
+| M4 (remaining slides from the template; may be split into 2 threads) | Sonnet, medium |
+| M5 (onboarding, docs, CI, release) | Sonnet, medium |
+| Stuck: the same fix failed twice | Opus, high: diagnose, update PLAN.md, hand back |
+| Change of direction (cut slides, new look) | Opus, medium, in a planning thread, not mid-build |
+| `/code-review`, `/security-review` | Sonnet |
+
+**Reviews before merging:** in a new thread, after the milestone thread stops.
+- M2/M3: `/code-review high <branch>`, plus `/security-review` for anything that touches data or files.
+- M4: `/code-review medium`, or skip it. Then `/simplify` after the slides are done.
+- M5: `/code-review high` + `/security-review`; optionally one `ultra` review before the first public release.
+- Fix the real findings in the milestone thread and add a test for each. Re-review only the fixes, and only if they were substantial. Stop when a pass returns only nitpicks.
+
+**User-only steps:** M3 look approval and playing the MP4; M4 copy/tone read-through; M5 picking CC0 music, the Apple Developer ID + signing secrets, and the one real-data smoke test on the user's own Mac (release build). No Claude thread ever touches real data.

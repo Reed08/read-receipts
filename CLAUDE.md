@@ -28,4 +28,4 @@ Tauri 2 · Svelte 5 + TypeScript + Vite (no SvelteKit) · Rust (`imessage-databa
 - If the same fix fails twice, stop and write up the problem for escalation.
 - Git: work on one branch per milestone (e.g. `m3-slide-export`), never directly on `main`. Commit at each checkpoint where the relevant tests pass. At the end of a milestone, `pnpm verify` must pass before the final commit. Merge to `main`, push or open PRs only when the user says so.
 - Never commit `fixtures/` files other than `demo-stats.json`, build output, secrets, or anything derived from real data.
-- At the end of each milestone: give a short summary, update PLAN.md, recommend a model and effort for the next milestone, then stop and wait.
+- At the end of each milestone: give a short summary, update PLAN.md, recommend a model and effort for the next milestone (record it in PLAN.md §0 and §10), then stop and wait. PLAN.md §11 describes the overall process.
