@@ -330,7 +330,7 @@ pub struct Personality {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct PersonalityEvidence {
-    /// Share of all messages 00:00–04:59, 0–100.
+    /// Share of my messages sent 00:00–04:59, 0–100.
     pub late_night_pct: f64,
     /// Share of my messages 05:00–08:59, 0–100.
     pub early_bird_pct: f64,

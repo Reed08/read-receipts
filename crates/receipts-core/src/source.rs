@@ -2,10 +2,12 @@
 //! `imessage-database` and turns it into our own [`Dataset`].
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
-use std::path::{Path, PathBuf};
+use std::path::Path;
+use std::time::Duration;
 
 use chrono::{DateTime, Datelike, NaiveDate, TimeZone, Utc};
 use chrono_tz::Tz;
+use imessage_database::rusqlite::{self, ErrorCode};
 use imessage_database::{
     error::table::{TableConnectError, TableError},
     message_types::variants::{Tapback, TapbackAction, Variant},
@@ -38,15 +40,39 @@ pub enum SourceError {
     NoAccess,
     #[error("the Messages database was not found")]
     NotFound,
+    #[error("the Messages database is busy right now; try again in a moment")]
+    Busy,
     #[error("this Messages database format isn't supported yet: {0}")]
     Unsupported(String),
-    #[error("could not copy the database: {0}")]
-    Copy(std::io::ErrorKind),
+}
+
+/// `true` for SQLite "database is busy/locked" errors.
+fn is_busy(e: &rusqlite::Error) -> bool {
+    matches!(
+        e.sqlite_error_code(),
+        Some(ErrorCode::DatabaseBusy | ErrorCode::DatabaseLocked)
+    )
+}
+
+impl From<rusqlite::Error> for SourceError {
+    fn from(e: rusqlite::Error) -> Self {
+        if is_busy(&e) {
+            SourceError::Busy
+        } else {
+            SourceError::Unsupported(e.to_string())
+        }
+    }
 }
 
 impl From<TableError> for SourceError {
     fn from(e: TableError) -> Self {
         match e {
+            TableError::QueryError(q)
+            | TableError::CannotConnect(TableConnectError::Permissions(q))
+                if is_busy(&q) =>
+            {
+                SourceError::Busy
+            }
             TableError::CannotConnect(TableConnectError::Inaccessible(..))
             | TableError::CannotConnect(TableConnectError::Permissions(_)) => SourceError::NoAccess,
             TableError::CannotConnect(TableConnectError::DoesNotExist(..)) => SourceError::NotFound,
@@ -62,68 +88,32 @@ pub struct LoadOptions<'a> {
     pub excluded_people: &'a [String],
 }
 
-/// An open, read-only database. If the live file could not be read (for
-/// example a WAL database mid-write), it is a private copy that is deleted
-/// on drop.
+/// An open, read-only connection to the live database.
+///
+/// There is deliberately no copy fallback: a WAL reader is never blocked by
+/// Messages writing, a busy timeout covers checkpoints, and a copy would put
+/// the user's messages on disk (and could not be made consistent if SQLite
+/// itself can't read the file).
 pub struct Db {
     pub conn: Connection,
     pub caps: Capabilities,
-    _copy: Option<TempCopy>,
 }
 
-struct TempCopy(PathBuf);
+/// How long to wait on a locked database before reporting [`SourceError::Busy`].
+pub const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
 
-impl Drop for TempCopy {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
-    }
-}
-
-/// Open read-only; fall back to a private snapshot copy if the live file fails.
+/// Open read-only, waiting up to [`BUSY_TIMEOUT`] for locks.
 pub fn open(path: &Path) -> Result<Db, SourceError> {
+    open_with_timeout(path, BUSY_TIMEOUT)
+}
+
+fn open_with_timeout(path: &Path, timeout: Duration) -> Result<Db, SourceError> {
     guard::check_path(path)?;
-    match try_open(path) {
-        Ok((conn, caps)) => Ok(Db {
-            conn,
-            caps,
-            _copy: None,
-        }),
-        Err(e @ (SourceError::NoAccess | SourceError::NotFound | SourceError::Guard(_))) => Err(e),
-        Err(_) => open_copy(path),
-    }
-}
-
-fn try_open(path: &Path) -> Result<(Connection, Capabilities), SourceError> {
     let conn = get_connection(path)?;
+    conn.busy_timeout(timeout)?;
     let caps = Capabilities::determine(&conn)?;
-    conn.query_row("SELECT COUNT(*) FROM message LIMIT 1", [], |_| Ok(()))
-        .map_err(|e| SourceError::Unsupported(e.to_string()))?;
-    Ok((conn, caps))
-}
-
-fn open_copy(path: &Path) -> Result<Db, SourceError> {
-    let nanos = Utc::now().timestamp_nanos_opt().unwrap_or_default();
-    let dir = std::env::temp_dir().join(format!("read-receipts-{}-{nanos}", std::process::id()));
-    std::fs::create_dir(&dir).map_err(|e| SourceError::Copy(e.kind()))?;
-    let copy = TempCopy(dir.clone());
-    let target = dir.join("chat.db");
-    std::fs::copy(path, &target).map_err(|e| SourceError::Copy(e.kind()))?;
-    for suffix in ["-wal", "-shm"] {
-        let mut side = path.as_os_str().to_owned();
-        side.push(suffix);
-        let side = PathBuf::from(side);
-        if side.exists() {
-            let mut dest = target.as_os_str().to_owned();
-            dest.push(suffix);
-            std::fs::copy(&side, PathBuf::from(dest)).map_err(|e| SourceError::Copy(e.kind()))?;
-        }
-    }
-    let (conn, caps) = try_open(&target)?;
-    Ok(Db {
-        conn,
-        caps,
-        _copy: Some(copy),
-    })
+    conn.query_row("SELECT COUNT(*) FROM message LIMIT 1", [], |_| Ok(()))?;
+    Ok(Db { conn, caps })
 }
 
 /// Raw Messages timestamp (ns since 2001-01-01 UTC) for a UTC instant.
@@ -139,21 +129,19 @@ fn local_midnight(tz: &Tz, date: NaiveDate) -> DateTime<Utc> {
         .unwrap_or_else(|| date.and_hms_opt(0, 0, 0).unwrap_or_default().and_utc())
 }
 
-/// Years with at least one message, in the given zone, newest first.
+/// Years (local to `tz`) that actually contain messages, newest first.
+/// Gaps between years stay gaps: a year with no rows is never offered.
 pub fn available_years(db: &Db, tz: &Tz) -> Result<Vec<i32>, SourceError> {
-    let (min, max): (Option<i64>, Option<i64>) = db
+    let mut stmt = db
         .conn
-        .query_row(
-            "SELECT MIN(date), MAX(date) FROM message WHERE date > 0",
-            [],
-            |r| Ok((r.get(0)?, r.get(1)?)),
-        )
-        .map_err(|e| SourceError::Unsupported(e.to_string()))?;
-    let year = |raw: i64| to_utc(raw).ok().map(|d| d.with_timezone(tz).year());
-    Ok(match (min.and_then(year), max.and_then(year)) {
-        (Some(a), Some(b)) => (a..=b).rev().collect(),
-        _ => Vec::new(),
-    })
+        .prepare("SELECT date FROM message WHERE date > 0 AND item_type = 0")?;
+    let mut years = BTreeSet::new();
+    for raw in stmt.query_map([], |r| r.get::<_, i64>(0))? {
+        if let Ok(t) = to_utc(raw?) {
+            years.insert(t.with_timezone(tz).year());
+        }
+    }
+    Ok(years.into_iter().rev().collect())
 }
 
 /// A tapback event before add/remove pairs are resolved.
@@ -167,29 +155,35 @@ pub struct TapEvent {
     pub added: bool,
 }
 
-/// Keep only tapbacks still in place at the end: a later removal by the same
-/// sender of the same kind on the same message cancels an earlier add.
+/// Keep only tapbacks still in place at the end. One person has at most one
+/// tapback on a message, so a newer add by the same sender on the same
+/// message replaces the older one (whatever its kind). A removal cancels the
+/// active tapback only if it is of the same kind, so "remove Love" written
+/// after "add Laugh" during a change leaves the Laugh in place.
 /// `events` must be in time order. Returns the surviving adds, in time order.
 pub fn resolve_tapbacks(
     events: Vec<TapEvent>,
     target_from_me: &HashMap<String, bool>,
 ) -> Vec<NormMsg> {
-    let mut active: HashMap<(Option<PersonIdx>, String, ReactionKind), usize> = HashMap::new();
+    let mut active: HashMap<(Option<PersonIdx>, String), (usize, ReactionKind)> = HashMap::new();
     let mut adds: Vec<Option<NormMsg>> = Vec::new();
     for ev in events {
-        let key = (ev.sender, ev.target_guid.clone(), ev.kind);
+        let key = (ev.sender, ev.target_guid.clone());
         if ev.added {
             let mut msg = ev.msg;
             msg.kind = MsgKind::Reaction(Reaction {
                 kind: ev.kind,
                 target_from_me: target_from_me.get(&ev.target_guid).copied(),
             });
-            if let Some(prev) = active.insert(key, adds.len()) {
+            if let Some((prev, _)) = active.insert(key, (adds.len(), ev.kind)) {
                 adds[prev] = None;
             }
             adds.push(Some(msg));
-        } else if let Some(prev) = active.remove(&key) {
+        } else if let Some(&(prev, kind)) = active.get(&key)
+            && kind == ev.kind
+        {
             adds[prev] = None;
+            active.remove(&key);
         }
     }
     adds.into_iter().flatten().collect()
@@ -214,10 +208,44 @@ struct Chats {
     infos: Vec<ChatInfo>,
 }
 
+/// Chats with no `chat_handle_join` rows (seen in older or migrated
+/// databases) get their participants from the handles on their messages.
+fn fill_missing_participants(
+    db: &Db,
+    chat_rows: &HashMap<i32, Chat>,
+    participants: &mut HashMap<i32, BTreeSet<i32>>,
+) -> Result<(), SourceError> {
+    let mut empty: Vec<i32> = chat_rows
+        .keys()
+        .copied()
+        .filter(|c| participants.get(c).is_none_or(BTreeSet::is_empty))
+        .collect();
+    if empty.is_empty() {
+        return Ok(());
+    }
+    empty.sort_unstable();
+    let ids = empty
+        .iter()
+        .map(i32::to_string)
+        .collect::<Vec<_>>()
+        .join(", ");
+    let mut stmt = db.conn.prepare(&format!(
+        "SELECT DISTINCT j.chat_id, m.handle_id FROM chat_message_join j
+         JOIN message m ON m.ROWID = j.message_id
+         WHERE j.chat_id IN ({ids}) AND m.handle_id > 0"
+    ))?;
+    for row in stmt.query_map([], |r| Ok((r.get::<_, i32>(0)?, r.get::<_, i32>(1)?)))? {
+        let (chat, handle) = row?;
+        participants.entry(chat).or_default().insert(handle);
+    }
+    Ok(())
+}
+
 fn build_chats(db: &Db, res: &Resolution) -> Result<Chats, SourceError> {
-    let participants = ChatToHandle::participants_by_chat(&db.conn)?;
+    let mut participants = ChatToHandle::participants_by_chat(&db.conn)?;
     let lookup = ChatToHandle::get_chat_lookup_map(&db.conn).unwrap_or_default();
     let chat_rows = Chat::by_rowid(&db.conn)?;
+    fill_missing_participants(db, &chat_rows, &mut participants)?;
     let dedup = ChatToHandle::dedupe(&participants, &lookup, &res.handle_groups, &chat_rows);
 
     // Our index per dedup id, in a stable order.
@@ -320,7 +348,7 @@ pub fn load(
         };
         let info = &chats.infos[chat as usize];
         if info.members.is_empty() {
-            continue; // only short codes or businesses in this chat
+            continue; // every handle in this chat is a short code or business
         }
         let from_me = m.is_from_me();
         let sender = if from_me {
@@ -465,26 +493,88 @@ mod tests {
         }
     }
 
+    fn surviving(events: Vec<TapEvent>) -> Vec<(i64, ReactionKind)> {
+        let targets = HashMap::from([("A".to_string(), true), ("B".to_string(), false)]);
+        resolve_tapbacks(events, &targets)
+            .iter()
+            .map(|m| (m.utc_ms, m.reaction().unwrap().kind))
+            .collect()
+    }
+
     #[test]
     fn removals_cancel_adds() {
-        let targets = HashMap::from([("A".to_string(), true), ("B".to_string(), false)]);
-        let out = resolve_tapbacks(
-            vec![
-                tap(1, Some(1), "A", ReactionKind::Love, true),
-                tap(2, Some(1), "A", ReactionKind::Laugh, true),
-                tap(3, Some(1), "A", ReactionKind::Love, false),
-                tap(4, None, "B", ReactionKind::Like, true),
-                tap(5, Some(2), "A", ReactionKind::Love, false), // nothing to remove
-                tap(6, Some(2), "C", ReactionKind::Emoji, true),
-                tap(7, Some(2), "C", ReactionKind::Emoji, true), // replaces, not doubles
-            ],
-            &targets,
+        use ReactionKind::*;
+        let out = surviving(vec![
+            tap(1, Some(1), "A", Love, true),
+            tap(2, Some(1), "A", Love, false),
+            tap(3, None, "B", Like, true),
+            tap(4, Some(2), "A", Love, false), // nothing to remove
+        ]);
+        assert_eq!(out, vec![(3, Like)]);
+        let targets = HashMap::from([("B".to_string(), false)]);
+        let r = resolve_tapbacks(vec![tap(3, None, "B", Like, true)], &targets);
+        assert_eq!(r[0].reaction().unwrap().target_from_me, Some(false));
+        let r = resolve_tapbacks(vec![tap(3, None, "Z", Like, true)], &targets);
+        assert_eq!(r[0].reaction().unwrap().target_from_me, None);
+    }
+
+    #[test]
+    fn a_change_replaces_the_old_tapback() {
+        use ReactionKind::*;
+        // Love → Laugh with no removal row: one reaction, the Laugh.
+        assert_eq!(
+            surviving(vec![
+                tap(1, Some(1), "A", Love, true),
+                tap(2, Some(1), "A", Laugh, true)
+            ]),
+            vec![(2, Laugh)]
         );
-        let times: Vec<i64> = out.iter().map(|m| m.utc_ms).collect();
-        assert_eq!(times, vec![2, 4, 7]);
-        assert_eq!(out[0].reaction().unwrap().target_from_me, Some(true));
-        assert_eq!(out[1].reaction().unwrap().target_from_me, Some(false));
-        assert_eq!(out[2].reaction().unwrap().target_from_me, None);
+        // Removal of the old kind written after the new add: Laugh stays.
+        assert_eq!(
+            surviving(vec![
+                tap(1, Some(1), "A", Love, true),
+                tap(2, Some(1), "A", Laugh, true),
+                tap(3, Some(1), "A", Love, false),
+            ]),
+            vec![(2, Laugh)]
+        );
+        // Removal written before the new add: same result.
+        assert_eq!(
+            surviving(vec![
+                tap(1, Some(1), "A", Love, true),
+                tap(2, Some(1), "A", Love, false),
+                tap(3, Some(1), "A", Laugh, true),
+            ]),
+            vec![(3, Laugh)]
+        );
+        // Different senders on one message each keep theirs.
+        assert_eq!(
+            surviving(vec![
+                tap(1, Some(1), "A", Love, true),
+                tap(2, Some(2), "A", Love, true)
+            ]),
+            vec![(1, Love), (2, Love)]
+        );
+    }
+
+    #[test]
+    fn busy_errors_are_reported_as_busy() {
+        let busy = rusqlite::Error::SqliteFailure(
+            rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_BUSY),
+            None,
+        );
+        assert!(matches!(
+            SourceError::from(TableError::QueryError(busy)),
+            SourceError::Busy
+        ));
+        let other = rusqlite::Error::SqliteFailure(
+            rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_CORRUPT),
+            None,
+        );
+        assert!(matches!(
+            SourceError::from(other),
+            SourceError::Unsupported(_)
+        ));
     }
 
     #[test]
@@ -535,6 +625,77 @@ mod tests {
         let times: Vec<i64> = ds.msgs.iter().map(|m| m.utc_ms).collect();
         assert_eq!(times, vec![1, 2, 4, 5]);
         assert_eq!(ds.chats[2].members, vec![0]);
+    }
+
+    /// A tiny database with the synthetic schema and messages at the given UTC times.
+    fn tiny_db(name: &str, times: &[DateTime<Utc>]) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("source-test-{}-{name}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("tiny.db");
+        let conn = Connection::open(&path).unwrap();
+        conn.execute_batch(synth_db::write::SCHEMA).unwrap();
+        for (i, t) in times.iter().enumerate() {
+            conn.execute(
+                "INSERT INTO message (guid, text, date) VALUES (?1, 'x', ?2)",
+                rusqlite::params![format!("g{i}"), raw_timestamp(*t)],
+            )
+            .unwrap();
+        }
+        path
+    }
+
+    #[test]
+    fn available_years_skip_empty_years() {
+        let at = |y| Utc.with_ymd_and_hms(y, 6, 1, 12, 0, 0).unwrap();
+        let path = tiny_db("years", &[at(2015), at(2020), at(2020), at(2026)]);
+        let db = open(&path).unwrap();
+        assert_eq!(
+            available_years(&db, &chrono_tz::UTC).unwrap(),
+            vec![2026, 2020, 2015]
+        );
+        // Local years: 2020-01-01 03:00 UTC is still 2019 in New York.
+        let path = tiny_db(
+            "local",
+            &[Utc.with_ymd_and_hms(2020, 1, 1, 3, 0, 0).unwrap()],
+        );
+        let db = open(&path).unwrap();
+        let ny: Tz = "America/New_York".parse().unwrap();
+        assert_eq!(available_years(&db, &ny).unwrap(), vec![2019]);
+    }
+
+    #[test]
+    fn a_locked_database_is_busy_not_copied() {
+        let path = tiny_db(
+            "busy",
+            &[Utc.with_ymd_and_hms(2026, 1, 1, 0, 0, 0).unwrap()],
+        );
+        // Opened first; then another process locks the file mid-read.
+        // (Locks taken before opening also end as `Busy`, after rusqlite's own
+        // 5 s open-time wait inside imessage-database's `get_connection`.)
+        let db = open_with_timeout(&path, Duration::from_millis(200)).unwrap();
+        let writer = Connection::open(&path).unwrap();
+        writer.execute_batch("BEGIN EXCLUSIVE;").unwrap();
+        let temp_before: Vec<_> = std::fs::read_dir(std::env::temp_dir())
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name())
+            .collect();
+        let err = available_years(&db, &chrono_tz::UTC).unwrap_err();
+        assert!(matches!(err, SourceError::Busy), "{err}");
+        let temp_after: Vec<_> = std::fs::read_dir(std::env::temp_dir())
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name())
+            .collect();
+        assert!(
+            temp_after
+                .iter()
+                .all(|n| temp_before.contains(n)
+                    || !n.to_string_lossy().starts_with("read-receipts"))
+        );
+        writer.execute_batch("ROLLBACK;").unwrap();
+        assert_eq!(available_years(&db, &chrono_tz::UTC).unwrap(), vec![2026]);
     }
 
     #[test]

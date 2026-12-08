@@ -2,10 +2,10 @@
   // Milestone 2 debug screen: proves the pipeline end to end with a
   // counts-only table. The real onboarding and show arrive in M3–M5.
   import { onMount } from 'svelte'
-  import { accessStatus, computeStats, inTauri } from './lib/api'
+  import { accessStatus, availableYears, computeStats, inTauri } from './lib/api'
   import { demoStats } from './lib/stats/demo'
   import { countsSummary, type SummaryRow } from './lib/stats/summary'
-  import type { AccessStatus, Progress } from './lib/stats/types'
+  import type { AccessStatus, Progress, StatsOptions } from './lib/stats/types'
   import { reportSmoke, runSmoke, type SmokeReport } from './lib/debug/smoke'
 
   const tauri = inTauri()
@@ -36,17 +36,23 @@
     }
   }
 
-  async function loadFixture() {
+  /** The fixture is a 2026 year in New York; real data uses the system zone and its newest year. */
+  async function optionsFor(status: AccessStatus): Promise<StatsOptions> {
+    const base = { includeText: false, excludedPeople: [] }
+    if (status.usingFixture) return { ...base, year: 2026, tz: 'America/New_York' }
+    const years = await availableYears(null)
+    return { ...base, year: years[0] ?? new Date().getFullYear(), tz: null }
+  }
+
+  async function loadData() {
     busy = true
     error = ''
     try {
-      // The synthetic year is 2026 in New York (see crates/synth-db).
-      const stats = await computeStats(
-        { year: 2026, tz: 'America/New_York', includeText: false, excludedPeople: [] },
-        (p) => (progress = describe(p)),
-      )
+      const status = access ?? (access = await accessStatus())
+      const opts = await optionsFor(status)
+      const stats = await computeStats(opts, (p) => (progress = describe(p)))
       rows = countsSummary(stats)
-      source = access?.usingFixture ? 'Synthetic database (debug build)' : 'Your Messages'
+      source = status.usingFixture ? 'Synthetic database (debug build)' : 'Your Messages'
     } catch (e) {
       error = String(e)
     } finally {
@@ -71,7 +77,7 @@
   <div class="actions">
     <button onclick={loadDemo}>Load demo</button>
     {#if tauri}
-      <button onclick={loadFixture} disabled={busy}>
+      <button onclick={loadData} disabled={busy}>
         {access?.usingFixture ? 'Load fixture' : 'Load my Messages'}
       </button>
     {/if}

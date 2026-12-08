@@ -30,7 +30,9 @@ fn region() -> Option<String> {
     if !guard::use_real_data() {
         return Some("US".into());
     }
-    sys_locale::get_locale().and_then(|l| l.split(['-', '_']).nth(1).map(str::to_owned))
+    // First preferred locale that names a region (`zh-Hans-CN` → CN; bare
+    // `en` has none, so try the next one).
+    sys_locale::get_locales().find_map(|l| receipts_core::people::region_from_locale(&l))
 }
 
 fn db_path() -> Result<PathBuf, String> {

@@ -703,6 +703,13 @@ impl Story {
                     let c = self.add_chat("jordan.blake@example.com", "iMessage", None, vec![h]);
                     chats.push((c, h));
                 }
+                LEO => {
+                    // An SMS chat with no chat_handle_join rows (seen in
+                    // older or migrated databases). Its messages must count.
+                    let h = self.add_handle(&Self::phone(i), "SMS");
+                    let c = self.add_chat(&Self::phone(i), "SMS", None, vec![]);
+                    chats.push((c, h));
+                }
                 _ => {}
             }
             self.lines.insert(i, Line { chats });
@@ -940,10 +947,10 @@ impl Story {
         group: bool,
         on_mine: bool,
     ) {
-        let kind = TAPBACKS[self
+        let pick = self
             .rng
-            .weighted(&TAPBACKS.iter().map(|t| t.1).collect::<Vec<_>>())]
-        .0;
+            .weighted(&TAPBACKS.iter().map(|t| t.1).collect::<Vec<_>>());
+        let mut kind = TAPBACKS[pick].0;
         self.push(
             at,
             chat,
@@ -967,7 +974,27 @@ impl Story {
                     kind: kind + 1000,
                 },
             );
-        } else if self.in_year(at) {
+        } else {
+            // Sometimes they change their mind: a new add of another kind
+            // replaces the first, with no removal row. Still one reaction.
+            if self.rng.chance(0.04) {
+                let other = (pick + 1 + self.rng.range(0, 6) as usize) % TAPBACKS.len();
+                kind = TAPBACKS[other].0;
+                let later = at + Duration::seconds(self.rng.range(30, 300));
+                self.push(
+                    later,
+                    chat,
+                    handle,
+                    from_me,
+                    Body::Tapback {
+                        target: target.to_owned(),
+                        kind,
+                    },
+                );
+            }
+            if !self.in_year(at) {
+                return;
+            }
             self.taps.push(NetTap {
                 from_me,
                 persona,
@@ -985,6 +1012,7 @@ impl Story {
         let i = match persona {
             AVERY => usize::from(self.rng.chance(0.2)),
             JORDAN => self.rng.weighted(&[60, 25, 15]),
+            LEO => self.rng.weighted(&[60, 40]),
             _ => 0,
         };
         chats[i.min(chats.len() - 1)]

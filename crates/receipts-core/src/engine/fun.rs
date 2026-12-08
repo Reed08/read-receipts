@@ -157,6 +157,10 @@ pub fn reactions(ds: &Dataset, ids: &Ids) -> Option<Reactions> {
     let high = *rates
         .iter()
         .max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1)))?;
+    // "Most reactive" vs "hardest to impress" needs an actual difference, as shown.
+    if super::round2(high.0) == super::round2(low.0) {
+        return None;
+    }
     let rate = |(r, id): (f64, u32)| PersonRate {
         person_id: id,
         rate: super::round2(r),
@@ -216,6 +220,40 @@ mod tests {
         assert_eq!(top, vec![("❤️", 12), ("👍", 12), ("🔥", 12)]);
         assert_eq!(e.distinct, 4);
         assert_eq!(e.total, 42);
+    }
+
+    #[test]
+    fn tied_rates_hide_the_contrast() {
+        let build = |extra: u32| {
+            let mut b = Builder::new(2);
+            for i in 0..40u32 {
+                let t = at(1 + i / 28, 1 + i % 28, 10, 0, 0);
+                b.dm(t, 0, true, "x").dm(t, 1, true, "x");
+                if i < 15 {
+                    let r = at(1 + i / 28, 1 + i % 28, 10, 1, 0);
+                    b.tap(r, 0, false, ReactionKind::Love)
+                        .tap(r, 1, false, ReactionKind::Love);
+                }
+                if i < extra {
+                    b.tap(
+                        at(1 + i / 28, 1 + i % 28, 10, 2, 0),
+                        0,
+                        false,
+                        ReactionKind::Like,
+                    );
+                }
+            }
+            b.build()
+        };
+        // 30 reactions received, both people at 15/40: no contrast to show.
+        let ds = build(0);
+        let (_, ids) = people_table(&ds);
+        assert!(reactions(&ds, &ids).is_none());
+        // One person clearly ahead: shown.
+        let ds = build(10);
+        let (_, ids) = people_table(&ds);
+        let r = reactions(&ds, &ids).unwrap();
+        assert_eq!(r.most_reactive.person_id, ids.p(0));
     }
 
     #[test]

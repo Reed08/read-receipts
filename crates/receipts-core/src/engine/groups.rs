@@ -80,6 +80,10 @@ pub fn group_mvp(
         .filter(|(_, id)| members.iter().any(|&p| ids.person(p) == Some(*id)))
         .min_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)))
         .copied()?;
+    // MVP vs silent legend needs an actual difference.
+    if mvp_n == quiet_n {
+        return None;
+    }
     Some(GroupMvp {
         group_id: group_ids[&chat],
         total,
@@ -102,6 +106,22 @@ mod tests {
     use super::super::people_table;
     use super::super::testkit::*;
     use super::*;
+
+    #[test]
+    fn no_mvp_when_everyone_ties() {
+        let mut b = Builder::new(3);
+        let g = b.group(&[0, 1, 2], "Even");
+        for i in 0..40u32 {
+            let t = |s| at(1, 1 + i / 10, 10 + i % 10, s, 0);
+            b.gm(t(0), g, Some(0), "x")
+                .gm(t(1), g, Some(1), "x")
+                .gm(t(2), g, Some(2), "x");
+        }
+        let ds = b.build();
+        let (_, ids) = people_table(&ds);
+        let (_, gids) = groups_table(&ds, &ids);
+        assert!(group_mvp(&ds, &ids, &gids).is_none());
+    }
 
     #[test]
     fn mvp_lurker_and_rank() {

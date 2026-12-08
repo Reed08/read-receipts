@@ -12,7 +12,8 @@ use crate::norm::{PersonIdx, PersonInfo};
 /// What a raw handle id turned out to be.
 #[derive(Clone, PartialEq, Eq)]
 pub enum HandleKind {
-    /// E.164, e.g. `+12015550142`.
+    /// E.164 (`+12015550142`) when the country is known; otherwise the bare
+    /// digits as written (`13800138000`), never a guessed country code.
     Phone(String),
     /// Lowercased, trimmed.
     Email(String),
@@ -49,6 +50,18 @@ pub fn parse_region(region: &str) -> Option<country::Id> {
     region.trim().to_ascii_uppercase().parse().ok()
 }
 
+/// The ISO 3166 region in a locale tag: the first subtag after the language
+/// that is two letters (`en-US` → `US`, `zh-Hans-CN` → `CN`,
+/// `sr_Latn_RS.UTF-8` → `RS`). `None` for `en`, or for numeric regions like
+/// `es-419`, which don't identify a phone numbering plan.
+pub fn region_from_locale(locale: &str) -> Option<String> {
+    let tag = locale.split(['.', '@']).next()?;
+    tag.split(['-', '_'])
+        .skip(1)
+        .find(|t| t.len() == 2 && t.chars().all(|c| c.is_ascii_alphabetic()))
+        .map(str::to_ascii_uppercase)
+}
+
 /// Normalize a raw handle id from the `handle` table.
 pub fn normalize_handle(raw: &str, region: Option<country::Id>) -> HandleKind {
     let id = raw.trim();
@@ -73,7 +86,13 @@ pub fn normalize_handle(raw: &str, region: Option<country::Id>) -> HandleKind {
         if let Ok(n) = phonenumber::parse(region, id) {
             return HandleKind::Phone(n.format().mode(Mode::E164).to_string());
         }
-        return HandleKind::Phone(format!("+{digits}"));
+        // Unparseable: keep a "+" only if the number was written with one.
+        let international = id.trim_start().starts_with('+');
+        return HandleKind::Phone(if international {
+            format!("+{digits}")
+        } else {
+            digits
+        });
     }
     HandleKind::Other(lower)
 }
@@ -244,6 +263,32 @@ mod tests {
             HandleKind::Business
         ));
         assert!(matches!(p("+442071838750"), HandleKind::Phone(k) if k == "+442071838750"));
+    }
+
+    #[test]
+    fn reads_regions_from_locales() {
+        assert_eq!(region_from_locale("en-US").as_deref(), Some("US"));
+        assert_eq!(region_from_locale("en_GB.UTF-8").as_deref(), Some("GB"));
+        assert_eq!(region_from_locale("zh-Hans-CN").as_deref(), Some("CN"));
+        assert_eq!(region_from_locale("sr_Latn_RS").as_deref(), Some("RS"));
+        assert_eq!(region_from_locale("de-de").as_deref(), Some("DE"));
+        assert_eq!(region_from_locale("en"), None);
+        assert_eq!(region_from_locale("es-419"), None);
+        assert!(parse_region(&region_from_locale("zh-Hans-CN").unwrap()).is_some());
+    }
+
+    #[test]
+    fn never_invents_a_country_code() {
+        // No region: a national number stays bare instead of becoming "+1…".
+        let k = normalize_handle("13800138000", None);
+        assert!(matches!(&k, HandleKind::Phone(d) if d == "13800138000"));
+        assert_eq!(pretty_key(k.key().unwrap(), None), "13800138000");
+        // With the right region it merges with the international form.
+        let cn = parse_region("CN");
+        let a = normalize_handle("13800138000", cn);
+        let b = normalize_handle("+86 138 0013 8000", None);
+        assert_eq!(a.key(), b.key());
+        assert_eq!(a.key(), Some("+8613800138000"));
     }
 
     #[test]

@@ -13,7 +13,7 @@
     "check": "svelte-check --tsconfig ./tsconfig.app.json --fail-on-warnings && tsc -p tsconfig.node.json",
     "test": "vitest run",
     "tauri": "tauri",
-    "synth": "cargo run -q --release -p synth-db -- fixtures && UPDATE_DEMO=1 cargo test -q -p receipts-core --test synthetic demo_stats",
+    "synth": "cargo run -q --release -p synth-db -- fixtures && UPDATE_DEMO=1 INSTA_UPDATE=always cargo test -q -p receipts-core --test synthetic demo_stats",
     "gen:types": "UPDATE_TYPES=1 cargo test -q -p receipts-core --test types_ts",
     "lint:rs": "cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings",
     "verify": "pnpm check && pnpm test && pnpm lint:rs && cargo test --workspace && pnpm build && pnpm tauri build --no-bundle"

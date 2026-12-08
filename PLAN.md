@@ -85,8 +85,8 @@ repo/
 `StatsOptions { year, tz (IANA, default system via iana-time-zone), include_text: bool (default false), excluded_people: [PersonKey] }`
 
 ### Safety rails (enforced in code, not just in docs)
-- **Data path guard:** in debug builds, `source` refuses `~/Library/Messages/*` unless `IMW_ALLOW_REAL_DATA=1` (which Claude never sets). Dev and tests use `IMW_DB_PATH=fixtures/synthetic.db`. Contacts likewise: debug builds use `FakeContacts` unless that flag is set.
-- **Read-only:** open via `imessage_database::tables::table::get_connection` (read-only). If that fails on a live WAL database, fall back to copying `chat.db`, `-wal` and `-shm` into a private temp dir, opening the copy read-only, and deleting it when done. Test: the fixture's mtime and hash are unchanged after a run.
+- **Data path guard:** in debug builds, `source` refuses `~/Library/Messages/*` unless `IMW_ALLOW_REAL_DATA=1` (which Claude never sets), checking the path as given and with symlinks resolved. (A hard link can't be detected without stat-ing the real folder, which dev must not do.) Debug builds default to `fixtures/synthetic.db`. Contacts likewise: debug builds use `FakeContacts` unless that flag is set.
+- **Read-only:** open via `imessage_database::tables::table::get_connection` (read-only) with a busy timeout. **No copy fallback** (decided in the M2 review): a WAL reader isn't blocked by Messages writing, a copy would put the user's messages on disk, and it couldn't be made consistent when SQLite itself can't read the file. A lock that outlasts the timeout is reported as "busy, try again". Test: the fixture's mtime and hash are unchanged after a run.
 - **No network:** CSP is `default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src ipc: http://ipc.localhost`. No http or updater plugins. All fonts and audio are bundled. CI greps the built `dist/` for `http(s)://` outside license comments.
 - **No content in logs:** `tracing` logs only counts and timings. Structs that hold text don't derive `Debug` (or they redact it). Snapshot tests don't contain text unless it is synthetic.
 - **No text unless opted in:** when `include_text` is false, every text-bearing field is `None`, computed in Rust. The UI can't leak what it never received.
@@ -113,9 +113,14 @@ repo/
 - **Double text:** I send again ≥ 20 min after my own last message, with no reply in between, *within one conversation* (so ≤ 3 h). A follow-up after more than 3 h starts a new conversation instead.
 - **Streak:** consecutive local days with messages *both ways* in a 1:1 chat; shown from 7 days.
 - **Laughs, emoji, signature phrase, smashes** are about *my* messages. Laughs: `lol`/`lolol`, `lmao`/`lmfao`, `haha`-style words (only h/a, ≥ 4 letters), 😂 🤣, 💀, plus my "Haha" tapbacks. Links are ignored for phrases.
-- **Tapbacks:** only the net state counts (a later removal by the same sender of the same kind cancels the add).
+- **Tapbacks:** only the net state counts. One person has at most one tapback per message: a newer add from the same sender on the same message replaces the older one whatever its kind; a removal cancels the active tapback only if the kinds match (so a "remove Love" logged after "add Laugh" during a change keeps the Laugh).
 - **Recently deleted** rows (`chat_recoverable_message_join`) are not counted; the source reads with `Capabilities::without_derived_features()` (see Decision log).
-- **Chats with no remaining members** (only short codes/businesses) are skipped entirely, including my replies to them.
+- **Chats with no `chat_handle_join` rows** take their participants from their messages' handles. A chat whose handles are all short codes/businesses is skipped entirely, including my replies to them.
+- **Available years** are the local years that actually contain messages (gaps stay gaps).
+- **Phone region** comes from the first preferred locale that names a 2-letter region (`zh-Hans-CN` → CN). With no region, numbers without a `+` are kept as bare digits, never given a guessed country code.
+- **Personality** evidence uses only my messages (Night Owl = share of *my* messages sent 00:00–04:59). The 3 AM Club slide counts both sides.
+- **Words and characters** leave out links.
+- **Contrast slides hide on ties:** no Most Reactive / Tough Crowd when the two rates are equal as shown (2 decimals), no Group MVP when the MVP and the quietest member have the same count.
 - Section thresholds (when a slide hides) are constants at the top of each `crates/receipts-core/src/engine/*.rs` module and match §4.
 - **Words:** Unicode word segmentation (`unicode-segmentation`). **Emoji:** grapheme clusters that are emoji (`emojis` crate), skin tones normalized.
 - **Performance target:** 1M messages in under 10 s on an M1. A single streaming pass, then per-metric aggregation.
@@ -229,7 +234,7 @@ interface SlideInstance { seek(t: number): void; onInput?(e): void; sfx: SfxCue[
 - Onboarding says it plainly: "Nothing leaves your Mac. No internet, no analytics. Messages are read, never changed."
 - **Before the show:** "Include words from your messages" (signature phrase, smashes, Who Said It), **off** by default. "Leave people out" picker.
 - **Before export:** Names: *As in Contacts / First names only (default) / Initials / Hidden ("Friend 1")*, with a live preview. Group chat names follow the same choice. `applyPrivacy` is a pure TS function with unit tests. Text slides are never in the video.
-- No persistence: stats live in memory only. Nothing is cached to disk except the user's own exported files (and the transient WAL-safe temp copy, which is deleted right away).
+- No persistence: stats live in memory only. Nothing is written to disk except the user's own exported files.
 
 ---
 
@@ -240,7 +245,7 @@ interface SlideInstance { seek(t: number): void; onInput?(e): void; sfx: SfxCue[
 | R2 | **WebCodecs in Tauri's WKWebView.** VideoEncoder needs WebKit ≥16.4, and AudioEncoder needs Safari/WebKit 26+. WKWebView follows the installed Safari/WebKit. | Export broken on older macOS | **M2 smoke test** inside the Tauri window: `typeof VideoEncoder`, `canEncode('avc')`, `canEncode('aac')`. AAC fallback: `@mediabunny/aac-encoder`. Minimum macOS 14 (with a current Safari); feature-detect and show a friendly error. Plan B if VideoEncoder is unusable: send frames to Rust and encode with AVFoundation (big; escalate). |
 | R3 | **Synthetic DB doesn't match the real schema/typedstream** | Engine passes tests but breaks on real data | Build the schema from crate source, use the round-trip typedstream test, and keep the integration test on imessage-database's own query path. Before release, the **user** runs a manual "real data smoke test" (release build; counts only, nothing logged) and reports the numbers. |
 | R4 | chat.db schema drift on future macOS | Crash or wrong counts | Rely on imessage-database `Capabilities`; pin the crate and update it deliberately; turn errors into friendly messages ("Your macOS version isn't supported yet"). |
-| R5 | Live WAL database while Messages runs | Open fails / stale data | Read-only open; snapshot-copy fallback (see Safety rails). |
+| R5 | Live WAL database while Messages runs | Open fails / stale data | Read-only WAL open (readers aren't blocked) with a busy timeout; a persistent lock shows "busy, try again". No copies (see Safety rails). |
 | R6 | Full Disk Access UX: the grant needs a relaunch, and in dev it applies to the terminal | Onboarding friction | Detect → deep link to Settings → "Relaunch" button; screenshots in the guide. Dev never needs FDA (fixture path). |
 | R7 | Contacts matching (formats, country codes, duplicate cards) | Split people / wrong names | E.164 normalization, HandleGroups, a manual rename screen; planted-fact tests for format variants. |
 | R8 | Unsigned app blocked by Gatekeeper (macOS 15+ removed the right-click bypass) | Non-programmers can't install | Document signing/notarization with an Apple Developer ID ($99/yr) in CI secrets; README walkthrough for unsigned builds (System Settings → Privacy & Security → Open Anyway). |
@@ -299,6 +304,7 @@ Onboarding (Welcome, FDA with relaunch, Contacts, year picker, "Who's this?" ren
 | 2026-12-08 | JS lint for now = `svelte-check --fail-on-warnings` + `tsc`; Rust lint = `cargo fmt --check` + `clippy -D warnings`. ESLint deferred (revisit in M5 if wanted). |
 | 2026-12-08 | Versions used: tauri 2.13.0 / tauri-build 2.8.0 / CLI 2.13.0, svelte 5.60, vite **8.4.1** (8.4.2 was published today and pnpm's release-age policy blocks it), vitest 5.1, TypeScript ~6.0 (create-vite's template; TS 7 exists), mediabunny 1.66.5, imessage-database =5.0.1, ts-rs 12, objc2-contacts 0.3.2, phonenumber 0.3 (Apache-2.0), emojis 0.9, unicode-segmentation 1. |
 | 2026-12-08 | `dist/` contains `https://svelte.dev/e/…` strings (Svelte's error-message links; never fetched). The M5 CI URL grep must allow them. |
+| 2026-12-08 | M2 code review (10 findings) fixed: tapback changes, locale regions, Night Owl from my messages only, real available years, chats without participant rows, no DB copy fallback, release build uses the system zone and newest real year, links excluded from word counts, tied contrasts hidden, symlink-aware guard. The synthetic DB now plants changed tapbacks (no removal row) and a 1:1 chat with no `chat_handle_join` rows; a mutation check confirmed the planted-facts test fails without each fix. `pnpm synth` now also updates the insta snapshot. |
 | 2026-12-08 | Kept Tauri over Electron. Electron's Chromium would remove the WebCodecs/AAC risk (R2), but it adds ~150 MB and a Node runtime. The Mediabunny AAC fallback covers the gap. Revisit only if the M2 smoke test shows VideoEncoder is unusable in WKWebView. |
 
 ## 10. Next steps

@@ -47,8 +47,23 @@ pub fn check_path(path: &Path) -> Result<(), GuardError> {
     check_path_with(path, use_real_data())
 }
 
+/// Checks the path as given, then (if it exists) with symlinks resolved, so
+/// a link to the real database is caught too. A path that is already
+/// lexically real is refused before anything touches the file system.
+///
+/// Known limit: a *hard* link to the real database can't be told apart by
+/// path. Detecting it would mean stat-ing the real Messages folder, which
+/// development must not do; creating one needs Full Disk Access anyway.
 fn check_path_with(path: &Path, allow_real: bool) -> Result<(), GuardError> {
-    if !allow_real && is_real_data_path(path) {
+    if allow_real {
+        return Ok(());
+    }
+    if is_real_data_path(path) {
+        return Err(GuardError::RealDataBlocked);
+    }
+    if let Ok(resolved) = std::fs::canonicalize(path)
+        && is_real_data_path(&resolved)
+    {
         return Err(GuardError::RealDataBlocked);
     }
     Ok(())
@@ -109,6 +124,35 @@ mod tests {
             check_path_with(Path::new("fixtures/synthetic.db"), false),
             Ok(())
         );
+    }
+
+    #[test]
+    fn symlinks_into_real_folders_are_blocked() {
+        // A stand-in folder structure inside the temp dir; nothing real is touched.
+        let base = std::env::temp_dir().join(format!("guard-test-{}", std::process::id()));
+        let fake_real = base.join("home/Library/Messages");
+        std::fs::create_dir_all(&fake_real).unwrap();
+        std::fs::write(fake_real.join("chat.db"), b"not a database").unwrap();
+        let link = base.join("innocent.sqlite");
+        let _ = std::fs::remove_file(&link);
+        std::os::unix::fs::symlink(fake_real.join("chat.db"), &link).unwrap();
+        let dir_link = base.join("innocent-dir");
+        let _ = std::fs::remove_file(&dir_link);
+        std::os::unix::fs::symlink(&fake_real, &dir_link).unwrap();
+
+        assert_eq!(
+            check_path_with(&link, false),
+            Err(GuardError::RealDataBlocked)
+        );
+        assert_eq!(
+            check_path_with(&dir_link.join("chat.db"), false),
+            Err(GuardError::RealDataBlocked)
+        );
+        assert_eq!(check_path_with(&link, true), Ok(()));
+        let plain = base.join("plain.db");
+        std::fs::write(&plain, b"x").unwrap();
+        assert_eq!(check_path_with(&plain, false), Ok(()));
+        std::fs::remove_dir_all(base).unwrap();
     }
 
     #[test]

@@ -225,7 +225,7 @@ traits: Array<ArchetypeId>, evidence: PersonalityEvidence, };
 
 export type PersonalityEvidence = { 
 /**
- * Share of all messages 00:00–04:59, 0–100.
+ * Share of my messages sent 00:00–04:59, 0–100.
  */
 lateNightPct: number, 
 /**

@@ -202,8 +202,10 @@ fn totals(ds: &Dataset, ctx: &EngineContext) -> Totals {
         days.insert(m.local.date());
         if m.from_me {
             sent += 1;
-            words += text::word_count(m.text());
-            chars += text::char_count(m.text());
+            // Links aren't typing: leave them out of words and characters.
+            let typed = text::without_urls(m.text());
+            words += text::word_count(&typed);
+            chars += text::char_count(&typed);
         } else {
             received += 1;
         }
@@ -425,6 +427,20 @@ mod tests {
     }
 
     use chrono::TimeZone;
+
+    #[test]
+    fn links_are_not_typed_words() {
+        let mut b = Builder::new(1);
+        b.dm(
+            at(1, 1, 10, 0, 0),
+            0,
+            true,
+            "look https://www.example.com/some/long/path now",
+        );
+        let s = compute(&b.build(), &ctx());
+        assert_eq!(s.totals.words, 2);
+        assert_eq!(s.totals.chars, 8);
+    }
 
     #[test]
     fn totals_and_people_order() {

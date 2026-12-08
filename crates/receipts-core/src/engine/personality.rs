@@ -15,8 +15,8 @@ use crate::stats::{ArchetypeId, Personality, PersonalityEvidence, Totals};
 const BURST_GAP_MS: i64 = 60 * 1000;
 
 pub fn evidence(ds: &Dataset, convos: &Analysis, totals: &Totals) -> PersonalityEvidence {
+    // Every archetype is about my own behaviour, so only my messages count.
     let mut late = 0u32;
-    let mut all = 0u32;
     let mut early = 0u32;
     let mut emoji = 0usize;
     let mut in_groups = 0u32;
@@ -29,10 +29,9 @@ pub fn evidence(ds: &Dataset, convos: &Analysis, totals: &Totals) -> Personality
             given += u32::from(m.from_me);
             continue;
         }
-        all += 1;
         let hour = m.local.hour();
-        late += u32::from(hour < LATE_END_HOUR);
         if m.from_me {
+            late += u32::from(hour < LATE_END_HOUR);
             early += u32::from((5..9).contains(&hour));
             emoji += text::emoji(m.text()).len();
             in_groups += u32::from(m.is_group);
@@ -46,7 +45,7 @@ pub fn evidence(ds: &Dataset, convos: &Analysis, totals: &Totals) -> Personality
     let sent = f64::from(totals.sent.max(1));
     let total_convos = convos.total_convos();
     PersonalityEvidence {
-        late_night_pct: round1(100.0 * f64::from(late) / f64::from(all.max(1))),
+        late_night_pct: round1(100.0 * f64::from(late) / sent),
         early_bird_pct: round1(100.0 * f64::from(early) / sent),
         my_median_reply_sec: median(&mut convos.my_replies.clone()).map(|s| s as u32),
         avg_words_per_message: round1(f64::from(totals.words) / sent),
@@ -132,6 +131,24 @@ mod tests {
             p.traits,
             vec![ArchetypeId::NightOwl, ArchetypeId::ConversationStarter]
         );
+    }
+
+    #[test]
+    fn night_owl_is_about_my_messages() {
+        let mut b = Builder::new(1);
+        // They text all night; I only answer in the morning.
+        for d in 1..=20 {
+            for m in 0..5 {
+                b.dm(at(1, d, 2, m, 0), 0, false, "up?");
+            }
+            b.dm(at(1, d, 9, 0, 0), 0, true, "morning!");
+        }
+        let ds = b.build();
+        let s = compute(&ds, &ctx());
+        assert_eq!(s.personality.evidence.late_night_pct, 0.0);
+        assert_ne!(s.personality.primary, ArchetypeId::NightOwl);
+        // The 3 AM Club slide still counts both sides.
+        assert_eq!(s.late_night.unwrap().count, 100);
     }
 
     #[test]
