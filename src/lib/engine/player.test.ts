@@ -1,0 +1,174 @@
+import { describe, expect, it } from 'vitest'
+import { availableSlides, highlightSlides, mainShow } from '../slides/registry'
+import type { SlideDef, SlideInput } from '../slides/types'
+import { demoStats } from '../stats/demo'
+import { Player, type PlayerState } from './player'
+import type { SfxCue } from './timeline'
+
+/** A fake slide: records seeks, has cues at 0.5 and 3, and optionally a gate at [2, 3]. */
+function fakeSlide(id: string, withGate = false): SlideDef & { seeks: number[] } {
+  const seeks: number[] = []
+  return {
+    id,
+    title: id,
+    section: 'main',
+    isAvailable: () => true,
+    duration: 5,
+    altText: () => id,
+    seeks,
+    build: () => {
+      let open = withGate
+      return {
+        duration: 5,
+        seek: (t) => seeks.push(t),
+        sfx: [
+          { at: 0.5, sound: 'tick' },
+          { at: 3, sound: 'pop' },
+        ],
+        gate: withGate
+          ? { opensAt: 1.5, loopStart: 2, loopEnd: 3, prompt: 'Pick', choices: ['a', 'b'], isOpen: () => open }
+          : undefined,
+        onInput: (e: SlideInput) => {
+          if (!open) return false
+          if (e.type === 'choose' && e.index > 1) return false
+          if (e.type === 'tap' && e.y > 100) return false
+          open = false
+          return true
+        },
+        destroy: () => {},
+      }
+    },
+  }
+}
+
+function setup(slides: SlideDef[]) {
+  const cues: SfxCue[] = []
+  let state: PlayerState | null = null
+  const player = new Player(null, {
+    stats: demoStats(),
+    slides,
+    reducedMotion: false,
+    onState: (s) => (state = s),
+    onCue: (c) => cues.push(c),
+  })
+  player.load(0)
+  const run = (seconds: number) => {
+    for (let i = 0; i < Math.round(seconds / 0.05); i++) player.tick(0.05)
+  }
+  return { player, cues, run, state: () => state! }
+}
+
+describe('Player', () => {
+  it('plays through slides and fires cues once each', () => {
+    const { cues, run, state } = setup([fakeSlide('a'), fakeSlide('b')])
+    run(4)
+    expect(cues.map((c) => c.sound)).toEqual(['tick', 'pop'])
+    run(1.5)
+    expect(state().index).toBe(1)
+    expect(state().t).toBeLessThan(1)
+    run(10)
+    expect(state().ended).toBe(true)
+    expect(state().t).toBe(5)
+    expect(cues.map((c) => c.sound)).toEqual(['tick', 'pop', 'tick', 'pop'])
+  })
+
+  it('caps a long frame so a slide is never skipped', () => {
+    const { player, state } = setup([fakeSlide('a'), fakeSlide('b')])
+    player.tick(30)
+    expect(state().index).toBe(0)
+    expect(state().t).toBeCloseTo(0.1)
+  })
+
+  it('loops inside an open gate until it is answered, then carries on', () => {
+    const { player, cues, run, state } = setup([fakeSlide('g', true)])
+    run(1)
+    expect(state().gate).toBeNull() // choices not on screen yet
+    run(6)
+    expect(state().gate?.choices).toEqual(['a', 'b'])
+    expect(state().t).toBeGreaterThanOrEqual(2)
+    expect(state().t).toBeLessThan(3)
+    expect(cues.map((c) => c.sound)).toEqual(['tick']) // the cue at 3 hasn't played
+    player.choose(5) // not a valid choice
+    expect(state().gate).not.toBeNull()
+    player.choose(0)
+    expect(state().t).toBe(3)
+    expect(state().gate).toBeNull()
+    expect(cues.map((c) => c.sound)).toEqual(['tick', 'pop'])
+    run(1)
+    expect(state().t).toBeCloseTo(4)
+  })
+
+  it('routes taps: gate choices first, right side skips the guess, left goes back', () => {
+    const { player, run, state } = setup([fakeSlide('x'), fakeSlide('g', true)])
+    player.load(1)
+    run(2.5)
+    player.tap(900, 1000) // right side, not a choice: skip the guess
+    expect(state().index).toBe(1)
+    expect(state().t).toBe(3)
+
+    player.load(1)
+    run(2.5)
+    player.tap(500, 50) // a choice
+    expect(state().t).toBe(3)
+
+    player.tap(900, 1000) // gate closed: next (last slide → ended)
+    expect(state().ended).toBe(true)
+
+    player.load(1)
+    player.tap(100, 1000) // left third, early in the slide: previous slide
+    expect(state().index).toBe(0)
+  })
+
+  it('ignores choices before the gate opens', () => {
+    const { player, state } = setup([fakeSlide('g', true)])
+    player.choose(0)
+    player.tick(0.05)
+    expect(state().t).toBeCloseTo(0.05)
+    expect(player.current?.gate?.isOpen()).toBe(true)
+  })
+
+  it('pauses while held or paused', () => {
+    const { player, run, state } = setup([fakeSlide('a')])
+    player.setHeld(true)
+    run(1)
+    expect(state().t).toBe(0)
+    expect(state().paused).toBe(true)
+    player.setHeld(false)
+    player.togglePaused()
+    run(1)
+    expect(state().t).toBe(0)
+    player.togglePaused()
+    run(1)
+    expect(state().t).toBeCloseTo(1)
+  })
+
+  it('freezes on a given time', () => {
+    const slide = fakeSlide('a')
+    const { player, state } = setup([slide])
+    player.freeze(2.5)
+    player.tick(0.5)
+    expect(state().t).toBe(2.5)
+    expect(slide.seeks.at(-1)).toBe(2.5)
+  })
+})
+
+describe('registry', () => {
+  it('lists available slides only', () => {
+    const s = demoStats()
+    expect(availableSlides(mainShow, s).map((d) => d.id)).toContain('top-5')
+    expect(availableSlides(mainShow, { ...s, topPeople: null }).map((d) => d.id)).not.toContain('top-5')
+  })
+
+  it('drops text slides unless text is on', () => {
+    const textSlide = { ...fakeSlide('words'), needsText: true }
+    const s = demoStats()
+    expect(availableSlides([textSlide], { ...s, meta: { ...s.meta, includeText: false } })).toEqual([])
+    expect(availableSlides([textSlide], { ...s, meta: { ...s.meta, includeText: true } })).toHaveLength(1)
+  })
+
+  it('has unique ids and puts Top 5 in the highlight video', () => {
+    const ids = mainShow.map((d) => d.id)
+    expect(new Set(ids).size).toBe(ids.length)
+    expect(highlightSlides(demoStats()).map((d) => d.id)).toContain('top-5')
+  })
+})
