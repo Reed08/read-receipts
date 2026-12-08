@@ -19,13 +19,13 @@ fn lower_words(s: &str) -> Vec<String> {
 }
 
 /// The phrase (1–3 words) I use most out of proportion to everyone else,
-/// per word written. Longer phrases win ties.
+/// per word written. Links are ignored; longer phrases win ties.
 pub fn signature_phrase(ds: &Dataset) -> Option<SignaturePhrase> {
     let mut mine: HashMap<String, u32> = HashMap::new();
     let mut theirs: HashMap<String, u32> = HashMap::new();
     let (mut my_words, mut their_words) = (0u64, 0u64);
     for m in ds.msgs.iter().filter(|m| m.is_message()) {
-        let w = lower_words(m.text());
+        let w = lower_words(&text::without_urls(m.text()));
         let (map, total) = if m.from_me {
             (&mut mine, &mut my_words)
         } else {

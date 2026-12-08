@@ -18,3 +18,7 @@ emojis = "0.9"
 unicode-segmentation = "1"
 phonenumber = "0.3"
 iana-time-zone = "0.1"
+
+[dev-dependencies]
+synth-db = { path = "../synth-db" }
+insta = { version = "1", features = ["json"] }

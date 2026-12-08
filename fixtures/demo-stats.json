@@ -1,0 +1,1303 @@
+{
+  "meta": {
+    "year": 2026,
+    "tz": "America/New_York",
+    "generatedAt": "2027-01-15T12:00:00Z",
+    "isPartialYear": false,
+    "rangeStart": "2026-01-01",
+    "rangeEnd": "2026-12-31",
+    "includeText": true,
+    "demo": true,
+    "engineVersion": "0.1.0"
+  },
+  "people": [
+    {
+      "id": 0,
+      "key": "+12015550100",
+      "displayName": "Avery Quinn",
+      "firstName": "Avery",
+      "initials": "AQ",
+      "matchedContact": true,
+      "colorIndex": 0
+    },
+    {
+      "id": 1,
+      "key": "+12015550101",
+      "displayName": "Jordan Blake",
+      "firstName": "Jordan",
+      "initials": "JB",
+      "matchedContact": true,
+      "colorIndex": 1
+    },
+    {
+      "id": 2,
+      "key": "+12015550102",
+      "displayName": "Taylor Reed",
+      "firstName": "Taylor",
+      "initials": "TR",
+      "matchedContact": true,
+      "colorIndex": 2
+    },
+    {
+      "id": 3,
+      "key": "+12015550104",
+      "displayName": "Sam Patel",
+      "firstName": "Sam",
+      "initials": "SP",
+      "matchedContact": true,
+      "colorIndex": 3
+    },
+    {
+      "id": 4,
+      "key": "+12015550103",
+      "displayName": "Casey Morgan",
+      "firstName": "Casey",
+      "initials": "CM",
+      "matchedContact": true,
+      "colorIndex": 4
+    },
+    {
+      "id": 5,
+      "key": "+12015550105",
+      "displayName": "Jamie Fox",
+      "firstName": "Jamie",
+      "initials": "JF",
+      "matchedContact": true,
+      "colorIndex": 5
+    },
+    {
+      "id": 6,
+      "key": "+12015550107",
+      "displayName": "Riley Chen",
+      "firstName": "Riley",
+      "initials": "RC",
+      "matchedContact": true,
+      "colorIndex": 6
+    },
+    {
+      "id": 7,
+      "key": "+12015550111",
+      "displayName": "Pat Shore",
+      "firstName": "Pat",
+      "initials": "PS",
+      "matchedContact": true,
+      "colorIndex": 7
+    },
+    {
+      "id": 8,
+      "key": "+12015550113",
+      "displayName": "Kai Shore",
+      "firstName": "Kai",
+      "initials": "KS",
+      "matchedContact": true,
+      "colorIndex": 0
+    },
+    {
+      "id": 9,
+      "key": "+12015550114",
+      "displayName": "Noor Haddad",
+      "firstName": "Noor",
+      "initials": "NH",
+      "matchedContact": true,
+      "colorIndex": 1
+    },
+    {
+      "id": 10,
+      "key": "+12015550106",
+      "displayName": "Morgan Lee",
+      "firstName": "Morgan",
+      "initials": "ML",
+      "matchedContact": true,
+      "colorIndex": 2
+    },
+    {
+      "id": 11,
+      "key": "+12015550115",
+      "displayName": "Eli Brooks",
+      "firstName": "Eli",
+      "initials": "EB",
+      "matchedContact": true,
+      "colorIndex": 3
+    },
+    {
+      "id": 12,
+      "key": "+12015550116",
+      "displayName": "Priya Nair",
+      "firstName": "Priya",
+      "initials": "PN",
+      "matchedContact": true,
+      "colorIndex": 4
+    },
+    {
+      "id": 13,
+      "key": "+12015550118",
+      "displayName": "Maya Ortiz",
+      "firstName": "Maya",
+      "initials": "MO",
+      "matchedContact": true,
+      "colorIndex": 5
+    },
+    {
+      "id": 14,
+      "key": "+12015550108",
+      "displayName": "Rowan Ellis",
+      "firstName": "Rowan",
+      "initials": "RE",
+      "matchedContact": true,
+      "colorIndex": 6
+    },
+    {
+      "id": 15,
+      "key": "+12015550117",
+      "displayName": "Leo Martins",
+      "firstName": "Leo",
+      "initials": "LM",
+      "matchedContact": true,
+      "colorIndex": 7
+    },
+    {
+      "id": 16,
+      "key": "+12015550120",
+      "displayName": "Zoe Park",
+      "firstName": "Zoe",
+      "initials": "ZP",
+      "matchedContact": true,
+      "colorIndex": 0
+    },
+    {
+      "id": 17,
+      "key": "+12015550119",
+      "displayName": "Theo Grant",
+      "firstName": "Theo",
+      "initials": "TG",
+      "matchedContact": true,
+      "colorIndex": 1
+    },
+    {
+      "id": 18,
+      "key": "+12015550112",
+      "displayName": "Chris Shore",
+      "firstName": "Chris",
+      "initials": "CS",
+      "matchedContact": true,
+      "colorIndex": 2
+    },
+    {
+      "id": 19,
+      "key": "+12015550121",
+      "displayName": "Ivy Laurent",
+      "firstName": "Ivy",
+      "initials": "IL",
+      "matchedContact": true,
+      "colorIndex": 3
+    },
+    {
+      "id": 20,
+      "key": "+12015550122",
+      "displayName": "(201) 555-0122",
+      "firstName": null,
+      "initials": "#",
+      "matchedContact": false,
+      "colorIndex": 4
+    },
+    {
+      "id": 21,
+      "key": "+12015550124",
+      "displayName": "(201) 555-0124",
+      "firstName": null,
+      "initials": "#",
+      "matchedContact": false,
+      "colorIndex": 5
+    },
+    {
+      "id": 22,
+      "key": "+12015550110",
+      "displayName": "Alex Rivera",
+      "firstName": "Alex",
+      "initials": "AR",
+      "matchedContact": true,
+      "colorIndex": 6
+    },
+    {
+      "id": 23,
+      "key": "+12015550123",
+      "displayName": "(201) 555-0123",
+      "firstName": null,
+      "initials": "#",
+      "matchedContact": false,
+      "colorIndex": 7
+    },
+    {
+      "id": 24,
+      "key": "+12015550109",
+      "displayName": "Drew Kim",
+      "firstName": "Drew",
+      "initials": "DK",
+      "matchedContact": true,
+      "colorIndex": 0
+    }
+  ],
+  "groups": [
+    {
+      "id": 0,
+      "name": "Roommates 🏠",
+      "memberIds": [
+        2,
+        3,
+        5,
+        24
+      ]
+    },
+    {
+      "id": 1,
+      "name": "Family",
+      "memberIds": [
+        7,
+        18,
+        8
+      ]
+    },
+    {
+      "id": 2,
+      "name": null,
+      "memberIds": [
+        9,
+        11
+      ]
+    }
+  ],
+  "totals": {
+    "sent": 14932,
+    "received": 16463,
+    "words": 47343,
+    "chars": 223905,
+    "perDay": 86.0,
+    "activeDays": 365
+  },
+  "typing": {
+    "wordsSent": 47343,
+    "novels": 1.8,
+    "novelRef": {
+      "title": "Alice's Adventures in Wonderland",
+      "author": "Lewis Carroll",
+      "words": 26000
+    },
+    "typingMinutes": 1315
+  },
+  "busiestDay": {
+    "date": "2026-07-04",
+    "count": 494,
+    "topPersonId": 0,
+    "daily": [
+      78,
+      55,
+      70,
+      77,
+      73,
+      79,
+      88,
+      85,
+      85,
+      80,
+      49,
+      76,
+      130,
+      114,
+      87,
+      91,
+      80,
+      68,
+      83,
+      88,
+      59,
+      108,
+      87,
+      78,
+      82,
+      85,
+      117,
+      53,
+      61,
+      68,
+      76,
+      104,
+      107,
+      47,
+      99,
+      56,
+      109,
+      71,
+      106,
+      75,
+      71,
+      93,
+      63,
+      89,
+      88,
+      62,
+      68,
+      78,
+      93,
+      71,
+      83,
+      98,
+      93,
+      112,
+      111,
+      90,
+      101,
+      70,
+      104,
+      96,
+      67,
+      113,
+      107,
+      77,
+      94,
+      103,
+      97,
+      84,
+      73,
+      87,
+      66,
+      92,
+      80,
+      92,
+      103,
+      84,
+      81,
+      66,
+      96,
+      68,
+      72,
+      69,
+      122,
+      62,
+      86,
+      77,
+      59,
+      63,
+      97,
+      65,
+      61,
+      65,
+      87,
+      102,
+      80,
+      95,
+      35,
+      52,
+      54,
+      75,
+      33,
+      99,
+      102,
+      88,
+      90,
+      92,
+      127,
+      51,
+      101,
+      77,
+      63,
+      83,
+      82,
+      76,
+      104,
+      111,
+      95,
+      79,
+      75,
+      71,
+      92,
+      69,
+      84,
+      40,
+      81,
+      105,
+      58,
+      80,
+      117,
+      81,
+      66,
+      97,
+      57,
+      99,
+      74,
+      112,
+      62,
+      81,
+      77,
+      80,
+      81,
+      80,
+      82,
+      103,
+      103,
+      91,
+      60,
+      71,
+      95,
+      81,
+      67,
+      106,
+      101,
+      67,
+      114,
+      92,
+      83,
+      71,
+      79,
+      84,
+      85,
+      102,
+      79,
+      87,
+      110,
+      55,
+      99,
+      80,
+      99,
+      108,
+      80,
+      65,
+      78,
+      96,
+      73,
+      98,
+      97,
+      82,
+      69,
+      22,
+      77,
+      95,
+      72,
+      52,
+      494,
+      123,
+      35,
+      85,
+      95,
+      55,
+      73,
+      67,
+      91,
+      80,
+      93,
+      48,
+      62,
+      72,
+      69,
+      96,
+      80,
+      87,
+      108,
+      113,
+      112,
+      103,
+      55,
+      56,
+      74,
+      92,
+      82,
+      86,
+      46,
+      82,
+      94,
+      67,
+      100,
+      87,
+      94,
+      83,
+      69,
+      109,
+      103,
+      80,
+      80,
+      78,
+      87,
+      94,
+      86,
+      48,
+      62,
+      88,
+      91,
+      113,
+      96,
+      88,
+      70,
+      70,
+      75,
+      92,
+      83,
+      99,
+      67,
+      101,
+      90,
+      83,
+      65,
+      58,
+      109,
+      91,
+      71,
+      81,
+      84,
+      76,
+      111,
+      121,
+      113,
+      101,
+      75,
+      104,
+      70,
+      67,
+      93,
+      63,
+      118,
+      87,
+      84,
+      64,
+      97,
+      95,
+      72,
+      109,
+      76,
+      94,
+      92,
+      71,
+      71,
+      84,
+      113,
+      109,
+      35,
+      105,
+      141,
+      98,
+      111,
+      83,
+      99,
+      63,
+      103,
+      96,
+      81,
+      51,
+      71,
+      67,
+      55,
+      121,
+      93,
+      56,
+      122,
+      111,
+      91,
+      118,
+      94,
+      86,
+      112,
+      112,
+      110,
+      64,
+      70,
+      101,
+      80,
+      118,
+      102,
+      66,
+      85,
+      108,
+      76,
+      66,
+      111,
+      75,
+      106,
+      114,
+      124,
+      63,
+      101,
+      89,
+      56,
+      81,
+      85,
+      110,
+      109,
+      127,
+      80,
+      92,
+      108,
+      108,
+      113,
+      94,
+      100,
+      92,
+      84,
+      118,
+      96,
+      97,
+      75,
+      86,
+      72,
+      71,
+      84,
+      78,
+      85,
+      98,
+      77,
+      90,
+      61,
+      93,
+      81,
+      88,
+      76,
+      53,
+      117,
+      77,
+      67,
+      87,
+      87
+    ],
+    "medianDay": 84.0
+  },
+  "topPeople": {
+    "ranked": [
+      {
+        "personId": 0,
+        "sent": 3038,
+        "received": 2970,
+        "total": 6008
+      },
+      {
+        "personId": 1,
+        "sent": 2443,
+        "received": 2448,
+        "total": 4891
+      },
+      {
+        "personId": 2,
+        "sent": 1855,
+        "received": 1812,
+        "total": 3667
+      },
+      {
+        "personId": 3,
+        "sent": 1328,
+        "received": 1394,
+        "total": 2722
+      },
+      {
+        "personId": 4,
+        "sent": 1370,
+        "received": 1341,
+        "total": 2711
+      }
+    ],
+    "decoys": [
+      5,
+      6
+    ]
+  },
+  "monthlyRace": {
+    "months": [
+      [
+        {
+          "personId": 0,
+          "cumulative": 544
+        },
+        {
+          "personId": 1,
+          "cumulative": 371
+        },
+        {
+          "personId": 2,
+          "cumulative": 324
+        },
+        {
+          "personId": 3,
+          "cumulative": 186
+        },
+        {
+          "personId": 4,
+          "cumulative": 270
+        },
+        {
+          "personId": 5,
+          "cumulative": 199
+        },
+        {
+          "personId": 6,
+          "cumulative": 0
+        },
+        {
+          "personId": 10,
+          "cumulative": 29
+        }
+      ],
+      [
+        {
+          "personId": 0,
+          "cumulative": 1057
+        },
+        {
+          "personId": 1,
+          "cumulative": 741
+        },
+        {
+          "personId": 2,
+          "cumulative": 631
+        },
+        {
+          "personId": 3,
+          "cumulative": 456
+        },
+        {
+          "personId": 4,
+          "cumulative": 502
+        },
+        {
+          "personId": 5,
+          "cumulative": 350
+        },
+        {
+          "personId": 6,
+          "cumulative": 2
+        },
+        {
+          "personId": 10,
+          "cumulative": 84
+        }
+      ],
+      [
+        {
+          "personId": 0,
+          "cumulative": 1573
+        },
+        {
+          "personId": 1,
+          "cumulative": 1156
+        },
+        {
+          "personId": 2,
+          "cumulative": 947
+        },
+        {
+          "personId": 3,
+          "cumulative": 658
+        },
+        {
+          "personId": 4,
+          "cumulative": 733
+        },
+        {
+          "personId": 5,
+          "cumulative": 538
+        },
+        {
+          "personId": 6,
+          "cumulative": 2
+        },
+        {
+          "personId": 10,
+          "cumulative": 129
+        }
+      ],
+      [
+        {
+          "personId": 0,
+          "cumulative": 2054
+        },
+        {
+          "personId": 1,
+          "cumulative": 1542
+        },
+        {
+          "personId": 2,
+          "cumulative": 1264
+        },
+        {
+          "personId": 3,
+          "cumulative": 884
+        },
+        {
+          "personId": 4,
+          "cumulative": 906
+        },
+        {
+          "personId": 5,
+          "cumulative": 713
+        },
+        {
+          "personId": 6,
+          "cumulative": 2
+        },
+        {
+          "personId": 10,
+          "cumulative": 182
+        }
+      ],
+      [
+        {
+          "personId": 0,
+          "cumulative": 2536
+        },
+        {
+          "personId": 1,
+          "cumulative": 1942
+        },
+        {
+          "personId": 2,
+          "cumulative": 1540
+        },
+        {
+          "personId": 3,
+          "cumulative": 1095
+        },
+        {
+          "personId": 4,
+          "cumulative": 1177
+        },
+        {
+          "personId": 5,
+          "cumulative": 881
+        },
+        {
+          "personId": 6,
+          "cumulative": 4
+        },
+        {
+          "personId": 10,
+          "cumulative": 249
+        }
+      ],
+      [
+        {
+          "personId": 0,
+          "cumulative": 2994
+        },
+        {
+          "personId": 1,
+          "cumulative": 2261
+        },
+        {
+          "personId": 2,
+          "cumulative": 1806
+        },
+        {
+          "personId": 3,
+          "cumulative": 1344
+        },
+        {
+          "personId": 4,
+          "cumulative": 1388
+        },
+        {
+          "personId": 5,
+          "cumulative": 1024
+        },
+        {
+          "personId": 6,
+          "cumulative": 4
+        },
+        {
+          "personId": 10,
+          "cumulative": 283
+        }
+      ],
+      [
+        {
+          "personId": 0,
+          "cumulative": 3578
+        },
+        {
+          "personId": 1,
+          "cumulative": 2737
+        },
+        {
+          "personId": 2,
+          "cumulative": 2110
+        },
+        {
+          "personId": 3,
+          "cumulative": 1541
+        },
+        {
+          "personId": 4,
+          "cumulative": 1634
+        },
+        {
+          "personId": 5,
+          "cumulative": 1198
+        },
+        {
+          "personId": 6,
+          "cumulative": 23
+        },
+        {
+          "personId": 10,
+          "cumulative": 330
+        }
+      ],
+      [
+        {
+          "personId": 0,
+          "cumulative": 4083
+        },
+        {
+          "personId": 1,
+          "cumulative": 3125
+        },
+        {
+          "personId": 2,
+          "cumulative": 2439
+        },
+        {
+          "personId": 3,
+          "cumulative": 1834
+        },
+        {
+          "personId": 4,
+          "cumulative": 1834
+        },
+        {
+          "personId": 5,
+          "cumulative": 1357
+        },
+        {
+          "personId": 6,
+          "cumulative": 44
+        },
+        {
+          "personId": 10,
+          "cumulative": 380
+        }
+      ],
+      [
+        {
+          "personId": 0,
+          "cumulative": 4622
+        },
+        {
+          "personId": 1,
+          "cumulative": 3550
+        },
+        {
+          "personId": 2,
+          "cumulative": 2773
+        },
+        {
+          "personId": 3,
+          "cumulative": 2076
+        },
+        {
+          "personId": 4,
+          "cumulative": 1994
+        },
+        {
+          "personId": 5,
+          "cumulative": 1529
+        },
+        {
+          "personId": 6,
+          "cumulative": 96
+        },
+        {
+          "personId": 10,
+          "cumulative": 439
+        }
+      ],
+      [
+        {
+          "personId": 0,
+          "cumulative": 5085
+        },
+        {
+          "personId": 1,
+          "cumulative": 4003
+        },
+        {
+          "personId": 2,
+          "cumulative": 3082
+        },
+        {
+          "personId": 3,
+          "cumulative": 2304
+        },
+        {
+          "personId": 4,
+          "cumulative": 2221
+        },
+        {
+          "personId": 5,
+          "cumulative": 1668
+        },
+        {
+          "personId": 6,
+          "cumulative": 347
+        },
+        {
+          "personId": 10,
+          "cumulative": 496
+        }
+      ],
+      [
+        {
+          "personId": 0,
+          "cumulative": 5544
+        },
+        {
+          "personId": 1,
+          "cumulative": 4443
+        },
+        {
+          "personId": 2,
+          "cumulative": 3374
+        },
+        {
+          "personId": 3,
+          "cumulative": 2512
+        },
+        {
+          "personId": 4,
+          "cumulative": 2471
+        },
+        {
+          "personId": 5,
+          "cumulative": 1831
+        },
+        {
+          "personId": 6,
+          "cumulative": 589
+        },
+        {
+          "personId": 10,
+          "cumulative": 537
+        }
+      ],
+      [
+        {
+          "personId": 0,
+          "cumulative": 6008
+        },
+        {
+          "personId": 1,
+          "cumulative": 4891
+        },
+        {
+          "personId": 2,
+          "cumulative": 3667
+        },
+        {
+          "personId": 3,
+          "cumulative": 2722
+        },
+        {
+          "personId": 4,
+          "cumulative": 2711
+        },
+        {
+          "personId": 5,
+          "cumulative": 2024
+        },
+        {
+          "personId": 6,
+          "cumulative": 809
+        },
+        {
+          "personId": 10,
+          "cumulative": 586
+        }
+      ]
+    ]
+  },
+  "glowUp": {
+    "personId": 6,
+    "before": 0.67,
+    "after": 237.67,
+    "factor": 356.5,
+    "monthly": [
+      0,
+      2,
+      0,
+      0,
+      2,
+      0,
+      19,
+      21,
+      52,
+      251,
+      242,
+      220
+    ]
+  },
+  "carrying": {
+    "conversations": 2384,
+    "startedPct": 49.1,
+    "chaseYou": 5,
+    "youChase": 10,
+    "doubleTexts": 143
+  },
+  "groupMvp": {
+    "groupId": 0,
+    "total": 2402,
+    "mvp": {
+      "personId": 2,
+      "count": 953
+    },
+    "quietest": {
+      "personId": 24,
+      "count": 0
+    },
+    "meRank": 2,
+    "meCount": 598,
+    "members": 5
+  },
+  "lateNight": {
+    "count": 2730,
+    "pct": 8.7,
+    "topPersonId": 3,
+    "latestLocalTime": "03:51"
+  },
+  "replySpeed": {
+    "fastest": {
+      "personId": 0,
+      "medianSec": 24
+    },
+    "slowest": {
+      "personId": 10,
+      "medianSec": 4276
+    },
+    "myMedianSec": 79
+  },
+  "laughs": {
+    "lol": 1028,
+    "lmao": 445,
+    "haha": 714,
+    "crying": 1108,
+    "skull": 276,
+    "hahaTapbacks": 309,
+    "winner": "crying"
+  },
+  "emoji": {
+    "top": [
+      {
+        "emoji": "😂",
+        "count": 984
+      },
+      {
+        "emoji": "❤️",
+        "count": 400
+      },
+      {
+        "emoji": "👍",
+        "count": 360
+      }
+    ],
+    "distinct": 10,
+    "total": 2964
+  },
+  "reactions": {
+    "mostReactive": {
+      "personId": 4,
+      "rate": 0.42
+    },
+    "toughCrowd": {
+      "personId": 10,
+      "rate": 0.0
+    },
+    "received": 1809,
+    "given": 1319
+  },
+  "personality": {
+    "primary": "instantReplier",
+    "traits": [],
+    "evidence": {
+      "lateNightPct": 8.7,
+      "earlyBirdPct": 3.8,
+      "myMedianReplySec": 79,
+      "avgWordsPerMessage": 3.2,
+      "avgBurstLength": 1.66,
+      "emojiPerMessage": 0.2,
+      "startedPct": 49.1,
+      "groupSharePct": 5.8,
+      "reactionsPer100": 8.8
+    }
+  },
+  "streak": {
+    "personId": 14,
+    "days": 30,
+    "start": "2026-06-01",
+    "end": "2026-06-30"
+  },
+  "signaturePhrase": {
+    "phrase": "that's so real",
+    "count": 45,
+    "vsOthers": 48.2
+  },
+  "smashes": [
+    {
+      "text": "sdkjfhskdjfhsdf",
+      "length": 15
+    },
+    {
+      "text": "aksjdhfkajshdf",
+      "length": 14
+    },
+    {
+      "text": "fjdkslajfkdsla",
+      "length": 14
+    },
+    {
+      "text": "ajskdhfkajsdf",
+      "length": 13
+    },
+    {
+      "text": "asdfghjkl",
+      "length": 9
+    }
+  ],
+  "whoSaidIt": [
+    {
+      "phrase": "i will never forgive that pigeon for stealing my bagel",
+      "answerId": 0,
+      "choices": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "phrase": "i accidentally joined a book club for detective novels",
+      "answerId": 1,
+      "choices": [
+        3,
+        1,
+        2
+      ]
+    },
+    {
+      "phrase": "i labeled every shelf and nobody even noticed",
+      "answerId": 2,
+      "choices": [
+        3,
+        4,
+        2
+      ]
+    },
+    {
+      "phrase": "i reorganized my sock drawer at three in the morning",
+      "answerId": 3,
+      "choices": [
+        3,
+        4,
+        0
+      ]
+    },
+    {
+      "phrase": "i taught my cat to high five and now she demands snacks",
+      "answerId": 4,
+      "choices": [
+        0,
+        1,
+        4
+      ]
+    }
+  ]
+}

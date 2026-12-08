@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/receipts-core"]
+members = ["crates/receipts-core", "crates/synth-db"]
 
 [workspace.package]
 edition = "2024"

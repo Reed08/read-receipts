@@ -16,6 +16,14 @@ pub fn has_visible_text(text: &str) -> bool {
         .any(|c| c != OBJECT_REPLACEMENT && !c.is_whitespace())
 }
 
+/// The text with links removed (anything containing `://` or starting `www.`).
+pub fn without_urls(text: &str) -> String {
+    text.split_whitespace()
+        .filter(|t| !t.contains("://") && !t.to_ascii_lowercase().starts_with("www."))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 /// Unicode words (UAX #29). Emoji and punctuation are not words.
 pub fn words(text: &str) -> impl Iterator<Item = &str> {
     text.unicode_words()
@@ -157,6 +165,11 @@ mod tests {
         assert_eq!(char_count("\u{FFFC}ok"), 2);
         assert!(!has_visible_text(" \u{FFFC} "));
         assert!(has_visible_text("\u{FFFC}a"));
+    }
+
+    #[test]
+    fn strips_links() {
+        assert_eq!(without_urls("look https://example.com/a?b=c now www.Example.com"), "look now");
     }
 
     #[test]

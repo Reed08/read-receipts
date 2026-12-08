@@ -280,7 +280,11 @@ pub fn load(
         end: Some(raw_timestamp(local_midnight(&opts.tz, end) + chrono::Duration::days(1))),
         ..QueryContext::default()
     };
-    let total = Message::get_count(&db.conn, &db.caps, &ctx)?.max(0) as u32;
+    // Skip the reply-count subquery, the recently-deleted join and filter
+    // codes: we use none of them, and the reply subquery is a full scan per
+    // row on databases without an index for it.
+    let caps = db.caps.without_derived_features();
+    let total = Message::get_count(&db.conn, &caps, &ctx)?.max(0) as u32;
     progress(Progress::Reading { done: 0, total });
 
     let mut msgs: Vec<NormMsg> = Vec::new();
@@ -288,7 +292,7 @@ pub fn load(
     let mut guid_from_me: HashMap<String, bool> = HashMap::new();
     let mut skipped_rows = 0u32;
 
-    let mut stmt = Message::stream_rows(&db.conn, &db.caps, &ctx)?;
+    let mut stmt = Message::stream_rows(&db.conn, &caps, &ctx)?;
     for (i, row) in Message::rows(&mut stmt, [])?.enumerate() {
         if i % 5000 == 4999 {
             progress(Progress::Reading {
@@ -312,6 +316,9 @@ pub fn load(
             continue;
         };
         let info = &chats.infos[chat as usize];
+        if info.members.is_empty() {
+            continue; // only short codes or businesses in this chat
+        }
         let from_me = m.is_from_me();
         let sender = if from_me {
             None
