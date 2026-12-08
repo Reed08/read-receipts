@@ -1,0 +1,24 @@
+# Dependencies and build output
+node_modules
+dist
+dist-ssr
+target
+src-tauri/gen
+*.local
+*.log
+
+# Fixtures: only the demo stats are committed. Everything else is generated
+# by `pnpm synth` (and nothing here may ever come from real data).
+fixtures/*
+!fixtures/demo-stats.json
+
+# Snapshot scratch files
+*.snap.new
+*.pending-snap
+
+# Editor / OS
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.sw?

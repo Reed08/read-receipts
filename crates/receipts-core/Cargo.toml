@@ -1,0 +1,20 @@
+[package]
+name = "receipts-core"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+imessage-database.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+chrono.workspace = true
+chrono-tz.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+ts-rs = "12"
+emojis = "0.9"
+unicode-segmentation = "1"
+phonenumber = "0.3"
+iana-time-zone = "0.1"
