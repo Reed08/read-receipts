@@ -106,6 +106,7 @@ repo/
 
 **Counting rules**
 - A **message** is a non-tapback, non-announcement (item_type 0, no group_action), not-fully-unsent message with text or an attachment, or an app/sticker balloon that isn't a reaction. Edited messages count once.
+- **My own handles** (from `message.destination_caller_id`, `chat.account_login`, and contact cards sharing those) never become a person. A chat with only myself is skipped entirely, so notes to self count nowhere.
 - **Tapbacks/reactions** (`is_tapback()`, including emoji/sticker tapbacks) are counted separately, only for Tough Crowd, the Laugh Report (the "Haha" tapback) and personality.
 - **Excluded senders:** short codes (≤ 6 digits), handles that look like businesses/alerts, and chats where I never sent a message (spam, 2FA). People and chats the user excludes are removed before computing.
 - **Time:** convert with `date()` to UTC, then to the chosen IANA tz (`chrono-tz`). The year boundaries and every hour/day bucket use local time. DST is handled by chrono-tz. Known limitation: messages sent while traveling are bucketed in the current tz.
@@ -123,7 +124,7 @@ repo/
 - **Phone region** comes from the first preferred locale that names a 2-letter region (`zh-Hans-CN` → CN). With no region, numbers without a `+` are kept as bare digits, never given a guessed country code.
 - **Personality** evidence uses only my messages (Night Owl = share of *my* messages sent 00:00–04:59). The 3 AM Club slide counts both sides.
 - **Words and characters** leave out links.
-- **People texted** (`totals.people`): distinct merged people with a counted message in a 1:1 (either direction), plus anyone who sent one in a group where I also sent one. Silent members, groups I never spoke in and tapbacks don't count. Neither do I: a chat with my own number or email (found from `message.destination_caller_id`, `chat.account_login` and contact cards sharing those) is left out of this count.
+- **People texted** (`totals.people`): distinct merged people with a counted message in a 1:1 (either direction), plus anyone who sent one in a group where I also sent one. Silent members, groups I never spoke in and tapbacks don't count.
 - **Contrast slides hide on ties:** no Most Reactive / Tough Crowd when the two rates are equal as shown (2 decimals), no Group MVP when the MVP and the quietest member have the same count.
 - Section thresholds (when a slide hides) are constants at the top of each `crates/receipts-core/src/engine/*.rs` module and match §4.
 - **Words:** Unicode word segmentation (`unicode-segmentation`). **Emoji:** grapheme clusters that are emoji (`emojis` crate), skin tones normalized.
@@ -413,7 +414,8 @@ The same filters as everything else apply: businesses, short codes and spam chat
 | 2026-12-09 | **Real-data smoke test passed** (user, release build): nothing failed. |
 | 2026-12-09 | M7 added: `totals.people` ("texted N people"), 1:1 plus group chats where both sides spoke; shown on Year in Texts and the Summary card, no new slide. |
 | 2026-12-09 | **M7:** the new planted group is appended after all random draws, so the rest of the synthetic year is unchanged. |
-| 2026-12-09 | **M7 review (3 findings) fixed:** texting yourself no longer adds a person (`Dataset.me`, used only by `totals.people`; a self-chat still counts as messages and can still appear in people rankings); the Summary card drops the People tile at 0; the debug screen's other count is "People in table". |
+| 2026-12-09 | **M7 review (3 findings) fixed:** texting yourself no longer adds a person; the Summary card drops the People tile at 0; the debug screen's other count is "People in table". |
+| 2026-12-09 | **Self-chats are dropped at load** (the user asked): my own handles are removed from the handle→person map, so they're in no stat, ranking or total. Not yet checked on real data: in the release install test, confirm nobody is missing and no "you" appears. |
 | 2026-12-09 | M6 added: custom export (Highlight / Full show / Custom pick, image slide choice) after the real-data smoke test and before v0.1.0. It's cheap because every slide already has a video mode and the score fits any length. No other aspect ratios or reordering. |
 
 ## 10. Next steps
@@ -423,7 +425,7 @@ The same filters as everything else apply: businesses, short codes and spam chat
 2. **Release v0.1.0** (any fixes it turns up: **Sonnet, medium effort**):
    - Decide signed or unsigned. Signing needs an Apple Developer ID ($99/yr) and the secrets listed at the top of `.github/workflows/release.yml`. Unsigned works, but every user goes through the README's "Open Anyway" steps.
    - Push `main`, then the dry run: push tag `v0.1.0-rc.1`. The release workflow (never run yet) builds a universal DMG into a draft release.
-   - Install that DMG on another Mac or a fresh macOS user account; walk through first launch, Full Disk Access, Contacts and an export, and check the new people count looks right.
+   - Install that DMG on another Mac or a fresh macOS user account; walk through first launch, Full Disk Access, Contacts and an export, and check the new people count looks right, you don't appear as a person, and nobody you expect is missing.
    - Tag `v0.1.0` and publish the draft release (add release notes and the demo GIF). Delete the `rc` draft and tag.
 
 On a fresh clone or another machine: `pnpm install && pnpm synth` first (the fixtures are gitignored except `demo-stats.json`; tests generate their own copy, but `pnpm tauri dev` reads `fixtures/synthetic.db`).

@@ -229,7 +229,6 @@ fn totals(ds: &Dataset, ctx: &EngineContext) -> Totals {
             .filter(|(chat, _)| my_groups.contains(chat))
             .map(|(_, p)| p),
     );
-    people.retain(|p| !ds.me.contains(p));
     Totals {
         sent,
         received,
@@ -319,7 +318,6 @@ pub(crate) mod testkit {
                     msgs: vec![],
                     people,
                     chats,
-                    me: Default::default(),
                 },
                 n_people,
             }

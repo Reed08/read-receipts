@@ -99,8 +99,7 @@ pub struct Totals {
     /// Days with at least one message.
     pub active_days: u32,
     /// Distinct people I texted with: anyone in a 1:1 chat with a message
-    /// either way, plus anyone who spoke in a group where I spoke too. My own
-    /// number and email don't count.
+    /// either way, plus anyone who spoke in a group where I spoke too.
     pub people: u32,
 }
 

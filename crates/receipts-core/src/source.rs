@@ -352,9 +352,12 @@ pub fn load(
     progress: &mut dyn FnMut(Progress),
 ) -> Result<Dataset, SourceError> {
     let handles = Handle::load(&db.conn)?;
-    let res = people::resolve_people(&handles, cards, opts.region);
-    let chats = build_chats(db, &res)?;
+    let mut res = people::resolve_people(&handles, cards, opts.region);
+    // My own handles are nobody: a chat with myself ends up with no members
+    // and is skipped, like a short code's.
     let me = find_me(&res, &own_addresses(db)?, cards, opts.region);
+    res.handle_person.retain(|_, p| !me.contains(p));
+    let chats = build_chats(db, &res)?;
 
     // Query a day of slack on each side; the exact local-year filter is below.
     let start = NaiveDate::from_ymd_opt(opts.year, 1, 1)
@@ -407,7 +410,7 @@ pub fn load(
         };
         let info = &chats.infos[chat as usize];
         if info.members.is_empty() {
-            continue; // every handle in this chat is a short code or business
+            continue; // only short codes, businesses or my own handles
         }
         let from_me = m.is_from_me();
         let sender = if from_me {
@@ -415,7 +418,7 @@ pub fn load(
         } else {
             match m.handle_id.and_then(|h| res.handle_person.get(&h)) {
                 Some(&p) => Some(p),
-                None => continue, // short code, business, or unknown sender
+                None => continue, // short code, business, me, or unknown sender
             }
         };
         let person = match (from_me, info.is_group) {
@@ -474,7 +477,6 @@ pub fn load(
         msgs,
         people: res.people,
         chats: chats.infos,
-        me,
     };
     apply_exclusions(&mut ds, opts.excluded_people);
     tracing::info!(
@@ -648,7 +650,6 @@ mod tests {
             matched_contact: false,
         };
         let mut ds = Dataset {
-            me: HashSet::new(),
             people: vec![person("+1"), person("+2"), person("+3")],
             chats: vec![
                 ChatInfo {

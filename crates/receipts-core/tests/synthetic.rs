@@ -344,29 +344,29 @@ fn db_with_self_chat(file: &str, handle: &str) -> (PathBuf, Connection) {
     (path, conn)
 }
 
-fn people_texted(path: &Path, contacts: &dyn ContactsProvider) -> u32 {
+fn stats_of(path: &Path, contacts: &dyn ContactsProvider) -> WrappedStats {
     let run = RunContext {
         region: Some(&fixture().expected.region),
         now: now(),
         demo: true,
     };
-    compute_stats(path, &options(false, vec![]), contacts, &run, &mut |_| {})
-        .unwrap()
-        .totals
-        .people
+    compute_stats(path, &options(true, vec![]), contacts, &run, &mut |_| {}).unwrap()
 }
 
 #[test]
-fn texting_myself_does_not_add_a_person() {
-    let want = fixture().expected.people_texted;
+fn a_chat_with_myself_is_ignored() {
+    let without = run(true);
 
     // My number is on the messages themselves.
     let (path, conn) = db_with_self_chat("self-caller-id.db", MY_NUMBER);
     // Control: with nothing saying the number is mine, it's someone else.
-    assert_eq!(people_texted(&path, &contacts()), want + 1);
+    let s = stats_of(&path, &contacts());
+    assert_eq!(s.totals.people, without.totals.people + 1);
+    assert_eq!(s.totals.sent, without.totals.sent + 1);
+    assert_eq!(s.totals.received, without.totals.received + 1);
     conn.execute("UPDATE message SET destination_caller_id = ?1", [MY_NUMBER])
         .unwrap();
-    assert_eq!(people_texted(&path, &contacts()), want);
+    assert!(stats_of(&path, &contacts()) == without);
 
     // Only the chat's account says so.
     let (path, conn) = db_with_self_chat("self-account.db", MY_EMAIL);
@@ -375,7 +375,7 @@ fn texting_myself_does_not_add_a_person() {
         [format!("E:{MY_EMAIL}")],
     )
     .unwrap();
-    assert_eq!(people_texted(&path, &contacts()), want);
+    assert!(stats_of(&path, &contacts()) == without);
 
     // I text my email, the database knows my number, my card links the two.
     let (path, conn) = db_with_self_chat("self-card.db", MY_EMAIL);
@@ -388,7 +388,7 @@ fn texting_myself_does_not_add_a_person() {
         emails: vec![MY_EMAIL.into()],
         ..Default::default()
     });
-    assert_eq!(people_texted(&path, &FakeContacts::new(cards)), want);
+    assert!(stats_of(&path, &FakeContacts::new(cards)) == without);
 }
 
 #[test]
