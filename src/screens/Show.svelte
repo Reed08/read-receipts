@@ -150,13 +150,27 @@
     syncAudio()
   }
 
+  /** "Want more?" buttons: a gesture like any tap. */
+  function moreYes() {
+    audio?.unlock()
+    player?.enterBonus()
+  }
+
   /** A screen-reader guess button: a gesture like any tap. */
   function chooseButton(i: number) {
     audio?.unlock()
     player?.choose(i)
   }
 
-  const alt = $derived(ps ? ps.slide.altText(stats) : '')
+  let moreEl = $state<HTMLElement | null>(null)
+  // The end prompt takes focus, so Space/Enter act on its button instead of doing nothing.
+  $effect(() => {
+    if (moreEl) moreEl.querySelector('button')?.focus()
+  })
+
+  // Derive from the slide, not `ps`: `ps` is a new object every frame.
+  const slide = $derived(ps?.slide)
+  const alt = $derived(slide ? slide.altText(stats) : '')
 </script>
 
 <svelte:window onkeydown={key} />
@@ -177,7 +191,8 @@
 
     {#if ps}
       <div class="bars" aria-hidden="true">
-        {#each { length: ps.count } as _, i (i)}
+        {#each { length: ps.section.count } as _, j (j)}
+          {@const i = ps.section.start + j}
           <div class="bar">
             <div
               class="fill"
@@ -190,9 +205,30 @@
         <div class="paused" aria-hidden="true">{ps.paused ? 'Paused' : 'Muted'}</div>
       {/if}
     {/if}
+    {#if ps?.ended && freezeAt === undefined}
+      <div class="more" role="group" bind:this={moreEl} aria-label={ps.bonusPrompt ? 'Want more?' : 'The end'}>
+        {#if ps.bonusPrompt}
+          <h2>Want more?</h2>
+          <p>A few extra slides, just for fun.</p>
+          <button onclick={moreYes}>Bonus round</button>
+          <button class="quiet" onclick={() => onExit?.()}>That's enough</button>
+        {:else}
+          <h2>That's a wrap.</h2>
+          <p>Thanks for watching.</p>
+          <button onclick={() => onExit?.()}>Done</button>
+        {/if}
+      </div>
+    {/if}
   </div>
 
-  <div class="sr-only" aria-live="polite">{ps?.slide.title}. {alt}</div>
+
+  <div class="sr-only" aria-live="polite">
+    {#if ps?.ended && freezeAt === undefined}
+      {ps.bonusPrompt ? 'Want more? Use the buttons: Bonus round, or That\'s enough.' : "That's a wrap. Use the Done button."}
+    {:else}
+      {ps?.slide.title}. {alt}
+    {/if}
+  </div>
   {#if ps?.gate}
     <div class="sr-only" role="group" aria-label={ps.gate.prompt}>
       {#each ps.gate.choices as choice, i (i)}
@@ -222,6 +258,7 @@
     position: relative;
     height: min(100dvh, calc(100vw * 16 / 9));
     aspect-ratio: 9 / 16;
+    container-type: inline-size;
   }
   canvas {
     display: block;
@@ -259,6 +296,60 @@
     text-transform: uppercase;
     color: rgb(255 255 255 / 0.8);
     pointer-events: none;
+  }
+  /* The end-of-show prompt: the last slide dims and blurs behind a centred card. */
+  .more {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    gap: 3.2cqw;
+    padding: 0 12cqw;
+    text-align: center;
+    background: radial-gradient(ellipse at center, rgb(18 12 38 / 0.88), rgb(7 5 15 / 0.96));
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    animation: more-in 0.5s ease-out;
+  }
+  .more h2 {
+    margin: 0;
+    font: 800 11cqw/1.05 'Bricolage Grotesque', system-ui, sans-serif;
+    color: #fff;
+  }
+  .more p {
+    margin: 0 0 3cqw;
+    font: 500 4.2cqw/1.3 Inter, system-ui, sans-serif;
+    color: rgb(255 255 255 / 0.7);
+  }
+  .more button {
+    width: 100%;
+    font: 700 4.4cqw/1 Inter, system-ui, sans-serif;
+    padding: 4.2cqw 6cqw;
+    border-radius: 999px;
+    border: 0;
+    background: #ffd23f;
+    color: #120c26;
+    cursor: pointer;
+  }
+  .more button:focus-visible {
+    outline: 3px solid #fff;
+    outline-offset: 3px;
+  }
+  .more button.quiet {
+    background: rgb(255 255 255 / 0.14);
+    color: #fff;
+  }
+  @keyframes more-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .more {
+      animation: none;
+    }
   }
   .error {
     position: absolute;

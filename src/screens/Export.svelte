@@ -16,8 +16,8 @@
   }
   let { stats, onBack }: Props = $props()
 
-  /** Until M4's Summary Card, the image is Top 5's final frame. */
-  const STILL_SLIDE = 'top-5'
+  /** The image is the Summary Card slide's final frame. */
+  const STILL_SLIDE = 'summary'
 
   let names = $state<NameMode>(DEFAULT_NAME_MODE)
   let preview = $state('')

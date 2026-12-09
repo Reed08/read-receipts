@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { availableSlides, highlightSlides, mainShow } from '../slides/registry'
+import { availableSlides, enoughToWrap, highlightSlides, mainShow } from '../slides/registry'
 import type { SlideDef, SlideInput } from '../slides/types'
 import { demoStats } from '../stats/demo'
-import { Player, type PlayerState } from './player'
+import { Player, type PlayerOptions, type PlayerState } from './player'
 import type { SfxCue } from './timeline'
 
 /** A fake slide: records seeks, has cues at `firstCue` (0.5) and 3, and optionally a gate at [2, 3]. */
@@ -46,7 +46,7 @@ function fakeSlide(id: string, withGate = false, firstCue = 0.5): SlideDef & { s
   }
 }
 
-function setup(slides: SlideDef[]) {
+function setup(slides: SlideDef[], extra: Partial<PlayerOptions> = {}) {
   const cues: SfxCue[] = []
   const starts: number[] = []
   let state: PlayerState | null = null
@@ -54,6 +54,7 @@ function setup(slides: SlideDef[]) {
     stats: demoStats(),
     slides,
     reducedMotion: false,
+    ...extra,
     onState: (s) => (state = s),
     onCue: (c) => cues.push(c),
     onSlideStart: (i) => starts.push(i),
@@ -156,6 +157,12 @@ describe('Player', () => {
 
     player.load(1)
     run(2.5)
+    player.tap(100, 1000) // left third, not a choice: back (the slide is > 1.5 s in: restarts it)
+    expect(state().index).toBe(1)
+    expect(state().t).toBe(0)
+
+    player.load(1)
+    run(2.5)
     player.tap(500, 50) // a choice
     expect(state().t).toBe(3)
 
@@ -190,6 +197,57 @@ describe('Player', () => {
     expect(state().t).toBeCloseTo(1)
   })
 
+  describe('bonus round', () => {
+    const bonus = (id: string): SlideDef => ({ ...fakeSlide(id), section: 'bonus' })
+    const show = () => setup([fakeSlide('a'), fakeSlide('b'), bonus('x'), bonus('y')])
+
+    it('stops after the last main slide and asks', () => {
+      const { run, state } = show()
+      run(5.5)
+      expect(state().index).toBe(1)
+      run(10)
+      expect(state()).toMatchObject({ index: 1, ended: true, bonusPrompt: true })
+    })
+
+    it('ignores taps and next while asking; only "yes" goes on', () => {
+      const { player, run, state } = show()
+      run(15)
+      player.tap(900, 1000)
+      player.next()
+      expect(state()).toMatchObject({ index: 1, bonusPrompt: true })
+      player.enterBonus()
+      expect(state()).toMatchObject({ index: 2, ended: false, bonusPrompt: false })
+      run(10)
+      expect(state().index).toBe(3) // the bonus slides play on to the end
+      run(10)
+      expect(state()).toMatchObject({ index: 3, ended: true, bonusPrompt: false })
+    })
+
+    it('asks when stepping forward too, and ← from the prompt restarts the slide', () => {
+      const { player, state } = show()
+      player.next()
+      player.next()
+      expect(state()).toMatchObject({ index: 1, bonusPrompt: true })
+      player.prev()
+      expect(state()).toMatchObject({ index: 1, ended: false, bonusPrompt: false })
+    })
+
+    it('shows progress for the current section only', () => {
+      const { player, state } = show()
+      expect(state().section).toEqual({ start: 0, count: 2 })
+      player.load(2)
+      expect(state().section).toEqual({ start: 2, count: 2 })
+    })
+
+    it('does nothing special without a bonus round', () => {
+      const { run, state, player } = setup([fakeSlide('a')])
+      run(10)
+      expect(state()).toMatchObject({ ended: true, bonusPrompt: false })
+      player.enterBonus()
+      expect(state().index).toBe(0)
+    })
+  })
+
   it('freezes on a given time', () => {
     const slide = fakeSlide('a')
     const { player, state } = setup([slide])
@@ -201,6 +259,13 @@ describe('Player', () => {
 })
 
 describe('registry', () => {
+  it('gates the show on having enough messages', () => {
+    const s = demoStats()
+    expect(enoughToWrap(s)).toBe(true)
+    expect(enoughToWrap({ ...s, totals: { ...s.totals, sent: 90, received: 109 } })).toBe(false)
+    expect(enoughToWrap({ ...s, totals: { ...s.totals, sent: 90, received: 110 } })).toBe(true)
+  })
+
   it('lists available slides only', () => {
     const s = demoStats()
     expect(availableSlides(mainShow, s).map((d) => d.id)).toContain('top-5')

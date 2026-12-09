@@ -4,7 +4,7 @@
 import type { Container } from 'pixi.js'
 import type { EaseName } from '../engine/easing'
 import type { Timeline } from '../engine/timeline'
-import { W } from './tokens'
+import { H, W } from './tokens'
 
 export interface MotionOptions {
   at: number
@@ -66,4 +66,18 @@ export function shake(t: number, amp: number, seed = 0): number {
     amp *
     (0.5 * Math.sin(t * 61 + seed) + 0.3 * Math.sin(t * 97 + seed * 2.1) + 0.2 * Math.sin(t * 143 + seed * 3.7))
   )
+}
+
+/**
+ * The transition into a slide, shared by all of them: it fades up while
+ * settling from slightly larger (reduced motion: the fade only). It sits on
+ * the slide's own timeline, so the export gets it too. There's no exit: the
+ * next slide's entrance is the cut.
+ */
+export function transition(tl: Timeline, root: Container, reducedMotion: boolean): Timeline {
+  tl.to(root, { alpha: [0, 1] }, { at: 0, dur: 0.3, ease: 'linear' })
+  if (reducedMotion) return tl
+  root.pivot.set(W / 2, H / 2)
+  root.position.set(W / 2, H / 2)
+  return tl.to(root, { scale: [1.05, 1] }, { at: 0, dur: 0.55, ease: 'quartOut' })
 }

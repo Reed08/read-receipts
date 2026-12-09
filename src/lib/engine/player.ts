@@ -11,7 +11,6 @@ import type { SfxCue } from './timeline'
 
 export interface PlayerState {
   index: number
-  count: number
   slide: SlideDef
   t: number
   duration: number
@@ -19,6 +18,10 @@ export interface PlayerState {
   /** The open gate, once its choices are on screen. */
   gate: Pick<SlideGate, 'prompt' | 'choices'> | null
   ended: boolean
+  /** The main show is over and the bonus round is waiting for a yes ("Want more?"). */
+  bonusPrompt: boolean
+  /** The slides in the current section (main or bonus), for the progress bars. */
+  section: { start: number; count: number }
 }
 
 export interface PlayerOptions {
@@ -46,6 +49,8 @@ export class Player {
   private paused = false
   private held = false
   private ended = false
+  /** The slides in the current section; only changes when a slide loads. */
+  private section = { start: 0, count: 0 }
   private instance: SlideInstance | null = null
   private raf = 0
   private last = 0
@@ -71,6 +76,7 @@ export class Player {
     this.instance = def.build(ctx)
     this.o.onSlideStart?.(this.index)
     this.ended = false
+    this.section = this.sectionOf(this.index)
     this.t = t
     this.ambient = t
     // Draw (and report the new state) first: the live audio follows that
@@ -99,9 +105,9 @@ export class Player {
       this.t = to
       if (this.t >= inst.duration) {
         if (this.o.loop) return this.load(this.index)
-        if (this.index < this.o.slides.length - 1) return this.load(this.index + 1)
-        this.t = inst.duration
-        this.ended = true
+        if (this.index < this.o.slides.length - 1 && !this.atBonusBreak()) return this.load(this.index + 1)
+        this.finish()
+        return this.draw()
       }
     }
     this.draw()
@@ -135,19 +141,52 @@ export class Player {
       this.answer({ type: 'skip' })
       return
     }
-    if (this.index < this.o.slides.length - 1) this.load(this.index + 1)
+    if (this.bonusPrompt) return // only the "Want more?" buttons go on
+    if (this.index < this.o.slides.length - 1 && !this.atBonusBreak()) this.load(this.index + 1)
     else {
-      this.t = this.instance?.duration ?? 0
-      this.ended = true
+      this.finish()
       this.draw()
     }
+  }
+
+  /** Park on the last frame of the slide: the show's end, or the "Want more?" break. */
+  private finish(): void {
+    this.t = this.instance?.duration ?? 0
+    this.ended = true
+  }
+
+  /** The main show is over and the bonus round is waiting for a yes. */
+  private get bonusPrompt(): boolean {
+    return this.ended && this.atBonusBreak()
+  }
+
+  /** "Want more?": yes. Continues into the bonus round. */
+  enterBonus(): void {
+    if (this.bonusPrompt) this.load(this.index + 1)
+  }
+
+  /** The last main slide, with a bonus round after it: the show stops here and asks. */
+  private atBonusBreak(): boolean {
+    const { slides } = this.o
+    const next = slides[this.index + 1]
+    return next !== undefined && next.section !== slides[this.index].section
+  }
+
+  private sectionOf(index: number): { start: number; count: number } {
+    const { slides } = this.o
+    const kind = slides[index].section
+    const start = slides.findIndex((d) => d.section === kind)
+    return { start, count: slides.filter((d) => d.section === kind).length }
   }
 
   prev(): void {
     this.load(this.t > 1.5 || this.index === 0 ? this.index : this.index - 1)
   }
 
-  /** A tap at canvas coordinates: gate choices first, then left third = back, else forward. */
+  /**
+   * A tap at canvas coordinates: gate choices first (a hit answers the guess), then the
+   * left third goes back and the rest forward (which skips an open guess).
+   */
   tap(x: number, y: number): void {
     if (this.gateActive() && this.answer({ type: 'tap', x, y })) return
     if (x < W / 3) this.prev()
@@ -216,13 +255,14 @@ export class Player {
     const gate = inst.gate
     this.o.onState({
       index: this.index,
-      count: this.o.slides.length,
       slide: this.o.slides[this.index],
       t: this.t,
       duration: inst.duration,
       paused: this.paused || this.held,
       gate: gate && this.gateActive() ? { prompt: gate.prompt, choices: gate.choices } : null,
       ended: this.ended,
+      bonusPrompt: this.bonusPrompt,
+      section: this.section,
     })
   }
 }
