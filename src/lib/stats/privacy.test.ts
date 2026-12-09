@@ -113,3 +113,45 @@ describe('applyPrivacy', () => {
     expect(out.people).toHaveLength(demoStats().people.length)
   })
 })
+
+describe('applyPrivacy and the user’s own words', () => {
+  const phrased = (phrase: string, mode: NameMode) =>
+    applyPrivacy({ ...stats, signaturePhrase: { phrase, count: 9, vsOthers: 5 } }, { names: mode }).signaturePhrase
+      ?.phrase ?? null
+
+  it('drops a phrase with a name the mode hides', () => {
+    for (const mode of ['initials', 'hidden'] as const) {
+      expect(phrased('love you avery', mode)).toBeNull()
+      expect(phrased("Avery's the best", mode)).toBeNull()
+      expect(phrased('ok quinn', mode)).toBeNull()
+      expect(phrased('mary ann says', mode)).toBeNull()
+    }
+  })
+
+  it('allows first names, but not last names, in first-name mode', () => {
+    expect(phrased('love you avery', 'first')).toBe('love you avery')
+    expect(phrased('classic quinn', 'first')).toBeNull()
+    expect(phrased('hey cruz', 'first')).toBeNull()
+  })
+
+  it('keeps everything in full mode, and phrases without names in every mode', () => {
+    expect(phrased('classic quinn', 'full')).toBe('classic quinn')
+    for (const mode of ['full', 'first', 'initials', 'hidden'] as const) {
+      // Whole words only: "annoying" doesn't contain Ann.
+      expect(phrased('so annoying', mode)).toBe('so annoying')
+    }
+  })
+
+  it('ignores accents', () => {
+    const zoe = { ...avery, displayName: 'Zoë', firstName: 'Zoë' }
+    const s = { ...withPeople([zoe]), signaturePhrase: { phrase: 'miss you zoe', count: 9, vsOthers: 5 } }
+    expect(applyPrivacy(s, { names: 'hidden' }).signaturePhrase).toBeNull()
+  })
+
+  it('drops only the smashes that contain a name, and the section if none are left', () => {
+    const smash = (text: string) => ({ text, length: text.length })
+    const with2 = { ...stats, smashes: [smash('avery'), smash('sdkjfhsdkf')] }
+    expect(applyPrivacy(with2, { names: 'hidden' }).smashes).toEqual([smash('sdkjfhsdkf')])
+    expect(applyPrivacy({ ...stats, smashes: [smash('avery')] }, { names: 'hidden' }).smashes).toBeNull()
+  })
+})

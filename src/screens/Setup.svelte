@@ -48,7 +48,8 @@
         <strong>Include words from my messages</strong>
         <span class="muted">
           Adds your signature phrase, keyboard smashes and a “Who said it?” game. Off by default: without it, no message
-          text is read into the recap at all. Text is never put in the exported video.
+          text is read into the recap at all. Your words go in a video or image only if you add them when you export; your
+          friends’ words never do.
         </span>
       </span>
     </label>

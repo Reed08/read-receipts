@@ -29,6 +29,8 @@ export const top5: SlideDef = {
   isAvailable: (s) => s.topPeople !== null,
   duration: beats('live', 4).end,
   videoDuration: beats('video', 4).end,
+  // Shorter for a Top 3: one countdown row per person before #1.
+  videoLength: (s) => beats('video', (s.topPeople?.ranked.length ?? 5) - 1).end,
   altText,
   build: buildTop5,
 }

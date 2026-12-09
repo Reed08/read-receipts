@@ -74,6 +74,10 @@ export interface SlideDef {
   /** Nominal length in seconds (the instance's `duration` is authoritative). */
   duration: number
   videoDuration?: number
+  /** The video cut's length when it depends on the data (otherwise `videoDuration`). */
+  videoLength?(s: WrappedStats): number
+  /** `false` keeps the slide out of every exported video and image. */
+  exportable?: boolean
   needsText?: boolean
   interactive?: boolean
   /** A screen-reader description of the whole slide. */

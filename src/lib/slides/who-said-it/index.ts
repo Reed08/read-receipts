@@ -13,6 +13,8 @@ function round(n: number): SlideDef {
     section: 'bonus',
     needsText: true,
     interactive: true,
+    // Friends' words, and a game: never in a video or image (PLAN.md §6).
+    exportable: false,
     isAvailable: (s) => (s.whoSaidIt?.length ?? 0) > n,
     duration: LENGTH.live,
     videoDuration: LENGTH.video,
