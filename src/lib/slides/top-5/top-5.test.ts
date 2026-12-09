@@ -42,6 +42,30 @@ describe('top-5', () => {
     })
   }
 
+  it('loops seamlessly while the guess waits: the frame at loopEnd equals loopStart', () => {
+    const { ctx, inst } = build('live')
+    const gate = inst.gate!
+    for (const ambient of [gate.loopStart, 42.5]) {
+      inst.seek(gate.loopEnd, ambient)
+      const end = snapshotScene(ctx.root)
+      inst.seek(gate.loopStart, ambient)
+      expect(sceneDiff(snapshotScene(ctx.root), end)).toEqual([])
+    }
+  })
+
+  it('keeps the background moving on the ambient clock, not slide time', () => {
+    const { ctx, inst } = build('live')
+    const t = inst.gate!.loopStart + 0.5
+    inst.seek(t, 50)
+    const a = snapshotScene(ctx.root)
+    inst.seek(t, 51)
+    const b = snapshotScene(ctx.root)
+    const diffs = sceneDiff(a, b, 100)
+    expect(diffs.length).toBeGreaterThan(0)
+    // Only the backdrop (the root's first child) moves.
+    expect(diffs.every((d) => d.startsWith('["top-5/0/'))).toBe(true)
+  })
+
   it('is deterministic after a guess, too', () => {
     const run = (times: number[]) => {
       const { ctx, inst } = build('live')

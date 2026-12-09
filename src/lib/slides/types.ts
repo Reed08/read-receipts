@@ -50,7 +50,12 @@ export interface SlideGate {
 export interface SlideInstance {
   /** Length in seconds for this data and mode. */
   duration: number
-  seek(t: number): void
+  /**
+   * Show slide time `t`. `ambient` is how long the slide has been on screen
+   * (default `t`); it keeps running while a gate loops `t`. Use it only for
+   * background motion that must not rewind (the backdrop); the export passes `t`.
+   */
+  seek(t: number, ambient?: number): void
   sfx: SfxCue[]
   gate?: SlideGate
   /** Return true when the slide used the input (so it isn't navigation). */

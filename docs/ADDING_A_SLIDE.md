@@ -80,8 +80,9 @@ It returns `{ duration, seek, sfx, destroy }`, plus `gate` and `onInput` if it's
   shrink long names, and `fmt()`/`plural()` for numbers (fixed `en-US`, so frames don't vary by machine).
 - `shapes.ts`: `bubble()` (with a tail), `avatar()`, `typingBubble()`, `crown()`. Shapes are centred on
   their origin so they scale and rotate in place.
-- `backdrop.ts`: gradient background, drifting glows and floating bubbles. Call
-  `tl.after(bd.update)`.
+- `backdrop.ts`: gradient background, drifting glows and floating bubbles. Drive it from the
+  **ambient** clock, `tl.after((_, ambient) => bd.update(ambient))`, so it keeps drifting instead of
+  rewinding while a gate loops (see Interaction).
 - `particles.ts`: `burst()` for confetti. Call `tl.after(burst.update)`.
 - `motion.ts`: `riseIn`, `popIn`, `swingIn`, `exitTo`, plus `shake(t, amp)`.
 
@@ -106,6 +107,9 @@ tl.extend(b.end)
   let the hook drive the inner one.
 - The motion helpers read the object's *current* position as its resting place, so lay the object out
   first, then call them.
+- Anything that fades must be drawn so nothing inside it overlaps, or the overlap shows darker when
+  translucent. Draw a shape as one outline (`bubble()` draws body and tail as a single path), and swap
+  layers with `visible` instead of stacking them (Top 5's highlighted guess hides the plain bubble under it).
 - Change `Text.text` only when the string changes (Top 5's `setText` helper): each change re-rasterizes
   the text.
 
@@ -121,7 +125,14 @@ Top 5's guess is a **gate**: `{ opensAt, loopStart, loopEnd, prompt, choices, is
 the player loops `t` within `[loopStart, loopEnd]`. Make that stretch seamless (Top 5's bob is zero at
 both ends) and put no cues in it. Choices are accepted from `opensAt`. `onInput` receives taps in canvas
 coordinates, `choose` (keys 1–9 and the screen-reader buttons) and `skip`. Once the gate closes, the player
-jumps to `loopEnd`. The answer is the only state besides `t` that frames may depend on. The video cut has no
+jumps to `loopEnd`. The answer is the only state besides `t` that frames may depend on.
+
+Two things keep the wait smooth, and Top 5's tests check both:
+- **Nothing may still be animating at `loopStart`.** Start the loop after every entrance has settled,
+  or each loop restarts it. The test seeks `loopEnd` and `loopStart` and expects identical frames.
+- **Background motion uses the ambient clock.** `seek(t, ambient)` gets a second time, `ambient`: how
+  long the slide has been on screen. It keeps running while `t` loops, and equals `t` in the export.
+  Use it only for background motion that shouldn't rewind. Tweens always use `t`. The video cut has no
 gate; Top 5 hops a highlight across the choices instead.
 
 ## Copy and tone

@@ -1,6 +1,7 @@
 // Test-only: a plain snapshot of everything visible in a Pixi scene graph,
-// so two renders can be compared without a GPU. Hidden subtrees aren't drawn,
-// so they're recorded as hidden without their (possibly stale) transforms.
+// so two renders can be compared without a GPU. Hidden or fully transparent
+// subtrees aren't drawn, so they're recorded as hidden without their
+// (possibly stale) transforms.
 
 import { Text, type Container } from 'pixi.js'
 
@@ -10,7 +11,7 @@ const round = (v: number) => Math.round(v * 1e6) / 1e6 + 0
 export function snapshotScene(root: Container): unknown[] {
   const out: unknown[] = []
   const walk = (c: Container, path: string) => {
-    if (!c.visible) {
+    if (!c.visible || c.alpha === 0) {
       out.push([path, 'hidden'])
       return
     }

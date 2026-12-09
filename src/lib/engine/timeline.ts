@@ -4,7 +4,8 @@
 // tween's start value when `t` is before all of them. Seeking in any order
 // therefore gives identical results, which is what frame-by-frame export
 // needs. Derived state (counters, particles) goes in `after` hooks, which run
-// after the tweens on every seek and must also be pure functions of `t`.
+// after the tweens on every seek and must also be pure functions of `t` (and
+// of `ambient`, for background motion; see `seek`).
 
 import { resolveEase, type Ease, type EaseName } from './easing'
 import type { SfxName } from './sfx'
@@ -72,7 +73,7 @@ function setterFor(target: object, path: string): (v: number) => void {
 
 export class Timeline {
   private channels = new Map<object, Map<string, Channel>>()
-  private hooks: ((t: number) => void)[] = []
+  private hooks: ((t: number, ambient: number) => void)[] = []
   private end = 0
   private sorted = true
   readonly cues: SfxCue[] = []
@@ -99,8 +100,8 @@ export class Timeline {
     return this.to(targets, props, { at, dur: 0 })
   }
 
-  /** Run `fn(t)` after the tweens on every seek, for state derived from `t`. */
-  after(fn: (t: number) => void): this {
+  /** Run `fn(t, ambient)` after the tweens on every seek, for state derived from them. */
+  after(fn: (t: number, ambient: number) => void): this {
     this.hooks.push(fn)
     return this
   }
@@ -123,7 +124,13 @@ export class Timeline {
     return this
   }
 
-  seek(t: number): void {
+  /**
+   * Apply the state for slide time `t`. `ambient` (default `t`) is how long the
+   * slide has been on screen: it keeps running while the live player loops `t`
+   * at an interactive gate, so background motion driven by it never rewinds.
+   * Tweens use only `t`.
+   */
+  seek(t: number, ambient = t): void {
     if (!this.sorted) {
       // Stable sort: equal starts keep insertion order, so the later one wins.
       for (const byPath of this.channels.values()) {
@@ -134,7 +141,7 @@ export class Timeline {
     for (const byPath of this.channels.values()) {
       for (const ch of byPath.values()) ch.apply(valueAt(ch.tweens, t))
     }
-    for (const hook of this.hooks) hook(t)
+    for (const hook of this.hooks) hook(t, ambient)
   }
 
   private channel(target: object, path: string): Channel {

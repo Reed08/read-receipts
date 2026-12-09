@@ -69,7 +69,8 @@ export function buildTop5(ctx: SlideContext): SlideInstance {
   // ── Background ───────────────────────────────────────────────────────────
   const bd = backdrop(theme, ctx.rng('backdrop'))
   root.addChild(bd.view)
-  tl.after(bd.update)
+  // On the ambient clock, so it keeps drifting (not rewinding) while the guess waits.
+  tl.after((_, ambient) => bd.update(ambient))
   tl.to(root, { alpha: [0, 1] }, { at: 0, dur: 0.3, ease: 'linear' })
 
   // ── Title → header ───────────────────────────────────────────────────────
@@ -205,7 +206,7 @@ export function buildTop5(ctx: SlideContext): SlideInstance {
     popIn(tl, outer, { at })
     exitTo(tl, outer, { to: 'fade', at: b.choicesOut + j * 0.05, dur: 0.3 })
     tl.cue(at, 'pop', { gain: 0.6 })
-    return { outer, inner, hi }
+    return { outer, inner, base, hi }
   })
 
   const loopLen = b.loopEnd - b.loopStart
@@ -224,7 +225,9 @@ export function buildTop5(ctx: SlideContext): SlideInstance {
       const w = 2 * Math.PI
       c.inner.y = inLoop && !rm ? 12 * (Math.sin(w * (u + j / 3)) - Math.sin((w * j) / 3)) : 0
       const chosen = hop === j || (pick > 0 && picked === j)
-      c.hi.alpha = chosen ? 1 : 0
+      // Swap rather than stack, so a fading highlighted bubble has no cream underneath.
+      c.hi.visible = chosen
+      c.base.visible = !chosen
       c.inner.scale.set(hop === j ? 1.05 : picked === j ? lerp(1, 1.08, pick) : 1)
       c.inner.alpha = pick > 0 && picked !== j ? lerp(1, 0.35, pick) : 1
     })
@@ -380,7 +383,7 @@ export function buildTop5(ctx: SlideContext): SlideInstance {
 
   return {
     duration: b.end,
-    seek: (t) => tl.seek(t),
+    seek: (t, ambient) => tl.seek(t, ambient),
     sfx: tl.cues,
     gate: live
       ? {

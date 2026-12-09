@@ -17,23 +17,35 @@ export interface BubbleOptions {
   tail?: Tail
 }
 
-/** A chat bubble with an optional tail at the bottom left or right. */
+/**
+ * A chat bubble with an optional tail at the bottom left or right, drawn as
+ * one outline: body and tail never overlap, so it fades evenly.
+ */
 export function bubble(o: BubbleOptions): Graphics {
   const { w, h, color } = o
   const r = o.radius ?? Math.min(64, h * 0.4)
   const g = new Graphics()
-  g.roundRect(-w / 2, -h / 2, w, h, r).fill({ color })
-  if (o.tail && o.tail !== 'none') {
-    const s = o.tail === 'left' ? -1 : 1
-    const x = (s * w) / 2
-    const y = h / 2
-    const k = Math.min(1, h / 160) // scale the tail with the bubble
-    g.moveTo(x - s * 70 * k, y - 30 * k)
-      .quadraticCurveTo(x - s * 4 * k, y - 6 * k, x + s * 22 * k, y + 10 * k)
-      .quadraticCurveTo(x - s * 30 * k, y + 8 * k, x - s * 96 * k, y - 4 * k)
-      .closePath()
-      .fill({ color })
-  }
+  if (!o.tail || o.tail === 'none') return g.roundRect(-w / 2, -h / 2, w, h, r).fill({ color })
+
+  // Drawn for a right-hand tail; `X` mirrors it for a left-hand one.
+  const s = o.tail === 'left' ? -1 : 1
+  const X = (x: number) => s * x
+  const k = Math.min(1, h / 160) // scale the tail with the bubble
+  const R = w / 2
+  const B = h / 2
+  const tailTop = Math.min(r, 36 * k) // where the tail leaves the side
+  g.moveTo(X(-R + r), -B)
+    .lineTo(X(R - r), -B)
+    .arcTo(X(R), -B, X(R), -B + r, r)
+    .lineTo(X(R), B - tailTop)
+    .quadraticCurveTo(X(R + 2 * k), B - 4 * k, X(R + 22 * k), B + 10 * k) // out to the tip
+    .quadraticCurveTo(X(R - 30 * k), B + 8 * k, X(R - Math.max(r, 70 * k)), B) // back to the bottom edge
+    .lineTo(X(-R + r), B)
+    .arcTo(X(-R), B, X(-R), B - r, r)
+    .lineTo(X(-R), -B + r)
+    .arcTo(X(-R), -B, X(-R + r), -B, r)
+    .closePath()
+    .fill({ color })
   return g
 }
 

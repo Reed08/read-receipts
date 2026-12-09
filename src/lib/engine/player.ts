@@ -39,6 +39,8 @@ const MAX_DT = 0.1
 export class Player {
   private index = 0
   private t = 0
+  /** Seconds on screen: keeps running while a gate loops `t` (background motion). */
+  private ambient = 0
   private paused = false
   private held = false
   private ended = false
@@ -67,6 +69,7 @@ export class Player {
     this.instance = def.build(ctx)
     this.ended = false
     this.t = t
+    this.ambient = t
     if (t === 0) this.fireCues(-1, 0)
     this.draw()
   }
@@ -77,7 +80,9 @@ export class Player {
     if (!inst) return
     if (!this.paused && !this.held && !this.ended) {
       const from = this.t
-      let to = from + Math.min(Math.max(dt, 0), MAX_DT)
+      const step = Math.min(Math.max(dt, 0), MAX_DT)
+      let to = from + step
+      this.ambient += step
       const gate = inst.gate
       if (gate?.isOpen() && to >= gate.loopEnd) {
         // Wait for an answer: loop the seamless stretch.
@@ -101,6 +106,7 @@ export class Player {
   freeze(t: number): void {
     this.paused = true
     this.t = t
+    this.ambient = t
     this.draw()
   }
 
@@ -194,7 +200,7 @@ export class Player {
   }
 
   private draw(): void {
-    this.instance?.seek(this.t)
+    this.instance?.seek(this.t, this.ambient)
     this.stage?.render()
     this.emit()
   }

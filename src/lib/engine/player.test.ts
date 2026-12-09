@@ -6,8 +6,9 @@ import { Player, type PlayerState } from './player'
 import type { SfxCue } from './timeline'
 
 /** A fake slide: records seeks, has cues at 0.5 and 3, and optionally a gate at [2, 3]. */
-function fakeSlide(id: string, withGate = false): SlideDef & { seeks: number[] } {
+function fakeSlide(id: string, withGate = false): SlideDef & { seeks: number[]; ambients: number[] } {
   const seeks: number[] = []
+  const ambients: number[] = []
   return {
     id,
     title: id,
@@ -16,11 +17,15 @@ function fakeSlide(id: string, withGate = false): SlideDef & { seeks: number[] }
     duration: 5,
     altText: () => id,
     seeks,
+    ambients,
     build: () => {
       let open = withGate
       return {
         duration: 5,
-        seek: (t) => seeks.push(t),
+        seek: (t, ambient = t) => {
+          seeks.push(t)
+          ambients.push(ambient)
+        },
         sfx: [
           { at: 0.5, sound: 'tick' },
           { at: 3, sound: 'pop' },
@@ -96,6 +101,19 @@ describe('Player', () => {
     expect(cues.map((c) => c.sound)).toEqual(['tick', 'pop'])
     run(1)
     expect(state().t).toBeCloseTo(4)
+  })
+
+  it('keeps the ambient clock running while the gate loops t', () => {
+    const slide = fakeSlide('g', true)
+    const { player, run } = setup([slide])
+    run(8) // well past loopEnd: t has wrapped several times
+    expect(Math.min(...slide.seeks.slice(-40))).toBeLessThan(2.2) // t wrapped back
+    const amb = slide.ambients
+    for (let i = 1; i < amb.length; i++) expect(amb[i]).toBeGreaterThanOrEqual(amb[i - 1])
+    expect(amb.at(-1)).toBeCloseTo(8)
+    player.choose(0) // t jumps to loopEnd; ambient carries on
+    expect(slide.seeks.at(-1)).toBe(3)
+    expect(slide.ambients.at(-1)).toBeCloseTo(8)
   })
 
   it('routes taps: gate choices first, right side skips the guess, left goes back', () => {

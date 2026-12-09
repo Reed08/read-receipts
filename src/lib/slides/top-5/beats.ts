@@ -35,7 +35,9 @@ export function beats(mode: SlideMode, rows: number): Beats {
   const rowsDone = rowsAt + (rows - 1) * rowGap + 0.7
   const rowsOut = rowsDone + (video ? 0.5 : 0.9)
   const guessIn = rowsOut + 0.45
-  const loopStart = guessIn + 0.8
+  // Live: the gate loop must start after the last choice's pop-in settles
+  // (0.35 + 2 × 0.15 stagger + 0.6 pop), or each loop restarts it.
+  const loopStart = guessIn + (video ? 0.8 : 1.3)
   const loopEnd = loopStart + 1.6
   const choicesOut = loopEnd + (video ? 0 : 0.7)
   const drum = choicesOut + 0.45
