@@ -93,7 +93,7 @@
     error = message = ''
     try {
       const blob = await exportStill({ stats: shown, slide })
-      message = (await saveFile(blob, `Read Receipts ${year} Top 5.png`)) ? 'Image saved.' : ''
+      message = (await saveFile(blob, `Read Receipts ${year} Summary.png`)) ? 'Image saved.' : ''
     } catch (e) {
       error = e instanceof Error ? e.message : String(e)
     } finally {
