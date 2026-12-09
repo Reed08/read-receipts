@@ -25,6 +25,8 @@
   let progress = $state(0)
   let message = $state('')
   let error = $state('')
+  /** Kept apart from save errors so a good preview can clear it. */
+  let previewError = $state('')
   let abort: AbortController | null = null
 
   const shown = $derived(applyPrivacy(stats, { names }))
@@ -48,10 +50,11 @@
         if (token !== previewToken) return
         if (preview) URL.revokeObjectURL(preview)
         preview = URL.createObjectURL(blob)
+        previewError = ''
       })
       .catch((e) => {
         // A superseded or abandoned preview mustn't overwrite the current message.
-        if (token === previewToken) error = `Couldn't draw the preview: ${String(e)}`
+        if (token === previewToken) previewError = `Couldn't draw the preview: ${String(e)}`
       })
   })
 
@@ -140,6 +143,7 @@
       <p class="status" aria-live="polite">
         {#if busy === 'image'}Drawing the image…{:else}{message}{/if}
       </p>
+      {#if previewError}<p class="error" role="alert">{previewError}</p>{/if}
       {#if error}<p class="error" role="alert">{error}</p>{/if}
       <p class="muted">Rendered on this Mac. Saved only where you choose.</p>
     </div>

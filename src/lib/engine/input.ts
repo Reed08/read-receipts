@@ -17,30 +17,35 @@ export interface KeyLike {
   target: EventTarget | null
 }
 
-/** Focusable things that handle their own keys: controls, ARIA widgets, editable text, tab stops. */
-export const INTERACTIVE = [
+/** Focused controls that act on Space: buttons, form fields, editable text, ARIA widgets. */
+export const SPACE_CONTROLS = [
   'button',
-  'a[href]',
   'input',
   'select',
   'textarea',
   'summary',
   '[contenteditable]:not([contenteditable="false"])',
   '[role="button"]',
-  '[role="link"]',
   '[role="checkbox"]',
   '[role="radio"]',
   '[role="switch"]',
   '[role="tab"]',
   '[role="menuitem"]',
   '[role="option"]',
-  '[tabindex]:not([tabindex="-1"])',
 ].join(', ')
 
-/** Is the event's target a control that handles its own keys (a focused button, a field)? */
-function isInteractive(target: EventTarget | null): boolean {
+/** Enter also follows links. */
+export const ENTER_CONTROLS = `${SPACE_CONTROLS}, a[href], [role="link"]`
+
+/**
+ * Does the focused element itself handle this key? Checked with `matches`,
+ * not `closest`: a focusable wrapper (a frame or dialog with tabindex) must
+ * not swallow Space for the show.
+ */
+function handlesOwnKey(target: EventTarget | null, key: string): boolean {
   const el = target as Element | null
-  return typeof el?.closest === 'function' && el.closest(INTERACTIVE) !== null
+  if (typeof el?.matches !== 'function') return false
+  return el.matches(key === ' ' ? SPACE_CONTROLS : ENTER_CONTROLS)
 }
 
 /** What a key press means in the show, or null to leave it alone. */
@@ -50,7 +55,7 @@ export function keyAction(e: KeyLike): KeyAction | null {
   if (e.key === 'Escape') return { type: 'exit' }
   // Space and Enter activate a focused button (e.g. a screen-reader guess
   // button); turning them into "next" would skip the guess instead.
-  if ((e.key === ' ' || e.key === 'Enter') && isInteractive(e.target)) return null
+  if ((e.key === ' ' || e.key === 'Enter') && handlesOwnKey(e.target, e.key)) return null
   if (e.key === 'ArrowRight' || e.key === ' ') return { type: 'next' }
   if (e.key === 'ArrowLeft') return { type: 'prev' }
   if (e.key === 'p' || e.key === 'k') return { type: 'pause' }
@@ -73,13 +78,16 @@ export interface PointerLike {
   clientX: number
   clientY: number
   pointerId: number
+  /** False for a second finger while another touch is down. */
+  isPrimary: boolean
 }
 
 /**
  * Tap vs hold for the primary button. A release only counts if a primary
  * press started on the canvas, so right/middle clicks never navigate. Only
- * the first pointer down is followed: a second finger can't end a hold or
- * turn its release into a tap.
+ * the first pointer down is followed: a second finger (not `isPrimary`) can't
+ * end a hold or turn its release into a tap. A new primary pointer means the
+ * old press's release was lost (touches get new ids), so it starts over.
  */
 export class Presses {
   private pressed = false
@@ -96,8 +104,8 @@ export class Presses {
 
   down(e: PointerLike): void {
     if (e.button !== 0) return
-    if (this.pressed && e.pointerId !== this.pointerId) return // a second finger
-    // The same pointer pressing again means we missed its release: start over.
+    if (this.pressed && e.pointerId !== this.pointerId && !e.isPrimary) return // a second finger
+    // Otherwise any earlier press's release was missed: start over.
     this.cancel()
     this.pressed = true
     this.pointerId = e.pointerId

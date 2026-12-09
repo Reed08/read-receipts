@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { INTERACTIVE, keyAction, Presses, type KeyLike, type PointerLike } from './input'
+import { ENTER_CONTROLS, keyAction, Presses, SPACE_CONTROLS, type KeyLike, type PointerLike } from './input'
 
 const press = (key: string, target: EventTarget | null = null, mods: Partial<KeyLike> = {}): KeyLike => ({
   key,
@@ -10,8 +10,9 @@ const press = (key: string, target: EventTarget | null = null, mods: Partial<Key
   ...mods,
 })
 
-/** Stands in for a DOM element: `closest` finds a match when `interactive`. */
-const element = (interactive: boolean) => ({ closest: () => (interactive ? {} : null) }) as unknown as EventTarget
+/** Stands in for a DOM element: `matches` checks the selector list for `tag`. */
+const element = (tag: string) =>
+  ({ matches: (sel: string) => sel.split(', ').includes(tag) }) as unknown as EventTarget
 
 describe('keyAction', () => {
   it('maps the show keys', () => {
@@ -26,26 +27,25 @@ describe('keyAction', () => {
   })
 
   it('leaves Space and Enter to a focused button (screen-reader guess buttons)', () => {
-    expect(keyAction(press(' ', element(true)))).toBeNull()
-    expect(keyAction(press('Enter', element(true)))).toBeNull()
-    expect(keyAction(press(' ', element(false)))).toEqual({ type: 'next' })
+    expect(keyAction(press(' ', element('button')))).toBeNull()
+    expect(keyAction(press('Enter', element('button')))).toBeNull()
+    expect(keyAction(press(' ', element('div')))).toEqual({ type: 'next' })
     // Arrows still navigate from a focused button.
-    expect(keyAction(press('ArrowRight', element(true)))).toEqual({ type: 'next' })
+    expect(keyAction(press('ArrowRight', element('button')))).toEqual({ type: 'next' })
   })
 
-  it('treats ARIA widgets, editable text and tab stops as controls too', () => {
-    for (const sel of [
-      'summary',
-      '[role="button"]',
-      '[contenteditable]:not([contenteditable="false"])',
-      '[tabindex]:not([tabindex="-1"])',
-    ]) {
-      expect(INTERACTIVE).toContain(sel)
+  it('lets links take Enter but not Space, and ignores plain tab stops', () => {
+    expect(keyAction(press('Enter', element('a[href]')))).toBeNull()
+    expect(keyAction(press(' ', element('a[href]')))).toEqual({ type: 'next' })
+    expect(SPACE_CONTROLS).not.toContain('tabindex')
+    expect(ENTER_CONTROLS).not.toContain('tabindex')
+    for (const sel of ['summary', '[role="button"]', '[contenteditable]:not([contenteditable="false"])']) {
+      expect(SPACE_CONTROLS.split(', ')).toContain(sel)
     }
   })
 
   it('always allows Escape, and ignores shortcuts with modifiers', () => {
-    expect(keyAction(press('Escape', element(true)))).toEqual({ type: 'exit' })
+    expect(keyAction(press('Escape', element('button')))).toEqual({ type: 'exit' })
     expect(keyAction(press('ArrowRight', null, { metaKey: true }))).toBeNull()
     expect(keyAction(press('m', null, { ctrlKey: true }))).toBeNull()
   })
@@ -55,7 +55,13 @@ describe('Presses', () => {
   beforeEach(() => vi.useFakeTimers())
   afterEach(() => vi.useRealTimers())
 
-  const ptr = (button = 0, pointerId = 1): PointerLike => ({ button, clientX: 10, clientY: 20, pointerId })
+  const ptr = (button = 0, pointerId = 1, isPrimary = true): PointerLike => ({
+    button,
+    clientX: 10,
+    clientY: 20,
+    pointerId,
+    isPrimary,
+  })
 
   function setup() {
     const events: string[] = []
@@ -100,8 +106,8 @@ describe('Presses', () => {
     const { p, events } = setup()
     p.down(ptr(0, 1)) // finger A holds
     vi.advanceTimersByTime(250)
-    p.down(ptr(0, 2)) // finger B touches
-    p.up(ptr(0, 2))
+    p.down(ptr(0, 2, false)) // finger B touches while A is down: not primary
+    p.up(ptr(0, 2, false))
     p.cancel({ pointerId: 2 })
     expect(events).toEqual(['hold'])
     p.up(ptr(0, 1)) // finger A lifts: the hold ends, no tap
@@ -117,6 +123,17 @@ describe('Presses', () => {
     p.down(ptr(0, 1))
     p.up(ptr(0, 1))
     expect(events).toEqual(['tap'])
+  })
+
+  it('recovers when a touch hold was lost: the next touch (new id, primary) starts over', () => {
+    const { p, events } = setup()
+    p.down(ptr(0, 7)) // finger holds…
+    vi.advanceTimersByTime(250)
+    // …and the system takes the touch: no pointerup or pointercancel arrives.
+    p.down(ptr(0, 8)) // the next touch has a new id and is primary
+    expect(events).toEqual(['hold', 'release']) // the stuck hold is released
+    p.up(ptr(0, 8))
+    expect(events).toEqual(['hold', 'release', 'tap'])
   })
 
   it('cancels without a tap when the pointer leaves', () => {
