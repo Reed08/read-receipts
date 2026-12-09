@@ -11,8 +11,8 @@ This file is the single source of truth: a fresh session should be able to conti
 |---|---|
 | 1. Plan, risks, slide list, PLAN.md, CLAUDE.md | ✅ done (2026-12-08) |
 | 2. Scaffold, synthetic DB, stats engine + tests | ✅ done (2026-12-08, merged to `main`) |
-| 3. One polished slide + MP4 export (template) | 🔶 live-audio redesign done (2026-12-08, `pnpm verify` green). **Waiting on the user's by-ear check in `pnpm tauri dev`** (steps in §10), then a re-review of the audio commit, then merge. Everything else is done on `m3-slide-export`; the look is approved |
-| 4. Remaining slides + navigation | ⏳ next. Recommended: **Sonnet, medium effort**, in two threads (see §10) |
+| 3. One polished slide + MP4 export (template) | ✅ done (2026-12-09, merged to `main`). The look is approved; the live-audio redesign passed two reviews. Manual checks still open for the user: see §10 |
+| 4. Remaining slides + navigation | ⏳ next, on branch `m4-slides`. Recommended: **Sonnet, medium effort**, in two threads (see §10) |
 | 5. Onboarding, privacy options, release polish | ⬜ |
 
 ### Decisions
@@ -271,7 +271,7 @@ interface SlideInstance { seek(t: number): void; onInput?(e): void; sfx: SfxCue[
 8. A minimal UI: a "Load demo / Load fixture" button that dumps a **counts-only** summary table (proves end to end).
 **Done when:** `pnpm verify` is green, planted facts pass, the stats for 40k msgs compute in < 2 s, and the smoke-test results are recorded.
 
-### M3: One polished slide + MP4 export (the template)
+### M3: One polished slide + MP4 export (the template) ✅
 **Result (2026-12-08):** all 11 steps done; `pnpm verify` green (58 TS tests, Rust tests including `save_file` name validation). The user approved the look at the step 6 checkpoint with no changes. The demo highlight export (Top 5 only for now) is H.264 1080×1920 at 30 fps plus 48 kHz stereo AAC, 13.8 s, rendered in about 1.8 s in WebKit; audio peaks line up with the visual beats (checked at the reveal). Verified in headless WebKit under the production CSP and a frozen `Object.prototype`: the show, MP4 export with native AAC, MP4 export with the WASM AAC fallback, PNG export, and the name-mode preview. `pnpm tauri dev` starts without errors. **Not verified by Claude:** the native save dialog (needs a click) and playback in QuickTime/Photos; those are the user's.
 **Step 1–5 notes:** Tests: timeline/easing/rng, applyPrivacy, player (gate loop, cues, taps, hold), registry, and Top 5 determinism (scene-graph snapshots equal whatever order `seek` is called in, live and video, with and without a guess). Layout: `src/lib/engine/` (easing, rng, timeline, sfx names, stage, player), `src/lib/look/` (tokens, fonts, text, shapes, particles, backdrop, motion), `src/lib/slides/` (types, context, registry, `top-5/{beats,scene,index}.ts`), `src/lib/stats/privacy.ts`, `src/lib/testing/` (Node canvas stub + scene snapshot for tests), `src/screens/` (Home, Show, Debug). Step 10: Home ("Play demo", "Export") replaced the debug screen, which is behind a dev-only link.
 **Step 7–11 layout:** `engine/audio.ts` (synthesized SFX, placeholder music, `renderMix` for export, `LiveAudio` for the show), `engine/sequence.ts` (slides end to end → frames and cues), `engine/exporter.ts` (`exportVideo`, `exportStill`), `lib/save.ts` + the `save_file` Rust command, `screens/Export.svelte`, `docs/ADDING_A_SLIDE.md`. Checkpoint artifacts (screenshots + a 19 s live capture) were made with Playwright WebKit from the scratchpad, not a project dependency.
@@ -344,9 +344,13 @@ Onboarding (Welcome, FDA with relaunch, Contacts, year picker, "Who's this?" ren
 | 2026-12-08 | Kept Tauri over Electron. Electron's Chromium would remove the WebCodecs/AAC risk (R2), but it adds ~150 MB and a Node runtime. The Mediabunny AAC fallback covers the gap. Revisit only if the M2 smoke test shows VideoEncoder is unusable in WKWebView. |
 
 ## 10. Next steps
-**M3: the live-audio redesign is done (2026-12-08)** (decision log: "Live-audio redesign"). `pnpm verify` green. `pnpm tauri dev` starts cleanly, but Claude couldn't click inside the native window (UI scripting isn't enabled), so **the by-ear check below is the user's.** If any step fails, don't patch it in the same thread: the redesign was the escalation for a fix that failed twice; write up which step failed and take it to an Opus, high thread (§11 "Stuck").
+**M3 is done (2026-12-09)** and merged into `main` (not pushed). The live-audio redesign passed a code review and a re-review (decision log), and `pnpm verify` is green.
 
-#### By-ear check in the real app (`pnpm tauri dev`, sound on)
+**M4:** start in a new thread: "Read CLAUDE.md and PLAN.md, then do milestone 4." Recommended **Sonnet, medium effort**, in two threads, one after the other (one writer at a time, §11), on branch `m4-slides` from `main`: (a) slides 1–8 of §4 plus show flow and transitions between slides, (b) slides 9–15, the bonus round, the highlight sequence ≤ 60 s and the copy pass. Every slide follows `docs/ADDING_A_SLIDE.md`; ask the user for a look check after the first two or three new slides. If the slides come out bland, switch to Opus for the rest. A slide that wants an opening sound can put an SFX cue at t = 0 (the player now reports state before firing it).
+
+**Still open for the user (manual, not recorded as done):** play the exported MP4 in QuickTime and Photos, try the save dialog (`pnpm tauri dev` → Export), and the by-ear audio check below. Claude couldn't click inside the native window (UI scripting isn't enabled). If an audio step fails, write up which one and take it to an Opus, high thread (§11 "Stuck"); don't patch it mid-M4.
+
+#### By-ear audio check in the real app (`pnpm tauri dev`, sound on)
 1. **First play:** Home → Play demo. The music starts within about a second, with ticks on the countdown.
 2. **Pause/resume:** press `p` (or `k`). Music and SFX stop at once and "Paused" shows. Press `p` again: the music comes back from where it stopped.
 3. **Hold:** press and hold on the slide for more than ⅓ s. It goes silent at once; on release the music comes back. Hold during the drumroll: the drumroll doesn't carry on under the frozen slide.
@@ -356,14 +360,7 @@ Onboarding (Welcome, FDA with relaunch, Contacts, year picker, "Who's this?" ren
 7. **Backgrounded window:** while playing, minimize the window (⌘M) or hide the app (⌘H). It should go silent. Bring it back: the show carries on with sound (if it stays silent, one tap brings the sound back; note whether that was needed). Also try just clicking another app without hiding the window: the show keeps playing with sound. And click Play demo, then hide the app at once: no sound while it's hidden.
 8. **Slide changes while paused:** pause, tap through to the end with →, then Escape. No leftover sound, and the next Play demo sounds normal.
 
-**Then:** re-review only the audio commit (`/code-review high`, Sonnet), play the exported MP4 in QuickTime and Photos, try the save dialog (`pnpm tauri dev` → Export), and merge.
-
-**M4:** start in a new thread: "Read CLAUDE.md and PLAN.md, then do milestone 4." Recommended **Sonnet, medium effort**, in two threads: (a) slides 1–8 of §4 plus show flow and transitions between slides, (b) slides 9–15, the bonus round, the highlight sequence ≤ 60 s and the copy pass. Every slide follows `docs/ADDING_A_SLIDE.md`; ask the user for a look check after the first two or three new slides. If the slides come out bland, switch to Opus for the rest.
-
-Done on 2026-12-08: M2 merged into `main` and pushed (`origin/main` at `03ec79f`); `m2-engine` deleted; GitHub repo renamed to `read-receipts`; `rustup component add llvm-tools` fixed the `rust-objcopy` strip warning in release builds; `pnpm synth` run (fixtures present, `demo-stats.json` unchanged); branch `m3-slide-export` created from `main` (no commits of its own yet; these doc updates were committed directly on `main` with the user's permission).
-
-1. Start M3 in a new **Opus, high effort** thread: "Read CLAUDE.md and PLAN.md, then do milestone 3." Work on branch `m3-slide-export` (already checked out).
-2. On a fresh clone or another machine: `pnpm install && pnpm synth` first (the fixtures are gitignored except `demo-stats.json`; tests generate their own copy, but `pnpm tauri dev` reads `fixtures/synthetic.db`).
+On a fresh clone or another machine: `pnpm install && pnpm synth` first (the fixtures are gitignored except `demo-stats.json`; tests generate their own copy, but `pnpm tauri dev` reads `fixtures/synthetic.db`).
 
 ### Notes for M4
 - Screens: `src/App.svelte` switches Home / Show / Export / Debug. The debug screen (counts table, WebCodecs panel) is in `src/screens/Debug.svelte`, reachable from a dev-only link on Home.
