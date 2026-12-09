@@ -1,0 +1,28 @@
+# Real-data smoke test (maintainer only)
+
+The synthetic database can't prove the app works on a real Messages history. Before each release, run this once on your own Mac, with a **release build**. Nobody else, human or AI assistant, runs this against real data during development.
+
+## Prepare
+
+1. `pnpm tauri build`, then open `target/release/bundle/macos/Read Receipts.app`. (Debug builds refuse real data on purpose.)
+2. Quit Messages? Not required: the app reads the database read-only and works while Messages is open.
+
+## Run through
+
+1. **Full Disk Access.** Grant it, relaunch. The access screen shows "All set".
+2. **Contacts.** Click *Allow Contacts*; the macOS prompt appears. Try once with *Don't Allow* as well (people should show as numbers, and "Who's this?" should list them).
+3. **Years.** The year picker lists the years you actually have messages for.
+4. **Crunch.** Pick the latest full year. Note how long it took.
+5. **Play** the whole show and the bonus round. Check that:
+   - the totals look plausible (messages, busiest day, top 5 order);
+   - no business or 2FA short code appears among your top people;
+   - one person with several numbers or emails appears once;
+   - times of day look right for your time zone.
+6. **Leave someone out** (the *Before the show* screen) and confirm they disappear from every slide.
+7. **Export** the highlight video and the card; play the video in QuickTime and Photos.
+8. Tick **Include words from my messages**, rerun, and check the text slides, then confirm the exported video has none.
+9. Confirm Messages still works normally and `chat.db` was not modified (Messages shows no new "recovered" items).
+
+## What to report back
+
+Counts and timings only, never names, numbers or message text: number of messages in the year, seconds to crunch, which step failed (if any), and your macOS version.

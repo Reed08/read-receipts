@@ -13,7 +13,7 @@ This file is the single source of truth: a fresh session should be able to conti
 | 2. Scaffold, synthetic DB, stats engine + tests | ✅ done (2026-12-08, merged to `main`) |
 | 3. One polished slide + MP4 export (template) | ✅ done (2026-12-09, merged to `main`). The look is approved; the live-audio redesign passed two reviews. Manual checks still open for the user: see §10 |
 | 4. Remaining slides + navigation | ✅ done on branch `m4-slides` (2026-12-09; not merged, not pushed): (a) slides 1–8, transitions, show flow; (b) slides 9–15, the bonus round, the highlight sequence, the copy pass. The look is **not yet approved by the user** (§10). Recommended for M5: **Sonnet, medium effort** |
-| 5. Onboarding, privacy options, release polish | ⬜ |
+| 5. Onboarding, privacy options, release polish | ✅ done on branch `m5-onboarding` (2026-12-09; not merged, not pushed). Open for the user: the manual items in §10 (real-data smoke test, signing secrets, CC0 music, app look-over). Recommended next: a `/code-review high` + `/security-review` thread (Sonnet), then release |
 
 ### Decisions
 - ~~D1: Name~~ **Decided 2026-12-08: "Read Receipts".** "iMessage" (Apple) and "Wrapped" (Spotify) are trademarks, so neither goes in the product name. They may appear only as plain description, e.g. "your year in iMessages", plus a non-affiliation disclaimer in the README. Use these identifiers everywhere:
@@ -297,7 +297,8 @@ All main + bonus slides per §4, the show flow (Cold Open → … → Summary �
 
 **M4 thread (b) result (2026-12-09):** slides 9–15 (`tough-crowd`, `carrying`, `group-mvp`, `glow-up`, `personality`, `summary`) are in `mainShow` in §4 order, and the bonus round is `race`, `streak`, `signature`, `smash`, `who-said-it-1…3`. `pnpm verify` is green (240 TS tests). Checked in headless WebKit: every new slide's last frame (screenshots read by Claude), and the highlight MP4 (58.8 s, H.264 1080×1920 + AAC, nine slides). Not checked by Claude: the whole show by keys with the bonus prompt on the new bonus slides, and the real-app audio (user's checks in §10). The Summary Card is now the Export screen's PNG (`STILL_SLIDE = 'summary'`).
 
-### M5: Onboarding, privacy options, release polish
+### M5: Onboarding, privacy options, release polish ✅
+**M5 result (2026-12-09):** Onboarding is Welcome → Access (Full Disk Access: open Settings, Relaunch) → Contacts (optional) → Setup (year, "Include words from my messages", which sets `includeText`) → Crunching (progress, cancel) → People ("Who's this?" rename + leave out, recomputes with `excludedPeople`) → Home (Play / Export). "Try the demo" skips it all. Error screens map core errors to plain language (`lib/flow/errors.ts`). New commands `open_fda_settings` (opens one fixed local URL) and `relaunch` (`AppHandle::restart`), both granted explicitly. Also: custom app icon (`assets/icon.svg` → `pnpm tauri icon`), README (with `docs/demo.gif` from demo data), CONTRIBUTING, `docs/REAL_DATA_SMOKE_TEST.md`, CI (`.github/workflows/ci.yml`: verify, JS license check, dist URL grep, `cargo deny`), release workflow (`tauri-action`, universal DMG on `v*` tags, signing secrets documented in the file), `deny.toml`, `pnpm check:licenses`. Not verified by Claude: the real Full Disk Access / Contacts prompts and relaunch (need the user's Mac), the CI and release workflows (never run), `deny.toml`'s allow-list (cargo-deny isn't installed here), and the universal build.
 Onboarding (Welcome, FDA with relaunch, Contacts, year picker, "Who's this?" rename screen, privacy toggles, exclude people), clear error screens, demo mode entry point, app icon, README (GIF made from demo data, install for non-programmers, a privacy explainer, a non-affiliation disclaimer), CONTRIBUTING, ADDING_A_SLIDE, GitHub Actions (CI on macOS; a release workflow with `tauri-action` producing a universal DMG on tags; documented signing/notarization secrets), and a manual real-data smoke test by the user.
 
 ---
@@ -358,7 +359,18 @@ Onboarding (Welcome, FDA with relaunch, Contacts, year picker, "Who's this?" ren
 | 2026-12-09 | **Gate taps:** briefly changed so an open guess swallowed misses (M4 review), then reverted at the user's request: the M3 rule stands. A tap that misses every choice goes to navigation (left third back, otherwise forward, which skips the guess); →/Space skip too. |
 | 2026-12-09 | `backOut(0)` is not exactly 0 in floating point: gate by `progress(...) > 0` before using it as an on/off value (the who-said-it seam test caught it). |
 
+| 2026-12-09 | **M5 flow:** the people step runs *after* the first compute, from the stats' own `people` table (no extra command). Names are keyed by `Person.key` so a recompute with exclusions keeps them; typed names live only in memory, are applied by `renamePeople` (marks the person matched so name modes treat them like a contact) and are dropped for anyone left out. Excluding people costs a second compute. `Home` is now the post-onboarding "ready" screen. |
+| 2026-12-09 | **CI URL grep allowlist** (strings never fetched): `svelte.dev/e/`, `www.pixijs.com/`, `www.w3.org/`, `aomediacodec.github.io/`, `rolldown.rs/`, `www.webmproject.org/`. |
+| 2026-12-09 | ESLint stays deferred: `svelte-check --fail-on-warnings` + `tsc` + clippy are the lint. |
+
 ## 10. Next steps
+**M5 is done (2026-12-09)** on branch `m5-onboarding` (not merged, not pushed). Everything in §8 M5 is in except the user-only steps below.
+
+**User-only steps before a release:** (1) the real-data smoke test (`docs/REAL_DATA_SMOKE_TEST.md`); (2) pick CC0 music (the placeholder loop is still in place; add the license to `src/assets/audio/LICENSES.md`); (3) an Apple Developer ID and the signing/notarization secrets listed at the top of `release.yml` (without them the DMG is unsigned and the README's "Open Anyway" steps apply); (4) push the branch and watch the first CI run, since the workflows have never run; (5) the open M3/M4 checks below; (6) the by-ear audio check; (7) check `cargo deny check licenses` and fix `deny.toml` if it flags something.
+
+**Reviews:** `/code-review high` and `/security-review` in a new thread (§11), and optionally one `ultra` review before the first public release.
+
+### Older notes (M4)
 **M4 is done (2026-12-09)** on branch `m4-slides` (not merged, not pushed). All 15 main slides, the 5-slide bonus round (7 slide entries) and the highlight video are in; see §8.
 
 **Before merging, the user should:** (1) look at the slides (`pnpm dev:web`, e.g. `?slide=personality&t=9`, `?slide=summary&t=7`, `?slide=race&t=16`, `?slide=who-said-it-1`) and say whether the look is right; the first look check is still open; (2) read the copy once (§11 "User-only steps"); (3) optionally `/code-review medium`, then `/simplify` (§11).

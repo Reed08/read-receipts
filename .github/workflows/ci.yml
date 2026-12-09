@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: pnpm install --frozen-lockfile
+      # Fixtures are generated, never committed (except demo-stats.json).
+      - run: pnpm synth
+      - run: pnpm verify
+      - run: pnpm check:licenses
+      - name: No network URLs in the built front end
+        run: |
+          # Allowed: Svelte's error-message links and Pixi's console banner
+          # (strings in comments and messages, never fetched).
+          if grep -rEho 'https?://[^"'"'"' )<>]+' dist --include='*.js' --include='*.html' --include='*.css' \
+            | grep -vE '^https?://(svelte\.dev/e/|www\.pixijs\.com/|www\.w3\.org/|aomediacodec\.github\.io/|rolldown\.rs/|www\.webmproject\.org/)' | sort -u | grep .; then
+            echo "Unexpected URLs in dist (see above)"; exit 1
+          fi
+      - name: Dependency licenses (Rust)
+        run: |
+          cargo install cargo-deny --locked
+          cargo deny check licenses
