@@ -9,6 +9,16 @@
     onBack(): void
   }
   let { error, onRetry, onDemo, onBack }: Props = $props()
+
+  let failed = $state('')
+  async function attempt(fn: () => Promise<void>) {
+    failed = ''
+    try {
+      await fn()
+    } catch {
+      failed = 'That didn’t work. Open System Settings → Privacy & Security → Full Disk Access yourself.'
+    }
+  }
 </script>
 
 <main class="screen">
@@ -16,12 +26,13 @@
   <p role="alert">{error.body}</p>
   <div class="row">
     {#if error.kind === 'permission'}
-      <button class="btn" onclick={() => openFdaSettings()}>Open System Settings</button>
-      <button class="btn secondary" onclick={() => relaunch()}>Relaunch</button>
+      <button class="btn" onclick={() => attempt(openFdaSettings)}>Open System Settings</button>
+      <button class="btn secondary" onclick={() => attempt(relaunch)}>Relaunch</button>
     {:else if error.kind !== 'unsupported' && error.kind !== 'missing'}
       <button class="btn" onclick={onRetry}>Try again</button>
     {/if}
     <button class="btn secondary" onclick={onDemo}>Play the demo</button>
   </div>
+  {#if failed}<p class="muted" role="alert">{failed}</p>{/if}
   <button class="linkish" onclick={onBack}>Start over</button>
 </main>

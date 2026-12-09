@@ -409,6 +409,9 @@ pub enum Progress {
 #[serde(rename_all = "camelCase")]
 pub struct AccessStatus {
     pub full_disk_access: bool,
+    /// `false` when there is no Messages database on this Mac at all (so
+    /// Full Disk Access can't be the problem).
+    pub messages_found: bool,
     pub contacts: ContactsStatus,
     /// `true` in debug builds reading the synthetic fixture.
     pub using_fixture: bool,

@@ -15,6 +15,7 @@
   let error = $state('')
 
   async function refresh() {
+    error = ''
     try {
       status = await accessStatus()
     } catch (e) {
@@ -28,6 +29,7 @@
   onDestroy(() => removeEventListener('focus', refresh))
 
   async function openSettings() {
+    error = ''
     try {
       await openFdaSettings()
     } catch (e) {
@@ -38,7 +40,14 @@
 
 <main class="screen">
   <h1>Let Read Receipts see your messages</h1>
-  {#if status?.fullDiskAccess}
+  {#if status && !status.messagesFound}
+    <div class="card" role="status">
+      <strong>No Messages history on this Mac.</strong>
+      <p class="muted">
+        Messages that only live in iCloud don’t show up here until they’re on this Mac. You can go back and try the demo.
+      </p>
+    </div>
+  {:else if status?.fullDiskAccess}
     <div class="card" role="status">
       <strong>All set.</strong>
       {#if status.usingFixture}

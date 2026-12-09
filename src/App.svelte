@@ -51,11 +51,15 @@
   const devScreen = import.meta.env.DEV && params.get('screen') === 'export' ? 'export' : null
   let screen = $state<Screen>(devSlide ? 'show' : (devScreen ?? 'welcome'))
   /** The stats being shown: the demo's, or the user's own once computed. */
-  let raw = $state<WrappedStats>(demoStats())
+  let raw = $state.raw<WrappedStats>(demoStats())
   let progress = $state<Progress | null>(null)
   let error = $state<FriendlyError | null>(null)
   /** What the last compute was asked for, so "try again" can repeat it. */
   let lastRun: { year: number; includeText: boolean } | null = null
+  /** The People step's answer, kept so "try again" repeats the same request. */
+  let lastPeople: { names: Record<string, string>; excluded: string[] } | null = null
+  /** Computes still running in Rust. Cancel can't stop one, so Setup waits for it. */
+  let inFlight = $state(0)
   /** Bumped on cancel/start-over so a stale compute result is dropped. */
   let runId = 0
   const audio = new LiveAudio()
@@ -81,16 +85,20 @@
     lastRun = opts
     progress = null
     screen = 'crunching'
+    inFlight++
     try {
       const out = await computeStats({ ...opts, tz: null, excludedPeople }, (p) => id === runId && (progress = p))
       if (id !== runId) return
       return out
     } catch (e) {
       if (id === runId) fail(e)
+    } finally {
+      inFlight--
     }
   }
 
   async function start(opts: { year: number; includeText: boolean }) {
+    lastPeople = null
     const out = await run(opts)
     if (!out) return
     raw = out
@@ -98,6 +106,7 @@
   }
 
   async function peopleDone(r: { names: Record<string, string>; excluded: string[] }) {
+    lastPeople = r
     if (r.excluded.length && lastRun) {
       const out = await run(lastRun, r.excluded)
       if (!out) return
@@ -105,6 +114,13 @@
     }
     raw = renamePeople(raw, r.names)
     screen = 'home'
+  }
+
+  /** Repeat whichever step failed, with the same choices. */
+  function retry() {
+    if (lastPeople) void peopleDone(lastPeople)
+    else if (lastRun) void start(lastRun)
+    else screen = 'setup'
   }
 
   function cancel() {
@@ -142,7 +158,7 @@
 {:else if screen === 'contacts'}
   <Contacts onNext={() => (screen = 'setup')} onBack={() => (screen = 'access')} />
 {:else if screen === 'setup'}
-  <Setup onStart={start} onBack={() => (screen = 'contacts')} onFail={fail} />
+  <Setup busy={inFlight > 0} onStart={start} onBack={() => (screen = 'contacts')} onFail={fail} />
 {:else if screen === 'crunching'}
   <Crunching {progress} onCancel={cancel} />
 {:else if screen === 'people'}
@@ -150,7 +166,7 @@
 {:else if screen === 'error' && error}
   <ErrorScreen
     {error}
-    onRetry={() => (lastRun ? start(lastRun) : (screen = 'setup'))}
+    onRetry={retry}
     onDemo={demo}
     onBack={() => (screen = 'welcome')}
   />

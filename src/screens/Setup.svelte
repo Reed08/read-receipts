@@ -6,11 +6,13 @@
   import { friendlyError, type FriendlyError } from '../lib/flow/errors'
 
   interface Props {
+    /** An earlier, cancelled run is still finishing. */
+    busy?: boolean
     onStart(opts: { year: number; includeText: boolean }): void
     onBack(): void
     onFail(e: FriendlyError): void
   }
-  let { onStart, onBack, onFail }: Props = $props()
+  let { busy = false, onStart, onBack, onFail }: Props = $props()
 
   let years = $state<number[] | null>(null)
   let year = $state<number | null>(null)
@@ -52,10 +54,11 @@
     </label>
     <p class="muted">Next you can leave people out and name anyone shown as a number.</p>
     <div class="row">
-      <button class="btn" disabled={year === null} onclick={() => year !== null && onStart({ year, includeText })}>
+      <button class="btn" disabled={year === null || busy} onclick={() => year !== null && onStart({ year, includeText })}>
         Wrap {year}
       </button>
     </div>
+    {#if busy}<p class="muted" role="status">The cancelled run is still finishing. One moment…</p>{/if}
   {/if}
   <button class="linkish" onclick={onBack}>Back</button>
 </main>

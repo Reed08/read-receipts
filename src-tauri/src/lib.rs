@@ -47,11 +47,13 @@ fn friendly(e: Error) -> String {
 
 #[tauri::command]
 fn access_status() -> AccessStatus {
-    let full_disk_access = db_path()
-        .map(|p| std::fs::File::open(p).is_ok())
-        .unwrap_or(false);
+    // A missing file is not a permission problem: tell the two apart.
+    let opened = db_path().map(std::fs::File::open);
+    let messages_found = !matches!(&opened, Ok(Err(e)) if e.kind() == std::io::ErrorKind::NotFound);
+    let full_disk_access = matches!(opened, Ok(Ok(_)));
     AccessStatus {
         full_disk_access,
+        messages_found,
         contacts: contacts_provider().status(),
         using_fixture: !guard::use_real_data(),
     }
@@ -165,20 +167,24 @@ async fn save_file(app: tauri::AppHandle, request: Request<'_>) -> Result<bool, 
     .map_err(|e| e.to_string())?
 }
 
-/// The one system URL the app opens: the Full Disk Access pane of System
-/// Settings (a local URL scheme, not a network request).
-const FDA_SETTINGS_URL: &str =
-    "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles";
-
 #[tauri::command]
 fn open_fda_settings() -> Result<(), String> {
     #[cfg(target_os = "macos")]
     {
+        // The one system URL the app opens: the Full Disk Access pane of
+        // System Settings (a local URL scheme, not a network request).
+        const URL: &str =
+            "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles";
+        // `status` waits for `open` to exit, so no zombie is left behind.
         std::process::Command::new("open")
-            .arg(FDA_SETTINGS_URL)
-            .spawn()
-            .map(|_| ())
+            .arg(URL)
+            .status()
             .map_err(|e| format!("couldn't open System Settings: {e}"))
+            .and_then(|s| {
+                s.success()
+                    .then_some(())
+                    .ok_or_else(|| "couldn't open System Settings".to_string())
+            })
     }
     #[cfg(not(target_os = "macos"))]
     Err("System Settings is only available on macOS".into())
