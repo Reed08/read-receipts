@@ -71,7 +71,7 @@ describe('who-said-it', () => {
 })
 
 describe('who-said-it taps', () => {
-  it('ignores a tap beside the choices while open, and hits the outer edge of a drawn bubble', () => {
+  it('leaves a tap beside the choices to the player (unused, still open), and hits the outer edge of a drawn bubble', () => {
     const { inst } = build('live')
     expect(inst.onInput!({ type: 'tap', x: 100, y: 1260 })).toBe(false) // empty space: unused, still open
     expect(inst.gate!.isOpen()).toBe(true)

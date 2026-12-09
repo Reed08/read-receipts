@@ -184,15 +184,11 @@ export class Player {
   }
 
   /**
-   * A tap at canvas coordinates. An open gate owns every tap (a miss is ignored, so it
-   * can't skip the guess or go back; → / Space skip on purpose). Otherwise the left
-   * third goes back and the rest forward.
+   * A tap at canvas coordinates: gate choices first (a hit answers the guess), then the
+   * left third goes back and the rest forward (which skips an open guess).
    */
   tap(x: number, y: number): void {
-    if (this.gateActive()) {
-      this.answer({ type: 'tap', x, y })
-      return
-    }
+    if (this.gateActive() && this.answer({ type: 'tap', x, y })) return
     if (x < W / 3) this.prev()
     else this.next()
   }
