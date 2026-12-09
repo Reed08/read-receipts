@@ -23,6 +23,7 @@ Follow `docs/ADDING_A_SLIDE.md`. A slide's frame is a pure function of `t` (no `
 - `pnpm synth`: regenerate the synthetic DB, expected facts, fake contacts and demo stats in `fixtures/` (run once after a fresh clone; also updates the insta snapshot)
 - `pnpm gen:types`: regenerate `src/lib/stats/types.ts` after changing `crates/receipts-core/src/stats.rs`
 - `pnpm dev:web`: slides in a browser with demo stats · `pnpm tauri dev`: app with the synthetic DB
+- `pnpm dev:site` / `pnpm build:site`: the website in `site/` (see `site/README.md`)
 
 ## Workflow
 - No subagents unless the user asks.

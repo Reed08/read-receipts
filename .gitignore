@@ -22,3 +22,6 @@ fixtures/*
 .idea
 .DS_Store
 *.sw?
+
+# Website: generated from the app's design tokens at build time
+site/src/generated

@@ -31,7 +31,7 @@ export default defineConfig({
     sourcemap: false,
   },
   test: {
-    include: ['src/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'site/**/*.test.ts'],
     environment: 'node',
   },
 })

@@ -16,7 +16,7 @@ This file is the single source of truth: a fresh session should be able to conti
 | 5. Onboarding, privacy options, release polish | ✅ done (2026-12-09, merged to `main`). Two code reviews fixed; the user's security audit passed; the by-ear music and app checks done. CI green on `main` |
 | 6. Custom export (presets + pick slides) | ✅ done (2026-12-09, merged to `main`). Reviewed and findings fixed; the user approved the Export screen and played the full-show and custom exports |
 | 7. People count ("texted N people") | ✅ done (2026-12-09, merged to `main`). Reviewed and findings fixed; self-chats are ignored; the user approved the two slides |
-| 8. Project website (`readreceipts.reed920.xyz`) | ⬜ next (§8 M8). Recommended: **Sonnet, high effort**, with a look checkpoint |
+| 8. Project website (`readreceipts.reed920.xyz`) | 🟨 at the look checkpoint (2026-12-09, branch `m8-website`): steps 1–2 done, waiting for the user's look approval. **Sonnet, high effort** |
 | Release v0.1.0 | ⬜ after M8. Real-data smoke test **passed** (2026-12-09). **Unsigned** for v0.1.0 (decided 2026-12-09; sign later). Left: the `rc` dry run (§10). Any release fixes: **Sonnet, medium effort** |
 
 ### Decisions
@@ -375,6 +375,7 @@ The same filters as everything else apply: businesses, short codes and spam chat
 **Release workflow changes** (`.github/workflows/release.yml`):
 - Also upload the DMG under a **fixed name** `Read-Receipts.dmg` (copy, then `gh release upload`) so the "latest" link never changes.
 - Publish a `SHA256SUMS.txt`.
+- **Ad-hoc sign the unsigned build** (found 2026-12-09, must fix before any release): set `APPLE_SIGNING_IDENTITY: '-'` on the unsigned build step. Without it the bundle's signature is invalid (`codesign --verify` on the local build fails with "code has no resources but signature indicates they must be present"), and a downloaded copy on Apple silicon would likely be called damaged, with no **Open Anyway**. Verify with `codesign --verify --deep --strict` locally and in the workflow.
 - Tags containing `-rc` are marked **prerelease**: `/releases/latest` skips prereleases and drafts, so the site's button only points at real releases.
 
 **Pages deploy** (`.github/workflows/pages.yml`): on pushes to `main` touching `site/**`, `src/**` or the lockfile, on `release: published`, and on `workflow_dispatch`. Steps: install → read the latest published release (version, DMG size) with `gh release view` (none → "Coming soon") → `pnpm build:site` → `actions/upload-pages-artifact` → `actions/deploy-pages`. Permissions `pages: write`, `id-token: write`. (Custom-workflow Pages ignores a `CNAME` file; the domain is set in repo settings.)
@@ -477,12 +478,13 @@ The same filters as everything else apply: businesses, short codes and spam chat
 | 2026-12-09 | **Self-chats are dropped at load** (the user asked): my own handles are removed from the handle→person map, so they're in no stat, ranking or total. Not yet checked on real data: in the release install test, confirm nobody is missing and no "you" appears. |
 | 2026-12-09 | M6 added: custom export (Highlight / Full show / Custom pick, image slide choice) after the real-data smoke test and before v0.1.0. It's cheap because every slide already has a video mode and the score fits any length. No other aspect ratios or reordering. |
 | 2026-12-09 | v0.1.0 ships **unsigned** (sign later). The website explains "Open Anyway"; one build constant removes that step once signed. |
+| 2026-12-09 | **M8 (to checkpoint):** pages are plain HTML with a tiny build-time template (`site/build/html.ts`: `<!--@if released-->`, `{{version}}`); `SIGNED` and the URLs are in `site/build/config.ts`; release data comes from `SITE_VERSION` + `SITE_DMG_BYTES` (neither = "Coming soon"). Relative `base`, so the build also works under a subfolder. **No font preload** (planned, then dropped): WebKit and Chromium need opposite `crossorigin` settings for it, so one of them downloaded both fonts twice; `font-display: swap` with metric-matched Arial fallbacks covers the layout shift. The summary card replaced the personality slide among the stills (the personality frame is mostly empty). |
 | 2026-12-09 | M8 website: `site/` (Vite multi-page; plain HTML for content pages, the app's real `Show` for the demo), GitHub Pages via Actions, custom domain `readreceipts.reed920.xyz` (Cloudflare DNS, DNS-only CNAME). Download via the fixed-name latest-release asset so lay users never see GitHub. No analytics or third-party requests on the site either. |
 
 ## 10. Next steps
 **State (2026-12-09):** M1–M7 merged to `main` and pushed. The real-data smoke test passed (before M7). The user ran a security audit on M5 (passed). No `ultra` review (cost). v0.1.0 will be unsigned.
 
-1. **M8: Project website** (§8) in a new **Sonnet, high effort** thread: "Read CLAUDE.md and PLAN.md, then do milestone 8." It stops at the look checkpoint for the user. Then `/code-review medium` in a new thread (the workflows and the download link matter most).
+1. **M8: Project website** (§8), branch `m8-website`. **Now: the user reviews the look** (hero, What you get, install; `pnpm dev:site`). After approval, continue at §8 M8 step 4: rest of the lay page + FAQ (4), demo page (5; "Try the demo" 404s until then), technical page (6), Open Graph image (7; video, poster, stills and favicon are done), release + Pages workflows including the ad-hoc signing fix (8), copy pass (9), then the link check, the URL grep on `site/dist` and `pnpm verify` (10). Then `/code-review medium` in a new thread (the workflows and the download link matter most).
 2. **User: the M8 GitHub Pages and Cloudflare steps** (listed in §8 M8), then check `https://readreceipts.reed920.xyz` loads over HTTPS with "Coming soon".
 3. **Release v0.1.0** (any fixes it turns up: **Sonnet, medium effort**):
    - Dry run: push tag `v0.1.0-rc.1` (marked prerelease). Check the draft has the versioned DMG, `Read-Receipts.dmg` and `SHA256SUMS.txt`.
