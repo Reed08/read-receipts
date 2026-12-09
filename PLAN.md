@@ -16,8 +16,8 @@ This file is the single source of truth: a fresh session should be able to conti
 | 5. Onboarding, privacy options, release polish | ✅ done (2026-12-09, merged to `main`). Two code reviews fixed; the user's security audit passed; the by-ear music and app checks done. CI green on `main` |
 | 6. Custom export (presets + pick slides) | ✅ done (2026-12-09, merged to `main`). Reviewed and findings fixed; the user approved the Export screen and played the full-show and custom exports |
 | 7. People count ("texted N people") | ✅ done (2026-12-09, merged to `main`). Reviewed and findings fixed; self-chats are ignored; the user approved the two slides |
-| 8. Project website (`readreceipts.reed920.xyz`) | 🟨 at the look checkpoint (2026-12-09, branch `m8-website`): steps 1–2 done, waiting for the user's look approval. **Sonnet, high effort** |
-| Release v0.1.0 | ⬜ after M8. Real-data smoke test **passed** (2026-12-09). **Unsigned** for v0.1.0 (decided 2026-12-09; sign later). Left: the `rc` dry run (§10). Any release fixes: **Sonnet, medium effort** |
+| 8. Project website (`readreceipts.reed920.xyz`) | ✅ built (2026-12-09, branch `m8-website`, **not merged**). The user approved the look. Waiting on: review, merge and the GitHub Pages + DNS steps (§10) |
+| Release v0.1.0 | ⬜ after M8 is merged and the site is live. Real-data smoke test **passed** (2026-12-09). **Unsigned** (ad-hoc signed) for v0.1.0. Left: the `rc` dry run (§10). Any release fixes: **Sonnet, medium effort** |
 
 ### Decisions
 - ~~D1: Name~~ **Decided 2026-12-08: "Read Receipts".** "iMessage" (Apple) and "Wrapped" (Spotify) are trademarks, so neither goes in the product name. They may appear only as plain description, e.g. "your year in iMessages", plus a non-affiliation disclaimer in the README. Use these identifiers everywhere:
@@ -343,6 +343,7 @@ The same filters as everything else apply: businesses, short codes and spam chat
 **Done when:** `pnpm verify` is green, the planted facts pass, and the user approves the two slides.
 
 ### M8: Project website (GitHub Pages, `https://readreceipts.reed920.xyz`)
+**Result (2026-12-09):** built as scoped; `pnpm verify` green (343 TS tests). Lay page, `/demo/` (the real show: all 24 slides including bonus, end card) and `/tech/`; media from demo data (`site/scripts/make-assets.mjs`); `pages.yml`; release workflow changes plus the ad-hoc signing fix (verified locally: the app inside a locally built DMG passes `codesign --verify --deep --strict`, and the workflow's packaging and release-lookup scripts were run locally). Checked in headless WebKit and Chromium, desktop and phone: no CSP violations, no off-site requests, no axe (WCAG AA) violations, FAQ deep links, JS off, no-WebGL message, touch taps. **Not verified:** Firefox (Playwright's can't launch on this macOS), the two workflows on GitHub (never run), the live domain, and the first-launch warning wording on a real download.
 **Goal:** the place people land from a shared video. A **lay audience** must be able to understand what it is, try it, download it, install it and get through the permissions **without ever seeing GitHub**. A separate technical page serves people who want the details.
 **Decisions (user, 2026-12-09):** v0.1.0 is **unsigned** (the site explains "Open Anyway"; switching to signed later is one setting); a **playable demo** in the browser; the custom domain **`readreceipts.reed920.xyz`** (DNS on Cloudflare); built by Sonnet from this plan.
 
@@ -479,16 +480,24 @@ The same filters as everything else apply: businesses, short codes and spam chat
 | 2026-12-09 | M6 added: custom export (Highlight / Full show / Custom pick, image slide choice) after the real-data smoke test and before v0.1.0. It's cheap because every slide already has a video mode and the score fits any length. No other aspect ratios or reordering. |
 | 2026-12-09 | v0.1.0 ships **unsigned** (sign later). The website explains "Open Anyway"; one build constant removes that step once signed. |
 | 2026-12-09 | **M8 (to checkpoint):** pages are plain HTML with a tiny build-time template (`site/build/html.ts`: `<!--@if released-->`, `{{version}}`); `SIGNED` and the URLs are in `site/build/config.ts`; release data comes from `SITE_VERSION` + `SITE_DMG_BYTES` (neither = "Coming soon"). Relative `base`, so the build also works under a subfolder. **No font preload** (planned, then dropped): WebKit and Chromium need opposite `crossorigin` settings for it, so one of them downloaded both fonts twice; `font-display: swap` with metric-matched Arial fallbacks covers the layout shift. The summary card replaced the personality slide among the stills (the personality frame is mostly empty). |
+| 2026-12-09 | **Copy is first person singular** ("I", not "we"): the user is a solo developer. |
+| 2026-12-09 | **M8:** the demo mounts the app's `Show` unchanged and resizes it with CSS to leave room for a top bar and a hint. `pnpm build:site` ends with `site/scripts/check-site.mjs` (links and anchors resolve; only plain GitHub links may point off-site; bundles hold no unexpected URL), so verify, CI and the Pages deploy all run it. A `release: published` run happens on the tag, which the `github-pages` environment normally refuses, so `pages.yml` just re-dispatches itself on `main`. A failed release lookup (other than 404) fails the deploy instead of showing "Coming soon". The release workflow copies the built DMG to `Read-Receipts.dmg`, writes `SHA256SUMS.txt` and checks the app's signature. |
 | 2026-12-09 | M8 website: `site/` (Vite multi-page; plain HTML for content pages, the app's real `Show` for the demo), GitHub Pages via Actions, custom domain `readreceipts.reed920.xyz` (Cloudflare DNS, DNS-only CNAME). Download via the fixed-name latest-release asset so lay users never see GitHub. No analytics or third-party requests on the site either. |
 
 ## 10. Next steps
-**State (2026-12-09):** M1–M7 merged to `main` and pushed. The real-data smoke test passed (before M7). The user ran a security audit on M5 (passed). No `ultra` review (cost). v0.1.0 will be unsigned.
+**State (2026-12-09):** M1–M7 merged to `main` and pushed. M8 is built on `m8-website`, not merged. The real-data smoke test passed (before M7). The user ran a security audit on M5 (passed). No `ultra` review (cost). v0.1.0 will be unsigned.
 
-1. **M8: Project website** (§8), branch `m8-website`. **Now: the user reviews the look** (hero, What you get, install; `pnpm dev:site`). After approval, continue at §8 M8 step 4: rest of the lay page + FAQ (4), demo page (5; "Try the demo" 404s until then), technical page (6), Open Graph image (7; video, poster, stills and favicon are done), release + Pages workflows including the ad-hoc signing fix (8), copy pass (9), then the link check, the URL grep on `site/dist` and `pnpm verify` (10). Then `/code-review medium` in a new thread (the workflows and the download link matter most).
-2. **User: the M8 GitHub Pages and Cloudflare steps** (listed in §8 M8), then check `https://readreceipts.reed920.xyz` loads over HTTPS with "Coming soon".
-3. **Release v0.1.0** (any fixes it turns up: **Sonnet, medium effort**):
-   - Dry run: push tag `v0.1.0-rc.1` (marked prerelease). Check the draft has the versioned DMG, `Read-Receipts.dmg` and `SHA256SUMS.txt`.
-   - Install that DMG on another Mac or a fresh macOS user account, **following only the website's install steps** (that tests both). Walk through first launch, Open Anyway, Full Disk Access, Contacts and an export; check the people count looks right, you don't appear as a person, and nobody you expect is missing.
+1. **Review M8:** `/code-review medium m8-website` in a new thread (the workflows and the download link matter most). Open the demo in Firefox once (`pnpm build:site && pnpm exec vite preview --config site/vite.config.ts`, then `/demo/`).
+2. **User, before merging:** GitHub repo → Settings → Pages → Source: **GitHub Actions**. Then merge `m8-website` into `main` and push; the "Website" workflow deploys it.
+3. **User, the domain:**
+   - Cloudflare DNS for `reed920.xyz`: add `CNAME` `readreceipts` → `reed08.github.io`, **Proxy status: DNS only** (grey cloud), so GitHub can issue the certificate.
+   - GitHub → your profile Settings → Pages → **Add a verified domain** `reed920.xyz`, and add the TXT record it shows in Cloudflare (prevents domain takeover).
+   - Repo → Settings → Pages → Custom domain `readreceipts.reed920.xyz` → wait for the check → tick **Enforce HTTPS**.
+   - Repo → About → Website: `https://readreceipts.reed920.xyz`.
+   - Check the site loads over HTTPS with "Coming soon", the demo plays, and a link pasted into Messages shows the preview image.
+4. **Release v0.1.0** (any fixes it turns up: **Sonnet, medium effort**):
+   - Dry run: push tag `v0.1.0-rc.1` (marked prerelease). Check the workflow passes and the draft has the versioned DMG, `Read-Receipts.dmg` and `SHA256SUMS.txt`.
+   - Install that DMG on another Mac or a fresh macOS user account, **following only the website's install steps** (that tests both). It must be downloaded with a browser, so macOS quarantines it. Check the warning matches the site's wording and **Open Anyway** appears. Walk through Full Disk Access, Contacts and an export; check the people count looks right, you don't appear as a person, and nobody you expect is missing.
    - Tag `v0.1.0` and publish the release (notes, the demo GIF, a link to the website). Publishing redeploys the site, so the button switches from "Coming soon" to the download; click it once to confirm. Delete the `rc` draft and tag.
 
 On a fresh clone or another machine: `pnpm install && pnpm synth` first (the fixtures are gitignored except `demo-stats.json`; tests generate their own copy, but `pnpm tauri dev` reads `fixtures/synthetic.db`).
@@ -528,4 +537,4 @@ On a fresh clone or another machine: `pnpm install && pnpm synth` first (the fix
 - M6 and fix branches: `/code-review medium`; add `/security-review` if the change touches files, saving, data or permissions.
 - Fix the real findings in the milestone thread and add a test for each. Re-review only the fixes, and only if they were substantial. Stop when a pass returns only nitpicks.
 
-**User-only steps:** M3 look approval and playing the MP4; M4 copy/tone read-through; M5 the by-ear music check (all done); M6 approving the Export screen; for the release: the Apple Developer ID + signing secrets, the `rc` install test, and the one real-data smoke test on the user's own Mac (release build). No Claude thread ever touches real data.
+**User-only steps:** M8 the Pages, DNS and repo settings (§10); M3 look approval and playing the MP4; M4 copy/tone read-through; M5 the by-ear music check (all done); M6 approving the Export screen; for the release: the Apple Developer ID + signing secrets, the `rc` install test, and the one real-data smoke test on the user's own Mac (release build). No Claude thread ever touches real data.

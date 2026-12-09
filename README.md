@@ -1,5 +1,7 @@
 # Read Receipts
 
+**[readreceipts.reed920.xyz](https://readreceipts.reed920.xyz)**: download, install guide and a demo you can play in your browser.
+
 **Your year in texts, wrapped up.** Read Receipts is a Mac app that turns a year of your messages into an animated, Stories-style recap: your busiest day, who you text most, your laugh of choice, your texting personality, and more. Then you can save a video or an image to share.
 
 ![A few slides from the demo recap](docs/demo.gif)
@@ -13,7 +15,7 @@
 - **Nothing is saved** except videos and images you choose to export. Your stats live in memory and are gone when you quit.
 - **Message text is off by default.** Phrases, keyboard smashes and the "Who said it?" game need your words, so they only appear if you tick *Include words from my messages*. Your phrase and smashes go in an exported video or image only if you tick those slides yourself; your friends' words ("Who said it?") are never exported. A phrase that spells out a name you've chosen to hide is left out, but the app can't recognise every nickname, so check the preview.
 - **You control names.** Leave people out before the show, and pick how names appear before you export (first names, initials, or "Friend 1").
-- It's [open source](LICENSE) (GPL-3.0-or-later), so you don't have to take our word for any of this.
+- It's [open source](LICENSE) (GPL-3.0-or-later), so you don't have to take my word for any of this.
 
 ## Sharing
 

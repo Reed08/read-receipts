@@ -474,7 +474,7 @@ h2 {
   }
 }
 
-/* Drawings: simple shapes in our colours, not screenshots. */
+/* Drawings: simple shapes in the brand colours, not screenshots. */
 .art text {
   font-family: var(--body);
   fill: var(--c-ink);
@@ -506,6 +506,363 @@ h2 {
 .art .a-small { font-weight: 500; font-size: 14.5px; }
 .art .a-button { font-weight: 700; font-size: 15px; fill: #fff; }
 .art .a-badge { font-weight: 800; font-size: 18px; }
+
+/* ─── Private by design ─────────────────────────────────────────────────── */
+
+.private,
+.sharing {
+  padding: 4.5rem 0;
+  background:
+    radial-gradient(40rem 28rem at 90% 0%, color-mix(in srgb, var(--glow-2) 30%, transparent), transparent 70%),
+    radial-gradient(36rem 28rem at 0% 100%, color-mix(in srgb, var(--glow-1) 22%, transparent), transparent 70%),
+    linear-gradient(var(--bg-top), var(--bg-bottom));
+}
+.private .section-lede,
+.sharing .section-lede {
+  color: var(--muted);
+}
+.promises {
+  display: grid;
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.promises li {
+  padding: 1.5rem 1.5rem 1.6rem;
+  border-radius: 1.75rem 1.75rem 1.75rem 0.35rem;
+  background: var(--c-cream);
+  color: var(--c-ink);
+}
+.promises li:nth-child(1) { background: var(--c-sun); }
+.promises li:nth-child(2) { background: var(--c-mint); }
+.promises li:nth-child(3) { background: var(--c-sky); }
+.promises h3 {
+  margin: 0 0 0.4rem;
+  font-size: 1.75rem;
+  line-height: 1.05;
+}
+.promises p {
+  margin: 0;
+}
+.private-note {
+  margin: 2rem 0 0;
+  color: var(--muted);
+}
+.private-note a {
+  display: inline-block;
+  color: var(--fg);
+}
+
+/* ─── Sharing ───────────────────────────────────────────────────────────── */
+
+.sharing-grid {
+  display: grid;
+  gap: 2.5rem;
+}
+.share-list {
+  margin: 0;
+}
+.share-list dt {
+  font: 800 1.4rem/1.2 var(--display);
+  color: var(--accent);
+}
+.share-list dd {
+  max-width: 34rem;
+  margin: 0.25rem 0 1.35rem;
+}
+.names {
+  align-self: center;
+  margin: 0;
+}
+.names ul {
+  display: grid;
+  gap: 0.9rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.names li {
+  display: grid;
+  justify-items: start;
+  gap: 0.25rem;
+}
+.names li:nth-child(even) {
+  justify-items: end;
+}
+.who {
+  padding: 0 0.6rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.said {
+  padding: 0.6rem 1.2rem;
+  border-radius: 1.4rem 1.4rem 1.4rem 0.3rem;
+  background: var(--c-cream);
+  color: var(--c-ink);
+  font: 700 1.5rem/1.2 var(--display);
+}
+.names li:nth-child(even) .said {
+  border-radius: 1.4rem 1.4rem 0.3rem 1.4rem;
+  background: var(--c-sun);
+}
+.names figcaption {
+  margin-top: 1.5rem;
+}
+
+/* ─── Questions ─────────────────────────────────────────────────────────── */
+
+.faq {
+  padding: 4.5rem 0;
+  background: var(--c-cream);
+  color: var(--c-ink);
+}
+.narrow {
+  max-width: 46rem;
+}
+.faq h2 {
+  margin-bottom: 1.75rem;
+}
+.faq details {
+  margin-bottom: 0.6rem;
+  border: 2px solid rgb(18 12 38 / 0.12);
+  border-radius: 1.25rem;
+  background: #fff;
+  scroll-margin-top: 1rem;
+}
+.faq details[open] {
+  border-color: var(--c-plum);
+}
+.faq summary {
+  position: relative;
+  padding: 1rem 3.25rem 1rem 1.25rem;
+  border-radius: 1.25rem;
+  font: 700 1.15rem/1.3 var(--display);
+  cursor: pointer;
+  list-style: none;
+}
+.faq summary::-webkit-details-marker {
+  display: none;
+}
+.faq summary::after {
+  content: '+';
+  position: absolute;
+  top: 50%;
+  right: 1.15rem;
+  translate: 0 -50%;
+  font: 600 1.6rem/1 var(--body);
+  color: var(--c-plum);
+}
+.faq details[open] summary::after {
+  content: '−';
+}
+.faq details > :not(summary) {
+  margin: 0 1.25rem 1rem;
+}
+.faq details > ol {
+  padding-left: 1.2rem;
+}
+.faq li {
+  margin-bottom: 0.4rem;
+}
+.faq a {
+  color: var(--c-plum);
+  font-weight: 600;
+}
+.faq :focus-visible {
+  outline-color: var(--c-cobalt);
+}
+
+/* ─── Footer ────────────────────────────────────────────────────────────── */
+
+.footer {
+  padding: 3rem 0 3.5rem;
+  background: var(--c-ink);
+  font-size: 0.95rem;
+}
+.footer p {
+  margin: 0 0 0.75rem;
+}
+.footer-name {
+  font: 800 1.75rem/1 var(--display);
+}
+.footer ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+  margin: 0 0 1.25rem;
+  padding: 0;
+  list-style: none;
+}
+.footer a {
+  display: inline-block;
+  padding: 0.4rem 0;
+  color: var(--c-cream);
+}
+.footer .legal {
+  max-width: 40rem;
+  margin: 0;
+  opacity: 0.75;
+  font-size: 0.825rem;
+}
+
+@media (min-width: 48rem) {
+  .private,
+  .sharing,
+  .faq {
+    padding: 6.5rem 0;
+  }
+  .promises {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1.5rem;
+  }
+  .sharing-grid {
+    grid-template-columns: 1.25fr 0.75fr;
+    gap: 4rem;
+  }
+}
+
+/* ─── Demo page cards (the show itself is the app's) ────────────────────── */
+
+.demo-page {
+  min-height: 100dvh;
+  background:
+    radial-gradient(40rem 30rem at 80% 10%, color-mix(in srgb, var(--c-pink) 28%, transparent), transparent 70%),
+    radial-gradient(40rem 30rem at 10% 90%, color-mix(in srgb, var(--c-cobalt) 35%, transparent), transparent 70%),
+    linear-gradient(var(--c-night), var(--c-ink));
+  background-attachment: fixed;
+}
+.demo-card {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 0.25rem;
+  width: min(32rem, 100% - 2.5rem);
+  min-height: 100dvh;
+  margin-inline: auto;
+  padding: 2rem 0;
+  text-align: center;
+}
+.demo-card h1 {
+  margin: 0 0 0.75rem;
+  font-size: clamp(2.75rem, 11vw, 4.25rem);
+  line-height: 0.95;
+}
+.demo-card p {
+  margin: 0.4rem 0;
+}
+.demo-card a:not(.btn) {
+  display: inline-block;
+  padding: 0.4rem;
+  color: var(--c-cream);
+}
+.demo-card .buttons {
+  display: grid;
+  gap: 0.75rem;
+  width: min(100%, 20rem);
+  margin: 1rem 0;
+}
+
+/* ─── Technical page ────────────────────────────────────────────────────── */
+
+.doc-head {
+  padding: 1.5rem 0 2.5rem;
+  background: linear-gradient(var(--bg-top), var(--bg-bottom));
+}
+.doc-head a {
+  color: var(--fg);
+}
+.doc-head h1 {
+  margin: 1.5rem 0 0.75rem;
+  font-size: clamp(2.75rem, 11vw, 4.5rem);
+}
+.doc-head ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 1.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.doc-head nav a {
+  display: inline-block;
+  padding: 0.45rem 0.9rem;
+  border: 1px solid rgb(255 244 228 / 0.35);
+  border-radius: 999px;
+  font-size: 0.9rem;
+  text-decoration: none;
+}
+.doc {
+  padding-bottom: 3rem;
+}
+.doc section {
+  padding-top: 2.75rem;
+}
+.doc h2 {
+  font-size: clamp(2rem, 7vw, 2.75rem);
+  color: var(--c-sun);
+}
+.doc h3 {
+  margin: 1.75rem 0 0.35rem;
+  font-size: 1.35rem;
+}
+.doc p {
+  margin: 0.6rem 0;
+}
+.doc a {
+  color: var(--c-mint);
+}
+.doc code {
+  font-size: 0.9em;
+  overflow-wrap: break-word;
+}
+.doc pre {
+  overflow-x: auto;
+  padding: 1rem 1.15rem;
+  border-radius: 1rem;
+  background: rgb(255 244 228 / 0.08);
+  line-height: 1.6;
+}
+.doc pre code {
+  overflow-wrap: normal;
+}
+.doc dt {
+  margin-top: 1.1rem;
+  font: 700 1.15rem var(--display);
+  color: var(--c-mint);
+}
+.doc dd {
+  margin: 0.2rem 0 0;
+}
+.doc li {
+  margin-bottom: 0.4rem;
+}
+.flow {
+  margin: 1.25rem 0;
+  padding: 0;
+  list-style: none;
+}
+.flow li {
+  display: grid;
+  gap: 0.15rem;
+  margin: 0;
+  padding: 0.9rem 1.15rem;
+  border-radius: 1.1rem 1.1rem 1.1rem 0.25rem;
+  background: var(--c-cream);
+  color: var(--c-ink);
+}
+.flow li + li {
+  position: relative;
+  margin-top: 2rem;
+}
+.flow li + li::before {
+  content: '↓';
+  position: absolute;
+  top: -1.85rem;
+  left: 1.5rem;
+  color: var(--c-sun);
+  font: 800 1.35rem/1.6 var(--body);
+}
 
 @media (prefers-reduced-motion: reduce) {
   html {

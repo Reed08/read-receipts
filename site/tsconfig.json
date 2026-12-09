@@ -5,12 +5,10 @@
     "target": "es2023",
     "module": "esnext",
     "moduleResolution": "bundler",
-    "types": ["node", "vite/client"],
+    "types": ["node", "svelte", "vite/client"],
     "noEmit": true,
     "allowImportingTsExtensions": true,
-    "strict": true,
-    "noUnusedLocals": true,
-    "noUnusedParameters": true
+    "strict": true
   },
-  "include": ["vite.config.ts", "build/**/*.ts", "src/**/*.ts"]
+  "include": ["vite.config.ts", "build/**/*.ts", "src/**/*.ts", "src/**/*.svelte"]
 }

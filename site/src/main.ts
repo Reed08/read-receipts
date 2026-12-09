@@ -32,7 +32,19 @@ for (const button of document.querySelectorAll<HTMLButtonElement>('[data-copy]')
   })
 }
 
-// ── Demo video: our own pause and sound buttons ─────────────────────────────
+// ── Links to a question open it ─────────────────────────────────────────────
+
+function openLinked() {
+  const target = document.getElementById(location.hash.slice(1))
+  if (target instanceof HTMLDetailsElement && !target.open) {
+    target.open = true
+    target.scrollIntoView()
+  }
+}
+addEventListener('hashchange', openLinked)
+openLinked()
+
+// ── Demo video: custom pause and sound buttons ──────────────────────────────
 
 const video = document.querySelector<HTMLVideoElement>('[data-demo-video]')
 const play = document.querySelector<HTMLButtonElement>('[data-video-play]')

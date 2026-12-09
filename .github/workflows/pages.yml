@@ -1,0 +1,91 @@
+name: Website
+
+# Builds site/ and publishes it to GitHub Pages
+# (https://readreceipts.reed920.xyz; the domain is set in the repo settings).
+# Publishing a release rebuilds it, so the download button points at the
+# release instead of saying "Coming soon".
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'site/**'
+      - 'src/**'
+      - 'assets/**'
+      - 'fixtures/demo-stats.json'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/pages.yml'
+  release:
+    types: [published]
+  workflow_dispatch:
+
+concurrency:
+  group: pages-${{ github.event_name == 'release' && 'release' || 'deploy' }}
+  cancel-in-progress: false
+
+jobs:
+  # A release event runs on the tag, and GitHub Pages normally only accepts
+  # deployments from main. So it just starts a normal run on main.
+  after-release:
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - run: gh workflow run pages.yml --ref main --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  build:
+    if: github.event_name != 'release' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # "latest" skips drafts and prereleases. Only a clear "there isn't one"
+      # means Coming soon; any other failure stops the deploy, so a hiccup
+      # can't take the download button away.
+      - name: Find the latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if release=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" 2>"$RUNNER_TEMP/err"); then
+            size=$(jq -r '[.assets[] | select(.name == "Read-Receipts.dmg") | .size][0] // empty' <<<"$release")
+            if [ -z "$size" ]; then
+              echo "::error::The latest release has no Read-Receipts.dmg"
+              exit 1
+            fi
+            echo "SITE_VERSION=$(jq -r .tag_name <<<"$release")" >> "$GITHUB_ENV"
+            echo "SITE_DMG_BYTES=$size" >> "$GITHUB_ENV"
+          elif grep -q 'HTTP 404' "$RUNNER_TEMP/err"; then
+            echo "No release yet: the site will say Coming soon."
+          else
+            cat "$RUNNER_TEMP/err" >&2
+            exit 1
+          fi
+      - run: pnpm build:site
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
