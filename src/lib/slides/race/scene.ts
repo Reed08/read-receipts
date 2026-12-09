@@ -6,7 +6,7 @@ import { Container, Graphics } from 'pixi.js'
 import { easings } from '../../engine/easing'
 import { lerp, progress } from '../../engine/timeline'
 import { popIn, riseIn } from '../../look/motion'
-import { avatar, crown } from '../../look/shapes'
+import { avatar, crown, redrawOnChange, roundBar } from '../../look/shapes'
 import { body, display, fitWidth, fmt, plural, setText } from '../../look/text'
 import { CX, palette, personColor, themes } from '../../look/tokens'
 import { shortName } from '../../stats/privacy'
@@ -93,8 +93,7 @@ export function buildRace(ctx: SlideContext): SlideInstance {
         const v = lerp(series[i][j0], series[i][j0 + 1], f)
         r.row.y = Y0 + ROW_H * lerp(ranks[j0][i], ranks[j0 + 1][i], slot)
         const w = (BAR.maxW * v) / maxV
-        r.bar.clear()
-        if (w >= 1) r.bar.roundRect(0, -BAR.h / 2, w, BAR.h, Math.min(BAR.h / 2, w / 2)).fill({ color: r.color })
+        redrawOnChange(r.bar, w, () => roundBar(r.bar, 0, -BAR.h / 2, w, BAR.h, r.color))
         setText(r.num, fmt(v))
         r.num.x = BAR.x + w + 18
       })

@@ -5,7 +5,7 @@ import { Graphics } from 'pixi.js'
 import { easings } from '../../engine/easing'
 import { progress } from '../../engine/timeline'
 import { popIn, riseIn } from '../../look/motion'
-import { avatar } from '../../look/shapes'
+import { avatar, redrawOnChange, roundBar } from '../../look/shapes'
 import { body, display, fitWidth, fmt } from '../../look/text'
 import { CONTENT_W, CX, palette, themes } from '../../look/tokens'
 import { shortName } from '../../stats/privacy'
@@ -60,15 +60,15 @@ export function buildGlowUp(ctx: SlideContext): SlideInstance {
     const step = 0.12 * s
     const recentFrom = n - 3
     tl.after((t) => {
-      bars.clear()
-      g.monthly.forEach((v, i) => {
-        const e = easings.quartOut(progress(t, growAt + i * step, 0.5 * s))
-        const h = e * Math.max(10, (CHART.h * v) / max)
-        if (h < 1) return
+      const hs = g.monthly.map((v, i) => easings.quartOut(progress(t, growAt + i * step, 0.5 * s)) * Math.max(10, (CHART.h * v) / max))
+      redrawOnChange(bars, hs.join(), () => {
         const w = slot * 0.62
-        bars
-          .roundRect(CHART.x0 + i * slot + (slot - w) / 2, CHART.baseY - h, w, h, Math.min(w / 2, h / 2))
-          .fill({ color: i >= recentFrom ? k.theme.accent : palette.cream, alpha: i >= recentFrom ? 1 : 0.55 })
+        hs.forEach((h, i) => {
+          roundBar(bars, CHART.x0 + i * slot + (slot - w) / 2, CHART.baseY - h, w, h, {
+            color: i >= recentFrom ? k.theme.accent : palette.cream,
+            alpha: i >= recentFrom ? 1 : 0.55,
+          })
+        })
       })
     })
     monthLetters(ctx.stats, n).forEach((ch, i) => {

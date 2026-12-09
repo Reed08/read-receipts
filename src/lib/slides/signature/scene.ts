@@ -1,7 +1,6 @@
 // Signature Phrase (text only): the phrase you say more than anyone, in a
 // big chat bubble.
 
-import { burst } from '../../look/particles'
 import { Container } from 'pixi.js'
 import { popIn, riseIn } from '../../look/motion'
 import { bubble } from '../../look/shapes'
@@ -21,7 +20,7 @@ export function timesMore(sp: SignaturePhrase): string {
 export function buildSignature(ctx: SlideContext): SlideInstance {
   const sp = ctx.stats.signaturePhrase as SignaturePhrase
   return buildSlide(ctx, themes.signature, LENGTH, (k) => {
-    const { tl, rm, s } = k
+    const { tl, s } = k
     k.kicker('Signature phrase')
     const head = display('You have a thing you say.', { size: 90, wrap: 880 })
     head.position.set(CX, 440)
@@ -39,18 +38,7 @@ export function buildSignature(ctx: SlideContext): SlideInstance {
     const at = 1.6 * s
     popIn(tl, holder, { at, from: 0.4, dur: 0.8 })
     tl.cue(at, 'pop').cue(at + 0.05, 'chime', { gain: 0.6 })
-    const confetti = burst(ctx.rng('confetti'), {
-      at,
-      x: CX,
-      y: 960,
-      count: rm ? 20 : 90,
-      colors: [palette.sun, palette.pink, palette.mint, palette.sky, palette.cream],
-      speed: [600, 1700],
-      life: [1.4, 2.6],
-      size: [18, 36],
-    })
-    k.add(confetti.view)
-    tl.after(confetti.update)
+    k.burst({ at, x: CX, y: 960, count: [90, 20], speed: [600, 1700], life: [1.4, 2.6], size: [18, 36] })
 
     const count = display('0', { size: 120, color: k.theme.accent })
     count.position.set(CX, 1400)

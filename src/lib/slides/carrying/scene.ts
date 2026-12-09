@@ -5,6 +5,7 @@ import { Graphics } from 'pixi.js'
 import { easings } from '../../engine/easing'
 import { progress } from '../../engine/timeline'
 import { popIn, riseIn } from '../../look/motion'
+import { redrawOnChange, roundBar } from '../../look/shapes'
 import { body, display, plural } from '../../look/text'
 import { CX, palette, themes } from '../../look/tokens'
 import type { Carrying } from '../../stats/types'
@@ -53,10 +54,11 @@ export function buildCarrying(ctx: SlideContext): SlideInstance {
     k.add(bar)
     tl.after((t) => {
       const e = easings.quartOut(progress(t, countAt, countDur))
-      bar.clear()
-      bar.roundRect(0, -BAR.h / 2, BAR.w, BAR.h, BAR.h / 2).fill({ color: palette.cream, alpha: 0.2 })
       const w = BAR.w * (c.startedPct / 100) * e
-      if (w >= 1) bar.roundRect(0, -BAR.h / 2, w, BAR.h, Math.min(BAR.h / 2, w / 2)).fill({ color: k.theme.accent })
+      redrawOnChange(bar, w, () => {
+        roundBar(bar, 0, -BAR.h / 2, BAR.w, BAR.h, { color: palette.cream, alpha: 0.2 })
+        roundBar(bar, 0, -BAR.h / 2, w, BAR.h, { color: k.theme.accent })
+      })
     })
 
     const line = body(verdict(c.startedPct), { size: 44, weight: '600', color: k.theme.fg, wrap: 860 })

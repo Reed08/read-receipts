@@ -5,8 +5,7 @@ import { Container, Graphics } from 'pixi.js'
 import { easings } from '../../engine/easing'
 import { progress } from '../../engine/timeline'
 import { popIn, riseIn } from '../../look/motion'
-import { burst } from '../../look/particles'
-import { crown } from '../../look/shapes'
+import { crown, redrawOnChange, roundBar } from '../../look/shapes'
 import { body, display, fitWidth, fmt, setText } from '../../look/text'
 import { CX, palette, themes } from '../../look/tokens'
 import type { LaughKind, Laughs } from '../../stats/types'
@@ -50,7 +49,7 @@ export function buildLaughReport(ctx: SlideContext): SlideInstance {
   const rows = laughRows(l)
   const max = Math.max(...rows.map((r) => r.count), 1)
   return buildSlide(ctx, themes.laughReport, LENGTH, (k) => {
-    const { tl, rm, s } = k
+    const { tl, s } = k
     k.kicker('The laugh report')
     const head = display('How do you laugh?', { size: 96, wrap: 880 })
     head.position.set(CX, 400)
@@ -79,10 +78,8 @@ export function buildLaughReport(ctx: SlideContext): SlideInstance {
       tl.after((t) => {
         const p = progress(t, at, growDur)
         const e = easings.quartOut(p)
-        // Redrawn at its width each frame, so the round ends never stretch.
-        bar.clear()
         const w = ROW.barW * frac * e
-        if (w >= 1) bar.roundRect(0, -ROW.barH / 2, w, ROW.barH, Math.min(ROW.barH / 2, w / 2)).fill({ color: winner ? k.theme.accent : palette.cream })
+        redrawOnChange(bar, w, () => roundBar(bar, 0, -ROW.barH / 2, w, ROW.barH, winner ? k.theme.accent : palette.cream))
         setText(num, fmt(Math.round(r.count * e)))
         num.x = ROW.barX + ROW.barW * frac * e + 24
       })
@@ -98,18 +95,7 @@ export function buildLaughReport(ctx: SlideContext): SlideInstance {
     k.add(c)
     tl.to(c, { y: [wy - 400, wy - 78], rotation: [-0.5, 0.2] }, { at: crownAt, dur: 0.7, ease: 'bounceOut' })
     tl.to(c, { alpha: [0, 1] }, { at: crownAt, dur: 0.1, ease: 'linear' })
-    const confetti = burst(ctx.rng('confetti'), {
-      at: crownAt + 0.35,
-      x: c.x,
-      y: wy,
-      count: rm ? 20 : 80,
-      colors: [palette.sun, palette.pink, palette.mint, palette.sky, palette.cream],
-      speed: [500, 1400],
-      angle: [-Math.PI, 0],
-      life: [1.4, 2.6],
-    })
-    k.add(confetti.view)
-    tl.after(confetti.update)
+    k.burst({ at: crownAt + 0.35, x: c.x, y: wy, count: [80, 20], speed: [500, 1400], angle: [-Math.PI, 0], life: [1.4, 2.6] })
     tl.cue(crownAt + 0.35, 'pop').cue(crownAt + 0.4, 'chime', { gain: 0.8 })
 
     const win = display(`${WINNER_NAME[l.winner]} takes the crown.`, { size: 84, wrap: 900 })

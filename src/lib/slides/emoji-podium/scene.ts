@@ -4,8 +4,7 @@ import { Graphics, Text } from 'pixi.js'
 import { easings } from '../../engine/easing'
 import { progress } from '../../engine/timeline'
 import { popIn, riseIn } from '../../look/motion'
-import { burst } from '../../look/particles'
-import { crown } from '../../look/shapes'
+import { crown, redrawOnChange, roundBar } from '../../look/shapes'
 import { body, display, fmt, setText } from '../../look/text'
 import { CX, H, palette, themes } from '../../look/tokens'
 import type { EmojiStats } from '../../stats/types'
@@ -67,8 +66,7 @@ export function buildEmojiPodium(ctx: SlideContext): SlideInstance {
       // Redrawn at its height each frame, so the rounded corners never stretch.
       tl.after((t) => {
         const h = spot.h * easings.quartOut(progress(t, at, 0.5))
-        block.clear()
-        if (h >= 1) block.roundRect(-BLOCK_W / 2, -h, BLOCK_W, h, Math.min(28, h / 2)).fill({ color: spot.color })
+        redrawOnChange(block, h, () => roundBar(block, -BLOCK_W / 2, -h, BLOCK_W, h, spot.color, 28))
       })
       tl.cue(at, 'whoosh', { gain: 0.35 })
 
@@ -95,17 +93,7 @@ export function buildEmojiPodium(ctx: SlideContext): SlideInstance {
         k.add(c)
         tl.to(c, { y: [em.y - 380, em.y - 130], rotation: [-0.5, 0.25] }, { at: at + 0.9, dur: 0.6, ease: 'bounceOut' })
         tl.to(c, { alpha: [0, 1] }, { at: at + 0.9, dur: 0.1, ease: 'linear' })
-        const confetti = burst(ctx.rng('confetti'), {
-          at: at + 0.9,
-          x,
-          y: em.y,
-          count: rm ? 20 : 90,
-          colors: [palette.sun, palette.pink, palette.mint, palette.sky, palette.cream],
-          speed: [500, 1500],
-          life: [1.4, 2.8],
-        })
-        k.add(confetti.view)
-        tl.after(confetti.update)
+        k.burst({ at: at + 0.9, x, y: em.y, count: [90, 20], speed: [500, 1500], life: [1.4, 2.8] })
         tl.cue(at + 0.9, 'chime', { gain: 0.8 })
       }
     })

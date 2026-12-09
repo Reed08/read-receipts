@@ -2,7 +2,6 @@
 // its evidence, and up to two runner-up traits.
 
 import { Container, Graphics } from 'pixi.js'
-import { burst } from '../../look/particles'
 import { exitTo, popIn, riseIn, shake } from '../../look/motion'
 import { bubble } from '../../look/shapes'
 import { body, display, fitWidth } from '../../look/text'
@@ -70,19 +69,17 @@ export function buildPersonality(ctx: SlideContext): SlideInstance {
     k.add(evidence)
     riseIn(tl, evidence, { at: reveal + 0.7 })
 
-    const confetti = burst(ctx.rng('confetti'), {
+    k.burst({
       at: reveal,
       x: CX,
       y: FOCUS_Y,
-      count: rm ? 30 : 150,
+      count: [150, 30],
       colors: [main.color, palette.sun, palette.pink, palette.mint, palette.sky, palette.cream],
       shapes: ['confetti', 'confetti', 'dot', 'bubble'],
       speed: [700, 2100],
       life: [1.8, 3.2],
       size: [22, 42],
     })
-    k.add(confetti.view)
-    tl.after(confetti.update)
     tl.cue(reveal, 'pop').cue(reveal + 0.05, 'chime')
     if (!rm) {
       const flash = new Graphics().rect(0, 0, W, H).fill({ color: 0xffffff })

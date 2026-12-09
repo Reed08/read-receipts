@@ -8,8 +8,19 @@ import { progress, timeline, type Timeline } from '../engine/timeline'
 import { backdrop, type Backdrop } from '../look/backdrop'
 import { riseIn, transition } from '../look/motion'
 import { body, setText } from '../look/text'
-import { CX, type Theme } from '../look/tokens'
+import { burst, type BurstOptions } from '../look/particles'
+import { CX, palette, type Theme } from '../look/tokens'
 import type { SlideContext, SlideInstance } from './types'
+
+/** `burst` options, with the particle count as `[normal, reduced motion]` and party colors by default. */
+export interface KitBurst extends Omit<BurstOptions, 'count' | 'colors'> {
+  count: [number, number]
+  colors?: number[]
+  /** Names the seeded rng; bursts in one slide need distinct names unless they should match. Default `confetti`. */
+  name?: string
+}
+
+const PARTY = [palette.sun, palette.pink, palette.mint, palette.sky, palette.cream]
 
 export interface Kit {
   tl: Timeline
@@ -25,6 +36,8 @@ export interface Kit {
   s: number
   /** Add to the slide's root and return it. */
   add<T extends Container>(c: T): T
+  /** A burst of particles at `o.at`: adds it to the slide and keeps it moving. */
+  burst(o: KitBurst): void
   /** The small accent line above a slide's headline. */
   kicker(text: string): Text
   /** Roll `text` from 0 up to `to`. Don't tween the same text's own `text` elsewhere. */
@@ -64,6 +77,11 @@ export function buildSlide(
     rm,
     s: duration / length.live,
     add: (c) => root.addChild(c),
+    burst({ count, colors = PARTY, name = 'confetti', ...o }) {
+      const b = burst(ctx.rng(name), { ...o, count: rm ? count[1] : count[0], colors })
+      root.addChild(b.view)
+      tl.after(b.update)
+    },
     kicker(text) {
       const k = body(text.toUpperCase(), { size: 38, weight: '700', color: theme.accent, letterSpacing: 7 })
       k.position.set(CX, 230)

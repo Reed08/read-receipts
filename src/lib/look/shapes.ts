@@ -1,7 +1,7 @@
 // Chat-bubble motifs: bubbles, avatars and the typing indicator. Every shape
 // is drawn centred on its own origin so it scales and rotates in place.
 
-import { Container, Graphics } from 'pixi.js'
+import { Container, Graphics, type FillInput } from 'pixi.js'
 import type { Person } from '../stats/types'
 import { display } from './text'
 import { palette, personColor } from './tokens'
@@ -99,4 +99,28 @@ export function crown(w: number, color: number): Graphics {
     g.circle(px, py, w * 0.075).fill({ color })
   }
   return g
+}
+
+/**
+ * A fully rounded bar (`maxRadius` caps the rounding). Bars that grow are redrawn
+ * at their current size, never scaled, so the round ends don't stretch. Draws
+ * nothing under 1 px. Doesn't clear `g`; see `redrawOnChange`.
+ */
+export function roundBar(g: Graphics, x: number, y: number, w: number, h: number, fill: FillInput, maxRadius = Infinity): void {
+  if (w < 1 || h < 1) return
+  g.roundRect(x, y, w, h, Math.min(w / 2, h / 2, maxRadius)).fill(fill)
+}
+
+const drawnKey = new WeakMap<Graphics, number | string>()
+
+/**
+ * Clear `g` and run `draw`, unless `key` (whatever `draw` depends on) is what `g` was last
+ * drawn with. A bar that has finished growing then costs nothing per frame. Frames still
+ * depend only on `key`, so seek order doesn't matter.
+ */
+export function redrawOnChange(g: Graphics, key: number | string, draw: () => void): void {
+  if (drawnKey.get(g) === key) return
+  drawnKey.set(g, key)
+  g.clear()
+  draw()
 }

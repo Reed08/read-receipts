@@ -2,7 +2,6 @@
 // line, the busiest day erupts, then its date and count.
 
 import { Container, Graphics } from 'pixi.js'
-import { burst } from '../../look/particles'
 import { progress } from '../../engine/timeline'
 import { popIn, riseIn, shake } from '../../look/motion'
 import { body, display, fitWidth, fmt, fmtDate, plural, setText } from '../../look/text'
@@ -99,18 +98,17 @@ export function buildPoppedOff(ctx: SlideContext): SlideInstance {
     k.add(ring)
     tl.set(ring, { alpha: 0 }, 0)
     tl.to(ring, { scale: [0.2, 2.4], alpha: [1, 0] }, { at: tPeak, dur: 0.7, ease: 'quartOut' })
-    const sparks = burst(ctx.rng('sparks'), {
+    k.burst({
+      name: 'sparks',
       at: tPeak,
       x: dot.x,
       y: dot.y,
-      count: rm ? 20 : 90,
+      count: [90, 20],
       colors: [palette.sun, palette.coral, palette.pink, palette.tangerine, palette.cream],
       speed: [500, 1500],
       life: [1.2, 2.4],
       size: [16, 34],
     })
-    k.add(sparks.view)
-    tl.after(sparks.update)
     tl.cue(tPeak - 0.08, 'pop').cue(tPeak, 'chime', { gain: 0.8 })
 
     // The date and count.
