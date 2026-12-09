@@ -31,8 +31,8 @@
   const audio = new LiveAudio()
 
   function play() {
-    // Inside the click, so WebKit lets the sound start.
-    void audio.unlock()
+    // Inside the click, so WebKit lets the sound start. Never awaited.
+    audio.unlock()
     screen = 'show'
   }
 </script>

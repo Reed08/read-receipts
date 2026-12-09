@@ -8,6 +8,14 @@ class FakeParam {
   setValueAtTime() {
     return this
   }
+  /** Records the target as `value`, so tests see where a fade is heading. */
+  setTargetAtTime(v: number) {
+    this.value = v
+    return this
+  }
+  cancelScheduledValues() {
+    return this
+  }
   linearRampToValueAtTime(v: number) {
     this.ramps.push(v)
     return this
@@ -31,17 +39,22 @@ class FakeNode {
   buffer: unknown = null
   loop = false
   playing = false
+  startOffset = 0
   disconnected = false
+  outputs: FakeNode[] = []
   onended: (() => void) | null = null
   constructor(private sources?: FakeNode[]) {}
   connect<T>(n: T) {
+    this.outputs.push(n as FakeNode)
     return n
   }
   disconnect() {
     this.disconnected = true
+    this.outputs = []
   }
-  start() {
+  start(_when = 0, offset = 0) {
     this.playing = true
+    this.startOffset = offset
     this.sources?.push(this)
   }
   stop() {
@@ -49,26 +62,36 @@ class FakeNode {
   }
 }
 
-/** Like a real AudioContext, `state` only changes once suspend()/resume() finish. */
+const LOOP_SECONDS = 9.23
+
+/**
+ * Like WebKit's AudioContext: starts suspended, and `state` only changes once
+ * resume() settles. With `resume: 'never'` the promise never settles.
+ */
 class FakeContext {
-  state: AudioContextState = 'running'
+  state: AudioContextState = 'suspended'
   currentTime = 0
   sampleRate = 48_000
   destination = new FakeNode()
   gains: FakeNode[] = []
   sources: FakeNode[] = []
-  oscillators = 0
-  resume = () => this.settle('running')
-  suspend = () => this.settle('suspended')
-  async close() {}
-  private settle(state: AudioContextState) {
-    return new Promise<void>((r) =>
-      setTimeout(() => {
-        this.state = state
-        r()
-      }, 5),
-    )
+  resumeCalls = 0
+  suspendCalls = 0
+  constructor(private resumeMode: 'settles' | 'never' = 'settles') {}
+  resume = () => {
+    this.resumeCalls++
+    if (this.resumeMode === 'never') return new Promise<void>(() => {})
+    return Promise.resolve().then(() => {
+      this.state = 'running'
+    })
   }
+  suspend = () => {
+    this.suspendCalls++
+    return Promise.resolve().then(() => {
+      this.state = 'suspended'
+    })
+  }
+  async close() {}
   createGain = () => {
     const g = new FakeNode()
     this.gains.push(g)
@@ -77,114 +100,228 @@ class FakeContext {
   createDynamicsCompressor = () => new FakeNode()
   createBiquadFilter = () => new FakeNode()
   createBufferSource = () => new FakeNode(this.sources)
-  createOscillator = () => {
-    this.oscillators++
-    return new FakeNode(this.sources)
-  }
+  createOscillator = () => new FakeNode(this.sources)
   createBuffer = (_c: number, length: number) => ({ getChannelData: () => new Float32Array(length) })
-  startRendering = async () => ({ length: 1 })
 }
 
-function setup(music = false) {
-  const ctx = new FakeContext()
-  const audio = new LiveAudio({ createContext: () => ctx as unknown as AudioContext, music })
-  return { audio, ctx }
+function deferred<T>() {
+  let resolve!: (v: T) => void
+  const promise = new Promise<T>((r) => (resolve = r))
+  return { promise, resolve }
+}
+
+const flush = () => new Promise((r) => setTimeout(r, 0))
+
+function setup(o: { music?: boolean; resume?: 'settles' | 'never' } = {}) {
+  const ctx = new FakeContext(o.resume)
+  // The music loop renders on an OfflineAudioContext; the test decides when it finishes.
+  const render = deferred<{ duration: number }>()
+  vi.stubGlobal(
+    'OfflineAudioContext',
+    class extends FakeContext {
+      startRendering = () => render.promise
+    },
+  )
+  const audio = new LiveAudio({ createContext: () => ctx as unknown as AudioContext, music: o.music ?? false })
+  /** The show-level gain: the first gain LiveAudio creates. */
+  const out = () => ctx.gains[0]
+  /** SFX buses (and the music's gain) still connected to the show gain. */
+  const connected = () => ctx.gains.filter((g) => g !== out() && g.outputs.includes(out()))
+  const finishRender = async () => {
+    render.resolve({ duration: LOOP_SECONDS })
+    await flush()
+  }
+  return { audio, ctx, out, connected, finishRender }
 }
 
 /** The looping music source, if one is playing. */
-const musicPlaying = (ctx: FakeContext) => ctx.sources.some((s) => s.loop && s.playing)
+const music = (ctx: FakeContext) => ctx.sources.find((s) => s.loop && s.playing)
+
+/** Tick sounds played (a tick is one triangle oscillator; fade timers aren't). */
+const ticks = (ctx: FakeContext) => ctx.sources.filter((s) => s.type === 'triangle').length
+
+/** Let the audio clock reach the end of every scheduled fade. */
+const endFades = (ctx: FakeContext) => {
+  for (const s of [...ctx.sources]) if (!s.loop) s.onended?.()
+}
 
 afterEach(() => {
-  vi.useRealTimers()
   vi.unstubAllGlobals()
 })
 
 describe('LiveAudio', () => {
-  it('never resumes sound while the show is paused, whatever the gesture', async () => {
-    const { audio, ctx } = setup()
-    await audio.unlock()
-    expect(ctx.state).toBe('running')
-    await audio.setPaused(true)
-    expect(ctx.state).toBe('suspended')
-    await audio.unlock() // a tap or key press while paused
-    expect(ctx.state).toBe('suspended')
+  it('a resume() that never settles blocks nothing', async () => {
+    const { audio, ctx, out } = setup({ resume: 'never', music: true })
+    expect(audio.unlock()).toBeUndefined() // nothing to await
+    expect(ctx.resumeCalls).toBe(1)
+    audio.setPaused(false)
+    expect(out().gain.value).toBe(1)
+    audio.setPaused(true) // pausing
+    expect(out().gain.value).toBe(0)
     audio.setMuted(true)
-    audio.setMuted(false) // unmuting while paused
-    await audio.setPaused(true)
-    expect(ctx.state).toBe('suspended')
-    await audio.setPaused(false)
-    expect(ctx.state).toBe('running')
+    audio.setMuted(false) // unmuting
+    audio.unlock() // the next tap asks again, at once
+    expect(ctx.resumeCalls).toBe(2)
+    audio.setPaused(false)
+    expect(out().gain.value).toBe(1)
+    audio.play({ at: 0, sound: 'tick' })
+    expect(ticks(ctx)).toBe(0) // not running yet: no sounds pile up
+    // When the context does start, cues play with no further calls.
+    ctx.state = 'running'
+    audio.play({ at: 0, sound: 'tick' })
+    expect(ticks(ctx)).toBe(1)
+    expect(ctx.suspendCalls).toBe(0)
   })
 
-  it('ends in the last requested state when calls overlap (state lags behind)', async () => {
-    const { audio, ctx } = setup()
-    await audio.unlock()
-    await audio.setPaused(true)
-    // Release a hold and close the show in the same moment.
-    const a = audio.setPaused(false)
-    const b = audio.setPaused(true)
-    await Promise.all([a, b])
-    expect(ctx.state).toBe('suspended')
-    // And the other way round: a gesture resumes, then 'p' pauses at once.
-    const { audio: audio2, ctx: ctx2 } = setup()
-    await audio2.setPaused(true)
-    await audio2.unlock()
-    const c = audio2.setPaused(false)
-    const d = audio2.setPaused(true)
-    await Promise.all([c, d])
-    expect(ctx2.state).toBe('suspended')
+  it('pause, hold and leaving silence the show at once, even while the music is rendering', async () => {
+    const { audio, ctx, out, finishRender } = setup({ music: true })
+    audio.unlock()
+    await flush()
+    audio.setPaused(false)
+    expect(out().gain.value).toBe(1)
+    audio.setPaused(true) // pause or hold: no await, already fading out
+    expect(out().gain.value).toBe(0)
+    await finishRender()
+    expect(music(ctx)).toBeUndefined() // the render finishing doesn't start it while paused
+    audio.setPaused(false)
+    expect(music(ctx)).toBeDefined()
+    audio.stop() // Escape
+    expect(out().gain.value).toBe(0)
+    expect(ctx.sources.every((s) => !s.playing)).toBe(true)
+
+    // Escape before the render finishes: the music never starts.
+    const second = setup({ music: true })
+    second.audio.unlock()
+    await flush()
+    second.audio.setPaused(false)
+    second.audio.stop()
+    await second.finishRender()
+    expect(music(second.ctx)).toBeUndefined()
   })
 
-  it('stays silent when the first gesture comes while paused (or ended)', async () => {
-    const { audio, ctx } = setup()
-    await audio.setPaused(true) // before any context exists
-    await audio.unlock()
-    expect(ctx.state).toBe('suspended')
-  })
-
-  it('brings the music back on resume after mute and unmute while paused', async () => {
-    vi.stubGlobal('OfflineAudioContext', FakeContext)
-    const { audio, ctx } = setup(true)
-    await audio.unlock()
-    expect(musicPlaying(ctx)).toBe(true)
-    await audio.setPaused(true)
+  it('mute and unmute while paused, then resume: the music comes back where it was', async () => {
+    const { audio, ctx, finishRender } = setup({ music: true })
+    audio.unlock()
+    await flush()
+    audio.setPaused(false)
+    await finishRender()
+    expect(music(ctx)?.startOffset).toBe(0)
+    ctx.currentTime = 3
+    audio.setPaused(true)
+    expect(music(ctx)).toBeUndefined()
     audio.setMuted(true)
-    expect(musicPlaying(ctx)).toBe(false)
     audio.setMuted(false)
-    await audio.unlock() // the key press that unpauses calls unlock() first…
-    expect(musicPlaying(ctx)).toBe(false)
-    await audio.setPaused(false) // …then the show unpauses
-    expect(musicPlaying(ctx)).toBe(true)
+    expect(music(ctx)).toBeUndefined() // still paused
+    ctx.currentTime = 10
+    audio.setPaused(false)
+    expect(music(ctx)?.startOffset).toBeCloseTo(3)
+    // Mute and unmute while playing, too.
+    ctx.currentTime = 12
+    audio.setMuted(true)
+    expect(music(ctx)).toBeUndefined()
+    audio.setMuted(false)
+    expect(music(ctx)?.startOffset).toBeCloseTo(5)
   })
 
-  it('plays cues only when running, unmuted and not paused', async () => {
+  it('a second visit has sound', async () => {
+    const { audio, ctx, out, connected, finishRender } = setup({ music: true })
+    audio.unlock() // the Play click
+    await flush()
+    audio.setPaused(false) // the show starts
+    await finishRender()
+    audio.play({ at: 0, sound: 'tick' })
+    ctx.currentTime = 4
+    audio.stop() // Escape
+    expect(connected()).toEqual([])
+
+    audio.unlock() // Play demo again
+    audio.setPaused(false) // from the new Show's first state, outside a gesture
+    expect(out().gain.value).toBe(1)
+    expect(music(ctx)?.startOffset).toBe(0) // from the top, like the show
+    audio.play({ at: 0, sound: 'tick' })
+    expect(ticks(ctx)).toBe(2)
+
+    // If the system interrupted the context in between, the Play click resumes it.
+    audio.stop()
+    ctx.state = 'suspended'
+    const before = ctx.resumeCalls
+    audio.unlock()
+    expect(ctx.resumeCalls).toBe(before + 1)
+    await flush()
+    audio.setPaused(false)
+    audio.play({ at: 0, sound: 'tick' })
+    expect(ticks(ctx)).toBe(3)
+  })
+
+  it('changing slides while paused leaves no old buses connected; leaving disconnects everything', async () => {
+    const { audio, ctx, connected } = setup()
+    audio.unlock()
+    await flush()
+    audio.setPaused(false)
+    audio.play({ at: 0, sound: 'drumroll', dur: 2 })
+    expect(connected()).toHaveLength(1)
+    audio.setPaused(true) // the drumroll's bus fades out on the (running) audio clock
+    for (let i = 0; i < 3; i++) audio.cutSfx() // slides change while paused
+    audio.play({ at: 0, sound: 'pop' }) // ignored while paused
+    endFades(ctx)
+    expect(connected()).toEqual([])
+
+    audio.setPaused(false)
+    audio.play({ at: 0, sound: 'pop' })
+    const bus = connected()[0]
+    audio.cutSfx() // a slide change while playing fades the old bus
+    expect(bus.gain.ramps).toEqual([0])
+    expect(bus.disconnected).toBe(false)
+    audio.play({ at: 0, sound: 'pop' })
+    expect(connected()).toHaveLength(2)
+    audio.stop() // leaving: no waiting for the audio clock
+    expect(connected()).toEqual([])
+    expect(bus.disconnected).toBe(true)
+  })
+
+  it('drops buses at once when the context is not running', async () => {
+    const { audio, ctx, connected } = setup()
+    audio.unlock()
+    await flush()
+    audio.setPaused(false)
+    audio.play({ at: 0, sound: 'drumroll', dur: 2 })
+    ctx.state = 'suspended' // interrupted by the system: its clock stops
+    audio.cutSfx()
+    expect(connected()).toEqual([])
+  })
+
+  it('plays cues only when unlocked, unmuted and not paused', async () => {
     const { audio, ctx } = setup()
-    await audio.unlock()
+    audio.play({ at: 0, sound: 'tick' }) // no context yet
+    audio.unlock()
+    await flush()
+    audio.play({ at: 0, sound: 'tick' }) // the show hasn't started
+    audio.setPaused(false)
     audio.play({ at: 0, sound: 'tick' })
-    expect(ctx.oscillators).toBe(1)
-    await audio.setPaused(true)
+    expect(ticks(ctx)).toBe(1)
+    audio.setPaused(true)
     audio.play({ at: 0, sound: 'tick' })
-    await audio.setPaused(false)
+    audio.setPaused(false)
     audio.setMuted(true)
     audio.play({ at: 0, sound: 'tick' })
-    expect(ctx.oscillators).toBe(1)
+    expect(ticks(ctx)).toBe(1)
   })
 
-  it('fades out the old slide’s sounds, disconnecting on the audio clock', async () => {
-    const { audio, ctx } = setup()
-    await audio.unlock()
-    const oldBus = ctx.gains[0] // the first SFX bus
-    audio.play({ at: 0, sound: 'drumroll', dur: 2 })
-    await audio.setPaused(true) // cut while paused: the fade must still play out later
+  it('only unlock() asks the context to resume, and nothing suspends it', async () => {
+    const { audio, ctx, finishRender } = setup({ music: true })
+    audio.unlock()
+    ctx.state = 'suspended'
+    const calls = ctx.resumeCalls
+    audio.setPaused(false)
+    audio.setMuted(true)
+    audio.setMuted(false)
     audio.cutSfx()
-    expect(oldBus.gain.ramps).toEqual([0])
-    expect(oldBus.disconnected).toBe(false) // no wall-clock timer
-    const timer = ctx.sources.at(-1)!
-    timer.onended?.() // the audio clock reaches the end of the fade
-    expect(oldBus.disconnected).toBe(true)
-    await audio.setPaused(false)
-    const before = ctx.gains.length
     audio.play({ at: 0, sound: 'pop' })
-    expect(ctx.gains.length).toBeGreaterThan(before) // still plays, on the new bus
+    await finishRender()
+    audio.setPaused(true)
+    audio.stop()
+    audio.setPaused(false)
+    expect(ctx.resumeCalls).toBe(calls)
+    expect(ctx.suspendCalls).toBe(0)
   })
 })

@@ -228,118 +228,135 @@ export interface LiveAudioOptions {
   music?: boolean
 }
 
+/** Time constant of the pause/mute fade (≈ 50 ms to silence). */
+const FADE_TC = 0.01
+/** When sources cut by a pause or mute actually stop, after the fade. */
+const STOP_AFTER = 0.06
+/** Fade for the old slide's sounds when a new slide starts. */
+const CUT_FADE = 0.12
+const MUSIC_LEVEL = 0.8
+
 /**
- * The live show's sound: SFX as cues fire, plus the music loop. The
- * AudioContext is created on the first user gesture (autoplay rules).
+ * The live show's sound: SFX as cues fire, plus the music loop.
  *
- * `paused` is the show's state (paused, held or ended) and always wins:
- * gestures and unmuting never resume sound while the show is paused.
- * `ctx.state` lags behind pending suspend()/resume() calls, so every change
- * goes through `sync()`, which works from the wanted state instead.
+ * Pausing never touches the AudioContext's own state. The context is resumed
+ * only by `unlock()`, which is called inside taps and key presses, fires
+ * `resume()` and waits for nothing; after that it stays running. Pause, mute
+ * and leaving the show are synchronous changes to the audio graph: a
+ * show-level gain fades to 0, the music source stops (its loop position is
+ * kept) and the current slide's SFX bus is dropped. Nothing in here awaits
+ * `resume()`, `suspend()` or the music render, so a promise that never
+ * settles can't block anything.
  */
 export class LiveAudio {
   private ctx: AudioContext | null = null
-  private master: AudioNode | null = null
-  /** The current slide's SFX; replaced (faded out) when the slide changes. */
+  /** Everything the show plays goes through this gain; pause and mute fade it. */
+  private out: GainNode | null = null
+  /** The current slide's SFX, created when the first cue plays. */
   private sfxBus: GainNode | null = null
-  private music: AudioBufferSourceNode | null = null
+  /** Clean-ups for old SFX buses still fading out (run early by `stop()`). */
+  private fading = new Set<() => void>()
   private loop: AudioBuffer | null = null
-  private paused = false
-  /** The sync in progress (or the last one); later syncs queue behind it. */
-  private syncing: Promise<void> | null = null
+  private music: { src: AudioBufferSourceNode; gain: GainNode; t0: number } | null = null
+  /** Where in the loop the music was when it last stopped. */
+  private musicOffset = 0
+  /** The show's state: paused, held, ended or not on screen. Silent until the show says otherwise. */
+  private paused = true
+  /** Whether the graph is currently set up to be heard. */
+  private live = false
   muted = false
 
   constructor(private o: LiveAudioOptions = {}) {}
 
-  /** Call from a user gesture (click, key). Safe to call repeatedly. */
-  unlock(): Promise<void> {
-    if (!this.context()) return Promise.resolve()
-    return this.sync()
+  /**
+   * Call from inside a user gesture (click, tap, key press). Creates the
+   * context on first use and, if it isn't running (not yet unlocked, or
+   * interrupted by the system), asks it to resume. Never awaited: if the
+   * resume never settles, the show is silent until a later gesture's works.
+   */
+  unlock(): void {
+    const ctx = this.context()
+    if (!ctx || ctx.state === 'running' || ctx.state === 'closed') return
+    try {
+      ctx.resume().catch(() => {})
+    } catch {
+      // Sound is optional: a refused resume just stays quiet.
+    }
   }
 
   play(cue: SfxCue): void {
     const ctx = this.ctx
-    if (!ctx || !this.sfxBus || this.muted || this.paused || ctx.state !== 'running') return
+    if (!ctx || !this.out || !this.live || ctx.state !== 'running') return
+    this.sfxBus ??= this.bus(ctx, this.out)
     playSfx(ctx, this.sfxBus, ctx.currentTime + 0.01, cue)
   }
 
   /**
-   * A new slide started (or the slide restarted): fade out sounds still
+   * A new slide started (or the slide restarted): drop sounds still
    * scheduled for the old one, such as the rest of a drumroll.
    */
   cutSfx(): void {
-    const ctx = this.ctx
-    const old = this.sfxBus
-    if (!ctx || !old || !this.master) return
-    const FADE = 0.12
-    const now = ctx.currentTime
-    old.gain.setValueAtTime(old.gain.value, now)
-    old.gain.linearRampToValueAtTime(0, now + FADE)
-    // Disconnect on the audio clock, after the fade has actually played: a
-    // wall-clock timer would fire early while the context is suspended.
-    const timer = ctx.createOscillator()
-    const silent = ctx.createGain()
-    silent.gain.value = 0
-    timer.connect(silent).connect(old)
-    timer.onended = () => {
-      timer.disconnect()
-      silent.disconnect()
-      old.disconnect()
-    }
-    timer.start(now)
-    timer.stop(now + FADE + 0.03)
-    this.sfxBus = this.newBus(ctx, this.master)
+    // While silent, the current bus holds nothing that can be heard.
+    this.dropSfx(this.live ? CUT_FADE : 0)
   }
 
-  /** Follow the show: paused, held or ended means silent. */
-  setPaused(paused: boolean): Promise<void> {
+  /** Follow the show: paused, held or ended means silent. Takes effect at once. */
+  setPaused(paused: boolean): void {
     this.paused = paused
-    return this.sync()
+    this.apply()
   }
 
   setMuted(muted: boolean): void {
     this.muted = muted
-    if (muted) {
-      this.music?.stop()
-      this.music = null
-    } else void this.sync()
-  }
-
-  async close(): Promise<void> {
-    this.music?.stop()
-    this.music = null
-    await this.ctx?.close()
-    this.ctx = null
+    this.apply()
   }
 
   /**
-   * Bring the context to the wanted state (suspended when paused, else
-   * running), re-checking after each await so back-to-back calls converge on
-   * the latest one, then make sure the music is playing. Starts at once when
-   * idle, so resume() runs inside the user's gesture as WebKit requires.
+   * Leaving the show: silence it and disconnect every sound now. The context
+   * stays running for the next visit, which starts the music from the top.
    */
-  private sync(): Promise<void> {
-    const run = async () => {
-      const ctx = this.ctx
-      if (!ctx) return
-      // Bounded: a context WebKit has interrupted may never report the state we ask for.
-      for (let i = 0; i < 4; i++) {
-        if (ctx.state === 'closed') return
-        const want = this.paused ? 'suspended' : 'running'
-        if (ctx.state === want) break
-        await (want === 'running' ? ctx.resume() : ctx.suspend())
-      }
-      if (!this.paused && ctx.state === 'running' && !this.music && !this.muted && (this.o.music ?? true)) {
-        await this.startMusic()
-      }
+  stop(): void {
+    this.paused = true
+    this.stopMusic(true)
+    this.musicOffset = 0
+    this.apply()
+    this.sfxBus?.disconnect()
+    this.sfxBus = null
+    for (const done of this.fading) done()
+    this.fading.clear()
+  }
+
+  close(): void {
+    this.stop()
+    const ctx = this.ctx
+    this.ctx = null
+    this.out = null
+    this.loop = null
+    ctx?.close().catch(() => {})
+  }
+
+  private audible(): boolean {
+    return !this.paused && !this.muted
+  }
+
+  /** Make the graph match the wanted state. Synchronous; safe to call any time. */
+  private apply(): void {
+    const ctx = this.ctx
+    const out = this.out
+    const on = this.audible()
+    if (!ctx || !out || on === this.live) return
+    this.live = on
+    const now = ctx.currentTime
+    out.gain.cancelScheduledValues(now)
+    out.gain.setTargetAtTime(on ? 1 : 0, now, FADE_TC)
+    if (on) {
+      this.startMusic()
+    } else {
+      this.stopMusic()
+      // Sounds scheduled for after this moment (the rest of a drumroll) are
+      // dropped, so nothing runs ahead of paused visuals when it comes back.
+      this.dropSfx(STOP_AFTER)
     }
-    const next: Promise<void> = (this.syncing ? this.syncing.then(run) : run())
-      .catch(() => {}) // sound is optional: a failed resume just stays quiet
-      .finally(() => {
-        if (this.syncing === next) this.syncing = null
-      })
-    this.syncing = next
-    return next
   }
 
   private context(): AudioContext | null {
@@ -348,35 +365,109 @@ export class LiveAudio {
       this.o.createContext ??
       (typeof AudioContext === 'undefined' ? null : () => new AudioContext({ latencyHint: 'interactive' }))
     if (!create) return null
-    this.ctx = create()
-    this.master = masterChain(this.ctx)
-    this.sfxBus = this.newBus(this.ctx, this.master)
-    return this.ctx
+    const ctx = create()
+    this.ctx = ctx
+    this.out = ctx.createGain()
+    this.out.gain.value = 0
+    this.out.connect(masterChain(ctx))
+    this.live = false
+    this.renderLoop(ctx)
+    this.apply()
+    return ctx
   }
 
-  private newBus(ctx: BaseAudioContext, dest: AudioNode): GainNode {
+  private bus(ctx: BaseAudioContext, dest: AudioNode): GainNode {
     const g = ctx.createGain()
     g.connect(dest)
     return g
   }
 
-  private async startMusic(): Promise<void> {
-    if (!this.ctx || !this.master) return
-    if (!this.loop) {
-      const off = new OfflineAudioContext(2, Math.ceil(MUSIC_LOOP_SECONDS * this.ctx.sampleRate), this.ctx.sampleRate)
-      // Render a bit longer than one loop without the fade, then keep one loop.
-      playMusicLoop(off)
-      this.loop = await off.startRendering()
+  /**
+   * Retire the current SFX bus: fade it over `fade` seconds, then disconnect
+   * it on the audio clock (a wall-clock timer could fire before the fade has
+   * played). With no fade, or when the context isn't running (so its clock
+   * may not move), it is disconnected at once.
+   */
+  private dropSfx(fade: number): void {
+    const ctx = this.ctx
+    const old = this.sfxBus
+    if (!ctx || !old) return
+    this.sfxBus = null
+    if (fade <= 0 || ctx.state !== 'running') return old.disconnect()
+    const now = ctx.currentTime
+    old.gain.setValueAtTime(old.gain.value, now)
+    old.gain.linearRampToValueAtTime(0, now + fade)
+    const timer = ctx.createOscillator()
+    const silent = ctx.createGain()
+    silent.gain.value = 0
+    timer.connect(silent).connect(old)
+    const done = () => {
+      this.fading.delete(done)
+      timer.onended = null
+      timer.disconnect()
+      silent.disconnect()
+      old.disconnect()
     }
-    if (this.music || this.muted || this.paused) return
-    const src = this.ctx.createBufferSource()
+    timer.onended = done
+    this.fading.add(done)
+    timer.start(now)
+    timer.stop(now + fade + 0.03)
+  }
+
+  /** Render the music loop once, in the background; nothing waits for it. */
+  private renderLoop(ctx: AudioContext): void {
+    if (!(this.o.music ?? true) || typeof OfflineAudioContext === 'undefined') return
+    try {
+      const off = new OfflineAudioContext(2, Math.ceil(MUSIC_LOOP_SECONDS * ctx.sampleRate), ctx.sampleRate)
+      playMusicLoop(off)
+      off.startRendering().then(
+        (buf) => {
+          if (this.ctx !== ctx) return
+          this.loop = buf
+          this.startMusic() // only if the show is audible by now
+        },
+        () => {}, // no music, SFX still work
+      )
+    } catch {
+      // No music, SFX still work.
+    }
+  }
+
+  private startMusic(): void {
+    const ctx = this.ctx
+    if (!ctx || !this.out || !this.loop || this.music || !this.live) return
+    const src = ctx.createBufferSource()
     src.buffer = this.loop
     src.loop = true
-    const g = this.ctx.createGain()
-    g.gain.value = 0.8
-    src.connect(g).connect(this.master)
-    src.start()
-    this.music = src
+    const gain = ctx.createGain()
+    gain.gain.value = MUSIC_LEVEL
+    src.connect(gain).connect(this.out)
+    const now = ctx.currentTime
+    src.onended = () => {
+      src.disconnect()
+      gain.disconnect()
+    }
+    src.start(now, this.musicOffset)
+    this.music = { src, gain, t0: now - this.musicOffset }
+  }
+
+  /** Stop the music, remembering where the loop was. `now`: cut and disconnect at once. */
+  private stopMusic(now = false): void {
+    const m = this.music
+    const ctx = this.ctx
+    if (!m || !ctx) return
+    this.music = null
+    const len = this.loop?.duration ?? 0
+    const at = ctx.currentTime
+    if (len > 0) this.musicOffset = (((at - m.t0) % len) + len) % len
+    if (now) {
+      m.src.onended = null
+      m.src.stop()
+      m.src.disconnect()
+      m.gain.disconnect()
+    } else {
+      m.src.stop(at + STOP_AFTER)
+    }
   }
 }
 

@@ -23,7 +23,10 @@
     /** Dev: preview the video cut. */
     mode?: SlideMode
     reducedMotion?: boolean
-    /** Sound; unlocked by the click that started the show. */
+    /**
+     * Sound. The context is resumed only inside taps and key presses (the
+     * Play click first); everything else here is a synchronous graph change.
+     */
     audio?: LiveAudio
     onExit?(): void
   }
@@ -62,7 +65,7 @@
         onState: (s) => {
           if (destroyed) return
           const silent = s.paused || s.ended
-          if (!ps || silent !== (ps.paused || ps.ended)) void audio?.setPaused(silent)
+          if (!ps || silent !== (ps.paused || ps.ended)) audio?.setPaused(silent)
           ps = s
         },
         onCue: (cue) => audio?.play(cue),
@@ -86,9 +89,10 @@
 
   onDestroy(() => {
     destroyed = true
-    // Silence first, then stop the player, then drop any hold: releasing a
-    // hold on a live player would report "unpaused" after the screen is gone.
-    void audio?.setPaused(true)
+    // Silence and disconnect first, then stop the player, then drop any hold:
+    // releasing a hold on a live player would report "unpaused" after the
+    // screen is gone.
+    audio?.stop()
     player?.destroy()
     presses.cancel()
     stage?.destroy()
@@ -105,7 +109,7 @@
   })
 
   function down(e: PointerEvent) {
-    if (e.button === 0) void audio?.unlock()
+    if (e.button === 0) audio?.unlock()
     presses.down(e)
   }
 
@@ -116,7 +120,7 @@
     // Escape works even if the show never started.
     if (action.type === 'exit') return onExit?.()
     if (!player) return
-    void audio?.unlock()
+    audio?.unlock()
     if (action.type === 'next') player.next()
     else if (action.type === 'prev') player.prev()
     else if (action.type === 'pause') player.togglePaused()
@@ -124,10 +128,22 @@
     else player.choose(action.index)
   }
 
+  /** A hidden window stops drawing, so pause the show too; a tap or key resumes it. */
+  function visibility() {
+    if (document.hidden && ps && !ps.ended) player?.setPaused(true)
+  }
+
+  /** A screen-reader guess button: a gesture like any tap. */
+  function chooseButton(i: number) {
+    audio?.unlock()
+    player?.choose(i)
+  }
+
   const alt = $derived(ps ? ps.slide.altText(stats) : '')
 </script>
 
 <svelte:window onkeydown={key} />
+<svelte:document onvisibilitychange={visibility} />
 
 <div class="show">
   <div class="frame">
@@ -163,7 +179,7 @@
   {#if ps?.gate}
     <div class="sr-only" role="group" aria-label={ps.gate.prompt}>
       {#each ps.gate.choices as choice, i (i)}
-        <button onclick={() => player?.choose(i)}>{i + 1}. {choice}</button>
+        <button onclick={() => chooseButton(i)}>{i + 1}. {choice}</button>
       {/each}
     </div>
   {/if}
