@@ -1,4 +1,4 @@
-// The ordered slide lists (PLAN.md §4). M4 fills in the rest.
+// The ordered slide lists (PLAN.md §4).
 
 import type { WrappedStats } from '../stats/types'
 import { coldOpen } from './cold-open'
@@ -9,7 +9,18 @@ import { lateNight } from './3am-club'
 import { speedDemon } from './speed-demon'
 import { laughReport } from './laugh-report'
 import { emojiPodium } from './emoji-podium'
+import { toughCrowd } from './tough-crowd'
+import { carrying } from './carrying'
+import { groupMvp } from './group-mvp'
+import { glowUp } from './glow-up'
 import { top5 } from './top-5'
+import { personality } from './personality'
+import { summary } from './summary'
+import { race } from './race'
+import { streak } from './streak'
+import { signature } from './signature'
+import { smash } from './smash'
+import { whoSaidIt } from './who-said-it'
 import type { SlideDef } from './types'
 
 /** The main show, in order. */
@@ -22,13 +33,17 @@ export const mainShow: SlideDef[] = [
   speedDemon,
   laughReport,
   emojiPodium,
-  // 9–12 (tough-crowd, carrying, group-mvp, glow-up) come before Top 5 in the second M4 thread.
+  toughCrowd,
+  carrying,
+  groupMvp,
+  glowUp,
   top5,
-  // 14–15 (personality, summary) follow it.
+  personality,
+  summary,
 ]
 
 /** After the finale ("Want more?"). */
-export const bonusRound: SlideDef[] = []
+export const bonusRound: SlideDef[] = [race, streak, signature, smash, ...whoSaidIt]
 
 export const allSlides: SlideDef[] = [...mainShow, ...bonusRound]
 

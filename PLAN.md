@@ -12,7 +12,7 @@ This file is the single source of truth: a fresh session should be able to conti
 | 1. Plan, risks, slide list, PLAN.md, CLAUDE.md | ✅ done (2026-12-08) |
 | 2. Scaffold, synthetic DB, stats engine + tests | ✅ done (2026-12-08, merged to `main`) |
 | 3. One polished slide + MP4 export (template) | ✅ done (2026-12-09, merged to `main`). The look is approved; the live-audio redesign passed two reviews. Manual checks still open for the user: see §10 |
-| 4. Remaining slides + navigation | ⏳ in progress on branch `m4-slides`, in two threads. **(a) done 2026-12-09**: slides 1–8, transitions, show flow (bonus prompt, section progress bars, "not enough" screen). **(b) next**: slides 9–15, bonus round, highlight sequence, copy pass. Recommended for (b): **Sonnet, medium effort** (see §10) |
+| 4. Remaining slides + navigation | ✅ done on branch `m4-slides` (2026-12-09; not merged, not pushed): (a) slides 1–8, transitions, show flow; (b) slides 9–15, the bonus round, the highlight sequence, the copy pass. The look is **not yet approved by the user** (§10). Recommended for M5: **Sonnet, medium effort** |
 | 5. Onboarding, privacy options, release polish | ⬜ |
 
 ### Decisions
@@ -295,6 +295,8 @@ All main + bonus slides per §4, the show flow (Cold Open → … → Summary �
 
 **M4 thread (a) result (2026-12-09):** slides 1–8 are built (`cold-open`, `year-in-texts`, `thumb-marathon`, `popped-off`, `3am-club`, `speed-demon`, `laugh-report`, `emoji-podium`), registered in `mainShow` ahead of Top 5. `pnpm verify` is green (158 TS tests). Checked in headless WebKit: every slide at several times, the whole show by arrow keys, and an MP4 export (45.8 s, H.264 1080×1920 + AAC, 6 s to render). The look is **not yet approved by the user**: this is the "look check after the first few slides" from §10. The highlight video has 7 slides so far (cold-open, year-in-texts, thumb-marathon, popped-off, 3am-club, emoji-podium, Top 5); the budget test (`slides.test.ts`, ≤ 60 s) stays in force as the rest are added.
 
+**M4 thread (b) result (2026-12-09):** slides 9–15 (`tough-crowd`, `carrying`, `group-mvp`, `glow-up`, `personality`, `summary`) are in `mainShow` in §4 order, and the bonus round is `race`, `streak`, `signature`, `smash`, `who-said-it-1…3`. `pnpm verify` is green (240 TS tests). Checked in headless WebKit: every new slide's last frame (screenshots read by Claude), and the highlight MP4 (58.8 s, H.264 1080×1920 + AAC, nine slides). Not checked by Claude: the whole show by keys with the bonus prompt on the new bonus slides, and the real-app audio (user's checks in §10). The Summary Card is now the Export screen's PNG (`STILL_SLIDE = 'summary'`).
+
 ### M5: Onboarding, privacy options, release polish
 Onboarding (Welcome, FDA with relaunch, Contacts, year picker, "Who's this?" rename screen, privacy toggles, exclude people), clear error screens, demo mode entry point, app icon, README (GIF made from demo data, install for non-programmers, a privacy explainer, a non-affiliation disclaimer), CONTRIBUTING, ADDING_A_SLIDE, GitHub Actions (CI on macOS; a release workflow with `tauri-action` producing a universal DMG on tags; documented signing/notarization secrets), and a manual real-data smoke test by the user.
 
@@ -351,16 +353,16 @@ Onboarding (Welcome, FDA with relaunch, Contacts, year picker, "Who's this?" ren
 | 2026-12-09 | **Shared slide tests:** `slides.test.ts` runs the same checks over `allSlides` (shuffled-seek determinism in both modes, lengths and cues, last frame readable under every name mode and with reduced motion, alt text, availability, highlight ≤ 60 s). It caught a real bug (`popped-off`'s shake offset stayed set when seeking back before the chart began). |
 | 2026-12-09 | Copy: "Ghost" is "Playing it cool" and the reply race is exaggerated for the joke (labelled by the real medians under it); the slide kicker is "Reply speed". Moon crescent is a two-arc outline (`cut()` made a broken shape in Pixi). |
 
-## 10. Next steps
-**M4 thread (a) is done (2026-12-09)**, on branch `m4-slides` (not merged, not pushed). Slides 1–8, transitions and the show flow are in; see §8.
+| 2026-12-09 | **M4 (b):** shared `slides/parts.ts` (`personCard`: avatar, tag, name, line, optional crown) and `slides/alt.ts` (`nameOf`, `pct`). Personality copy lives in `personality/archetypes.ts` (name, tagline, evidence sentence per archetype, all kind). The Summary Card shows up to six tiles (messages, words, #1, busiest day, top emoji, streak, with "days texting" as the always-present fallback) plus the personality; everything is in by ≈ 3 s so the last frame is the image. Highlight video = 58.8 s (personality 7 s, summary 6 s). |
+| 2026-12-09 | **Bonus round:** `race` interpolates month-end totals (rank slots interpolate between the integer-month ranks, so it stays a pure function of t); `who-said-it-1…3` are one gated slide per round (`needsText`, `interactive`, no highlight), built by `buildWhoSaidIt(round)`; the gate loops a static 0.6 s stretch and the video cut just plays the reveal. Text slides hide without `includeText`; `smash` also needs ≥ 2 smashes. Bars drawn with rounded ends are redrawn per frame instead of scaled (scaling stretched the corners; fixed in slides 2, 7 and 8 too). |
+| 2026-12-09 | `backOut(0)` is not exactly 0 in floating point: gate by `progress(...) > 0` before using it as an on/off value (the who-said-it seam test caught it). |
 
-**M4 thread (b):** start in a new thread: "Read CLAUDE.md and PLAN.md, then do milestone 4, thread (b)." Recommended **Sonnet, medium effort** (if the first look check says the slides are bland, switch to Opus for the rest). Stay on `m4-slides`. Scope:
-1. Slides 9–15 of §4: `tough-crowd`, `carrying`, `group-mvp`, `glow-up`, `personality` (archetype catalog with copy and evidence lines from `personality.evidence`), `summary` (Summary Card; then switch `STILL_SLIDE` in `Export.svelte` to it). Register them in `mainShow` in §4 order (Top 5 is #13, so slides 9–12 go before it and 14–15 after). Add each slide's theme to `themes` and its stats field to `SECTION` in `slides.test.ts`.
-2. The bonus round (`bonusRound` in `registry.ts`; the prompt and section bars already work): `race` (monthly bar race), `streak`, then the text slides with `needsText: true`: `signature`, `smash`, `who-said-it`. Who Said It is interactive and has one gate per slide, so build it as one slide per round (`who-said-it-1…3`, `section: 'bonus'`), never in the video. Check the demo data has `includeText: true` (it does) so the demo shows them.
-3. Highlight sequence: add `highlight: true` and a `videoDuration` to `personality` (7 s) and `summary` (6 s) so the total stays ≤ 60 s (now 45.8 s with seven slides; `slides.test.ts` enforces it).
-4. Copy and tone pass over all 20 slides (PLAN.md §4 tone notes, R9: no negative superlatives about the user), then `/code-review medium` is optional, `/simplify` after (§11).
-5. Update §0 and this section, run `pnpm verify`, commit, and recommend the model for M5.
-Look-check material for the user: freeze-frame URLs, e.g. `pnpm dev:web` then `?slide=popped-off&t=3.2`, or `?slide=3am-club&t=8`.
+## 10. Next steps
+**M4 is done (2026-12-09)** on branch `m4-slides` (not merged, not pushed). All 15 main slides, the 5-slide bonus round (7 slide entries) and the highlight video are in; see §8.
+
+**Before merging, the user should:** (1) look at the slides (`pnpm dev:web`, e.g. `?slide=personality&t=9`, `?slide=summary&t=7`, `?slide=race&t=16`, `?slide=who-said-it-1`) and say whether the look is right; the first look check is still open; (2) read the copy once (§11 "User-only steps"); (3) optionally `/code-review medium`, then `/simplify` (§11).
+
+**M5 (Onboarding, privacy options, release polish):** start in a new thread: "Read CLAUDE.md and PLAN.md, then do milestone 5." Recommended **Sonnet, medium effort**. Scope: §8 M5. Notes from M4 that matter there: the "Include words from messages" toggle must also decide `meta.includeText` (the text slides check it); Who Said It, Signature and Smash are only shown with it on.
 
 **Still open for the user (manual, not recorded as done):** play the exported MP4 in QuickTime and Photos, try the save dialog (`pnpm tauri dev` → Export), and the by-ear audio check below. Claude couldn't click inside the native window (UI scripting isn't enabled). If an audio step fails, write up which one and take it to an Opus, high thread (§11 "Stuck"); don't patch it mid-M4.
 

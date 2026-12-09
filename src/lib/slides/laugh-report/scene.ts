@@ -70,8 +70,6 @@ export function buildLaughReport(ctx: SlideContext): SlideInstance {
       label.position.set(70, 0)
       fitWidth(label, ROW.barX - 70 - 30)
       const bar = new Graphics()
-        .roundRect(0, -ROW.barH / 2, ROW.barW, ROW.barH, ROW.barH / 2)
-        .fill({ color: winner ? k.theme.accent : palette.cream })
       bar.x = ROW.barX
       const frac = r.count / max
       const num = display('0', { size: 52, color: k.theme.fg, anchor: { x: 0, y: 0.5 } })
@@ -79,10 +77,13 @@ export function buildLaughReport(ctx: SlideContext): SlideInstance {
       k.add(row)
       const at = growAt + i * 0.1 * s
       riseIn(tl, row, { at: 0.8 * s + i * 0.08, dur: 0.5, by: 30 })
-      tl.to(bar, { 'scale.x': [0.001, frac] }, { at, dur: growDur, ease: 'quartOut' })
       tl.after((t) => {
         const p = progress(t, at, growDur)
         const e = easings.quartOut(p)
+        // Redrawn at its width each frame, so the round ends never stretch.
+        bar.clear()
+        const w = ROW.barW * frac * e
+        if (w >= 1) bar.roundRect(0, -ROW.barH / 2, w, ROW.barH, Math.min(ROW.barH / 2, w / 2)).fill({ color: winner ? k.theme.accent : palette.cream })
         setText(num, fmt(Math.round(r.count * e)))
         num.x = ROW.barX + ROW.barW * frac * e + 24
       })

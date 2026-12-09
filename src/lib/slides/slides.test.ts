@@ -26,7 +26,16 @@ const SECTION: Record<string, keyof WrappedStats> = {
   'speed-demon': 'replySpeed',
   'laugh-report': 'laughs',
   'emoji-podium': 'emoji',
+  'tough-crowd': 'reactions',
+  carrying: 'carrying',
+  'group-mvp': 'groupMvp',
+  'glow-up': 'glowUp',
   'top-5': 'topPeople',
+  race: 'monthlyRace',
+  streak: 'streak',
+  signature: 'signaturePhrase',
+  smash: 'smashes',
+  'who-said-it-1': 'whoSaidIt',
 }
 
 function build(def: SlideDef, mode: SlideMode, stats: WrappedStats = demoStats(), reducedMotion = false) {
@@ -108,7 +117,7 @@ describe('the show', () => {
     expect(new Set(ids).size).toBe(ids.length)
   })
 
-  it('opens with the cold open and gives year-in-texts to everyone', () => {
+  it('opens with the cold open and gives everyone the always-on slides', () => {
     const s = demoStats()
     expect(availableSlides(mainShow, s)[0].id).toBe('cold-open')
     const bare: WrappedStats = {
@@ -120,8 +129,18 @@ describe('the show', () => {
       laughs: null,
       emoji: null,
       topPeople: null,
+      reactions: null,
+      carrying: null,
+      groupMvp: null,
+      glowUp: null,
     }
-    expect(availableSlides(mainShow, bare).map((d) => d.id)).toEqual(['cold-open', 'year-in-texts'])
+    // Personality and the summary card are for everyone.
+    expect(availableSlides(mainShow, bare).map((d) => d.id)).toEqual([
+      'cold-open',
+      'year-in-texts',
+      'personality',
+      'summary',
+    ])
   })
 
   it('fits the highlight video in 60 seconds', () => {

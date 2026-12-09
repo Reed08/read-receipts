@@ -62,10 +62,15 @@ export function buildEmojiPodium(ctx: SlideContext): SlideInstance {
       const x = CX + spot.dx
       const at = (2.3 + i * 0.7) * s
 
-      const block = new Graphics().roundRect(-BLOCK_W / 2, -spot.h, BLOCK_W, spot.h, 28).fill({ color: spot.color })
+      const block = new Graphics()
       block.position.set(x, BASE_Y)
       k.add(block)
-      tl.to(block, { 'scale.y': [0.001, 1] }, { at, dur: 0.5, ease: 'quartOut' })
+      // Redrawn at its height each frame, so the rounded corners never stretch.
+      tl.after((t) => {
+        const h = spot.h * easings.quartOut(progress(t, at, 0.5))
+        block.clear()
+        if (h >= 1) block.roundRect(-BLOCK_W / 2, -h, BLOCK_W, h, Math.min(28, h / 2)).fill({ color: spot.color })
+      })
       tl.cue(at, 'whoosh', { gain: 0.35 })
 
       const num = display(String(rank + 1), { size: 110, color: palette.ink })

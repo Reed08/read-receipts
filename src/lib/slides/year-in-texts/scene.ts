@@ -2,6 +2,8 @@
 // received, then "that's N a day".
 
 import { Container, Graphics } from 'pixi.js'
+import { easings } from '../../engine/easing'
+import { progress } from '../../engine/timeline'
 import { popIn, riseIn } from '../../look/motion'
 import { body, display, fitWidth, fmt } from '../../look/text'
 import { CONTENT_W, CX, palette, themes } from '../../look/tokens'
@@ -51,18 +53,23 @@ export function buildYearInTexts(ctx: SlideContext): SlideInstance {
     const sentW = barW * (totals.sent / total)
     const bar = new Container()
     bar.position.set(CX - barW / 2, y)
-    const sent = new Graphics().roundRect(0, -barH / 2, sentW, barH, barH / 2).fill({ color: k.theme.accent })
+    const sent = new Graphics()
     const recv = new Graphics()
-      .roundRect(0, -barH / 2, barW - sentW - 8, barH, barH / 2)
-      .fill({ color: palette.cream })
     recv.x = sentW + 8
     bar.addChild(sent, recv)
     k.add(bar)
     const barAt = countAt + countDur + 0.2 * s
     tl.set(bar, { alpha: 0 }, 0)
     tl.to(bar, { alpha: [0, 1] }, { at: barAt, dur: 0.1, ease: 'linear' })
-    tl.to(sent, { 'scale.x': [0.001, 1] }, { at: barAt, dur: 0.7, ease: 'quartOut' })
-    tl.to(recv, { 'scale.x': [0.001, 1] }, { at: barAt + 0.2, dur: 0.7, ease: 'quartOut' })
+    // Redrawn at their width each frame, so the round ends never stretch.
+    const grow = (g: Graphics, full: number, from: number, color: number) =>
+      tl.after((t) => {
+        const w = full * easings.quartOut(progress(t, from, 0.7))
+        g.clear()
+        if (w >= 1) g.roundRect(0, -barH / 2, w, barH, Math.min(barH / 2, w / 2)).fill({ color })
+      })
+    grow(sent, sentW, barAt, k.theme.accent)
+    grow(recv, barW - sentW - 8, barAt + 0.2, palette.cream)
     tl.cue(barAt, 'whoosh', { gain: 0.4 })
 
     const col = (label: string, n: number, x: number, color: number, at: number) => {
