@@ -100,6 +100,22 @@ describe('video presets', () => {
     expect(preset(withText(), 'full')).toEqual(MAIN)
   })
 
+  it.each([
+    ['not exportable', { exportable: false }],
+    ['made of message text', { needsText: true }],
+  ])('neither includes a slide that is %s', (_name, flags) => {
+    const slide = allSlides.find((d) => d.id === 'cold-open')!
+    const before = { ...slide }
+    Object.assign(slide, flags)
+    try {
+      for (const p of ['highlight', 'full'] as const) expect(preset(withText(), p)).not.toContain('cold-open')
+    } finally {
+      delete slide.exportable
+      delete slide.needsText
+      Object.assign(slide, before)
+    }
+  })
+
   it('both shrink to what a quiet year has', () => {
     expect(preset(thin(), 'highlight')).toEqual(['cold-open', 'year-in-texts', 'top-5', 'personality', 'summary'])
     expect(preset(thin(), 'full')).toEqual(['cold-open', 'year-in-texts', 'top-5', 'personality', 'summary'])

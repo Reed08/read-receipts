@@ -1,6 +1,8 @@
 // Name privacy for the show and exports (PLAN.md §6). Pure: returns a new
 // WrappedStats with the `people` and `groups` tables rewritten; everything
-// else refers to people by id, so it follows automatically.
+// else refers to people by id, so it follows automatically. The exception is
+// the user's own words (signature phrase, smashes), which can spell a name
+// out: those are dropped when they contain one the mode hides.
 
 import type { GroupChat, Person, WrappedStats } from './types'
 
@@ -49,6 +51,28 @@ function groupName(g: GroupChat, mode: NameMode): string | null {
   return mode === 'full' || mode === 'first' ? g.name : `Group chat ${g.id + 1}`
 }
 
+/** Lowercase words without accents, so "zoe's" matches "Zoë". */
+function words(text: string): string[] {
+  return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []
+}
+
+/**
+ * The words of contact names that `mode` doesn't show: every part of every
+ * name, except that `first` mode shows first names. Nicknames and people who
+ * aren't in the table can't be recognised, so the Export screen also warns.
+ */
+function hiddenNameWords(people: Person[], mode: NameMode): Set<string> {
+  if (mode === 'full') return new Set()
+  const contacts = people.filter((p) => p.matchedContact)
+  const parts = contacts.flatMap((p) => words(`${p.displayName} ${p.firstName ?? ''}`))
+  // Single letters (a middle initial) would match ordinary words.
+  const hidden = new Set(parts.filter((w) => w.length > 1))
+  if (mode === 'first') {
+    for (const p of contacts) for (const w of words(personName(p, mode, ''))) hidden.delete(w)
+  }
+  return hidden
+}
+
 export function applyPrivacy(stats: WrappedStats, opts: PrivacyOptions): WrappedStats {
   const mode = opts.names
   const numbers = friendNumbers(stats)
@@ -65,7 +89,11 @@ export function applyPrivacy(stats: WrappedStats, opts: PrivacyOptions): Wrapped
     }
   })
   const groups = stats.groups.map((g): GroupChat => ({ ...g, name: groupName(g, mode) }))
-  return { ...stats, people, groups }
+  const hidden = hiddenNameWords(stats.people, mode)
+  const safe = (text: string) => !words(text).some((w) => hidden.has(w))
+  const signaturePhrase = stats.signaturePhrase && safe(stats.signaturePhrase.phrase) ? stats.signaturePhrase : null
+  const smashes = stats.smashes?.filter((s) => safe(s.text)) ?? null
+  return { ...stats, people, groups, signaturePhrase, smashes: smashes?.length ? smashes : null }
 }
 
 /** The short name slides show for a person (first name where we have one). */

@@ -65,7 +65,12 @@ export function availableSlides(list: SlideDef[], s: WrappedStats): SlideDef[] {
 
 /** The highlight video sequence. */
 export function highlightSlides(s: WrappedStats): SlideDef[] {
-  return availableSlides(mainShow, s).filter((d) => d.highlight)
+  return presetSlides(s).filter((d) => d.highlight)
+}
+
+/** What a preset may include: exportable main slides, never the user's words (those are ticked by hand). */
+function presetSlides(s: WrappedStats): SlideDef[] {
+  return exportableSlides(s).filter((d) => d.section === 'main' && !d.needsText)
 }
 
 // ── Export selection (PLAN.md §8, M6) ───────────────────────────────────────
@@ -99,7 +104,7 @@ export function exportSlides(s: WrappedStats, selection: ExportSelection): Slide
     case 'highlight':
       return highlightSlides(s)
     case 'full':
-      return exportableSlides(s).filter((d) => d.section === 'main')
+      return presetSlides(s)
     case 'custom': {
       const picked = new Set(selection.ids)
       return exportableSlides(s).filter((d) => picked.has(d.id))

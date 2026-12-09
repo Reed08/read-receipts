@@ -42,25 +42,34 @@
   let preview = $state('')
   let busy = $state<'video' | 'image' | null>(null)
   let progress = $state(0)
-  let message = $state('')
-  let error = $state('')
+  /** Each outcome shows beside the button that caused it. */
+  let video = $state({ message: '', error: '' })
+  let image = $state({ message: '', error: '' })
   /** Kept apart from save errors so a good preview can clear it. */
   let previewError = $state('')
   let abort: AbortController | null = null
 
   const shown = $derived(applyPrivacy(stats, { names }))
   const year = $derived(stats.meta.year)
-  // Availability and lengths don't depend on names, so these read the raw stats
-  // (and the preview isn't redrawn when only the checklist changes).
-  const exportable = $derived(exportableSlides(stats))
-  const ids = $derived(picked ?? highlightSlides(stats).map((d) => d.id))
-  const videoSlides = $derived(exportSlides(stats, { preset, ids }))
-  const seconds = $derived(totalSeconds(videoSlides, stats))
+  // From `shown`: a name setting can take away a slide whose words include a name.
+  const exportable = $derived(exportableSlides(shown))
+  const withheld = $derived(exportableSlides(stats).filter((d) => !exportable.includes(d)))
+  const ids = $derived(picked ?? highlightSlides(shown).map((d) => d.id))
+  const videoSlides = $derived(exportSlides(shown, { preset, ids }))
+  const seconds = $derived(totalSeconds(videoSlides, shown))
   const tooLong = $derived(seconds > EXPORT_MAX_SECONDS)
-  const stillSlide = $derived(exportable.find((d) => d.id === stillId))
+  const stillSlide = $derived(exportable.find((d) => d.id === stillId) ?? exportable.find((d) => d.id === 'summary'))
+  const wordsNote = $derived(
+    names === 'full' ? 'Shows words from your messages' : 'Shows words from your messages, which may include names',
+  )
 
   function presetSeconds(id: ExportPreset): number {
-    return totalSeconds(exportSlides(stats, { preset: id, ids }), stats)
+    return totalSeconds(exportSlides(shown, { preset: id, ids }), shown)
+  }
+
+  function clearOutcomes() {
+    video = { message: '', error: '' }
+    image = { message: '', error: '' }
   }
 
   function toggle(id: string, on: boolean) {
@@ -83,7 +92,11 @@
       })
       .catch((e) => {
         // A superseded or abandoned preview mustn't overwrite the current message.
-        if (token === previewToken) previewError = `Couldn't draw the preview: ${String(e)}`
+        if (token !== previewToken) return
+        // The last slide's image would pass for this one.
+        if (preview) URL.revokeObjectURL(preview)
+        preview = ''
+        previewError = `Couldn't draw the preview: ${String(e)}`
       })
   })
 
@@ -95,7 +108,7 @@
 
   async function saveVideo() {
     busy = 'video'
-    error = message = ''
+    clearOutcomes()
     progress = 0
     abort = new AbortController()
     try {
@@ -105,10 +118,10 @@
         onProgress: (p) => (progress = p),
         signal: abort.signal,
       })
-      message = (await saveFile(blob, `Read Receipts ${year}.mp4`)) ? 'Video saved.' : ''
+      video.message = (await saveFile(blob, `Read Receipts ${year}.mp4`)) ? 'Video saved.' : ''
     } catch (e) {
-      if (e instanceof DOMException && e.name === 'AbortError') message = 'Export cancelled.'
-      else error = e instanceof Error ? e.message : String(e)
+      if (e instanceof DOMException && e.name === 'AbortError') video.message = 'Export cancelled.'
+      else video.error = e instanceof Error ? e.message : String(e)
     } finally {
       busy = null
       abort = null
@@ -119,13 +132,13 @@
     const slide = stillSlide
     if (!slide) return
     busy = 'image'
-    error = message = ''
+    clearOutcomes()
     try {
       const blob = await exportStill({ stats: shown, slide })
       const label = slide.id === 'summary' ? 'Summary' : slide.title
-      message = (await saveFile(blob, `Read Receipts ${year} ${label}.png`)) ? 'Image saved.' : ''
+      image.message = (await saveFile(blob, `Read Receipts ${year} ${label}.png`)) ? 'Image saved.' : ''
     } catch (e) {
-      error = e instanceof Error ? e.message : String(e)
+      image.error = e instanceof Error ? e.message : String(e)
     } finally {
       busy = null
     }
@@ -150,6 +163,11 @@
             {mode.label}
           </label>
         {/each}
+        {#if withheld.length > 0}
+          <p class="muted" aria-live="polite">
+            Left out because it includes a name: {withheld.map((d) => d.title).join(', ')}.
+          </p>
+        {/if}
       </fieldset>
 
       <fieldset disabled={busy !== null}>
@@ -174,9 +192,9 @@
                   />
                   <span>
                     {d.title}
-                    {#if d.needsText}<small>Shows words from your messages</small>{/if}
+                    {#if d.needsText}<small>{wordsNote}</small>{/if}
                   </span>
-                  <span class="length">{+videoSeconds(d, stats).toFixed(1)} s</span>
+                  <span class="length">{+videoSeconds(d, shown).toFixed(1)} s</span>
                 </label>
               </li>
             {/each}
@@ -212,25 +230,35 @@
           <button class="link" onclick={() => abort?.abort()}>Cancel</button>
         </div>
       {/if}
+      <p class="status" aria-live="polite">{video.message}</p>
+      {#if video.error}<p class="error" role="alert">{video.error}</p>{/if}
 
       <fieldset disabled={busy !== null}>
         <legend>Image</legend>
-        <label class="pick">
-          Slide
-          <select bind:value={stillId}>
-            {#each exportable as d (d.id)}
-              <option value={d.id}>{d.title}{d.needsText ? ' (shows your words)' : ''}</option>
-            {/each}
-          </select>
-        </label>
-        <button class="secondary" onclick={saveImage} disabled={busy !== null || !stillSlide}>Save image</button>
+        <div class="image-row">
+          <!-- Narrow windows only: the big preview is scrolled away by here. -->
+          <div class="thumb" aria-hidden="true">
+            {#if preview}<img src={preview} alt="" />{/if}
+          </div>
+          <div class="image-controls">
+            <label class="pick">
+              Slide
+              <select value={stillSlide?.id} onchange={(e) => (stillId = e.currentTarget.value)}>
+                {#each exportable as d (d.id)}
+                  <option value={d.id}>{d.title}{d.needsText ? ' (your words)' : ''}</option>
+                {/each}
+              </select>
+            </label>
+            {#if stillSlide?.needsText}<small>{wordsNote}</small>{/if}
+            <button class="secondary" onclick={saveImage} disabled={busy !== null || !stillSlide}>Save image</button>
+          </div>
+        </div>
       </fieldset>
-
       <p class="status" aria-live="polite">
-        {#if busy === 'image'}Drawing the image…{:else}{message}{/if}
+        {#if busy === 'image'}Drawing the image…{:else}{image.message}{/if}
       </p>
       {#if previewError}<p class="error" role="alert">{previewError}</p>{/if}
-      {#if error}<p class="error" role="alert">{error}</p>{/if}
+      {#if image.error}<p class="error" role="alert">{image.error}</p>{/if}
       <p class="muted">Rendered on this Mac. Saved only where you choose.</p>
     </div>
   </div>
@@ -249,17 +277,23 @@
   }
   .layout {
     display: grid;
-    grid-template-columns: minmax(9rem, 14rem) 1fr;
+    grid-template-columns: minmax(9rem, 14rem) minmax(0, 1fr);
     gap: 1.5rem;
     align-items: start;
   }
+  .thumb {
+    display: none;
+  }
   @media (max-width: 34rem) {
     .layout {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
     }
     .layout .preview {
       position: static;
       max-width: 12rem;
+    }
+    .image-row .thumb {
+      display: block;
     }
   }
   .preview {
@@ -270,7 +304,16 @@
     overflow: hidden;
     background: #1d1147;
   }
-  .preview img {
+  .thumb {
+    flex: none;
+    width: 6rem;
+    aspect-ratio: 9 / 16;
+    border-radius: 8px;
+    overflow: hidden;
+    background: #1d1147;
+  }
+  .preview img,
+  .thumb img {
     width: 100%;
     height: 100%;
     display: block;
@@ -292,11 +335,22 @@
     align-items: center;
     padding: 0.25rem 0;
   }
-  fieldset > button {
+  fieldset > button,
+  .image-controls button {
     margin-top: 0.5rem;
+  }
+  .image-row {
+    display: flex;
+    gap: 0.75rem;
+    align-items: start;
+  }
+  .image-controls {
+    flex: 1;
+    min-width: 0;
   }
   .length {
     margin-left: auto;
+    white-space: nowrap;
     color: var(--muted);
     font-variant-numeric: tabular-nums;
   }
@@ -322,6 +376,8 @@
   }
   .pick select {
     flex: 1;
+    /* Without a width, the longest option sets the column's size. */
+    width: 0;
     min-width: 0;
     font: inherit;
   }
@@ -360,8 +416,10 @@
     accent-color: var(--accent);
   }
   .status {
-    min-height: 1.4em;
-    margin: 0.5rem 0 0;
+    margin: -0.5rem 0 1rem;
+  }
+  .status:empty {
+    margin: 0;
   }
   .muted {
     color: var(--muted);

@@ -11,7 +11,7 @@
 - **Nothing leaves your Mac.** The app makes no network connections at all: no analytics, no crash reports, no updater, no online fonts. You can check: the Content Security Policy in [`src-tauri/tauri.conf.json`](src-tauri/tauri.conf.json) only allows the app's own files, and CI fails if the built app contains a web address it might fetch.
 - **Messages are read, never changed.** The Messages database is opened read-only. The app never writes to Messages or Contacts.
 - **Nothing is saved** except videos and images you choose to export. Your stats live in memory and are gone when you quit.
-- **Message text is off by default.** Phrases, keyboard smashes and the "Who said it?" game need your words, so they only appear if you tick *Include words from my messages*. Your phrase and smashes go in an exported video or image only if you tick those slides yourself; your friends' words ("Who said it?") are never exported.
+- **Message text is off by default.** Phrases, keyboard smashes and the "Who said it?" game need your words, so they only appear if you tick *Include words from my messages*. Your phrase and smashes go in an exported video or image only if you tick those slides yourself; your friends' words ("Who said it?") are never exported. A phrase that spells out a name you've chosen to hide is left out, but the app can't recognise every nickname, so check the preview.
 - **You control names.** Leave people out before the show, and pick how names appear before you export (first names, initials, or "Friend 1").
 - It's [open source](LICENSE) (GPL-3.0-or-later), so you don't have to take our word for any of this.
 
