@@ -12,8 +12,10 @@ This file is the single source of truth: a fresh session should be able to conti
 | 1. Plan, risks, slide list, PLAN.md, CLAUDE.md | ✅ done (2026-12-08) |
 | 2. Scaffold, synthetic DB, stats engine + tests | ✅ done (2026-12-08, merged to `main`) |
 | 3. One polished slide + MP4 export (template) | ✅ done (2026-12-09, merged to `main`). The look is approved; the live-audio redesign passed two reviews. Manual checks still open for the user: see §10 |
-| 4. Remaining slides + navigation | ✅ done on branch `m4-slides` (2026-12-09; not merged, not pushed): (a) slides 1–8, transitions, show flow; (b) slides 9–15, the bonus round, the highlight sequence, the copy pass. The look is **not yet approved by the user** (§10). Recommended for M5: **Sonnet, medium effort** |
-| 5. Onboarding, privacy options, release polish | ✅ done on branch `m5-onboarding` (2026-12-09; not merged, not pushed). Open for the user: the manual items in §10 (real-data smoke test, signing secrets, by-ear music check, app look-over). The synthesized score (final, not a placeholder) was added on the same branch on 2026-12-09. Recommended next: a `/code-review high` + `/security-review` thread (Sonnet, high effort), then release |
+| 4. Remaining slides + navigation | ✅ done (2026-12-09, merged to `main`). Look, copy and audio checks done by the user; reviewed + `/simplify` |
+| 5. Onboarding, privacy options, release polish | ✅ done (2026-12-09, merged to `main`). Two code reviews fixed; the user's security audit passed; the by-ear music and app checks done. CI green on `main` |
+| 6. Custom export (presets + pick slides) | ⬜ next, after the real-data smoke test (§10). Recommended: **Sonnet, medium effort** |
+| Release v0.1.0 | ⬜ after M6: the real-data smoke test, the signing decision, an `rc` dry run (§10) |
 
 ### Decisions
 - ~~D1: Name~~ **Decided 2026-12-08: "Read Receipts".** "iMessage" (Apple) and "Wrapped" (Spotify) are trademarks, so neither goes in the product name. They may appear only as plain description, e.g. "your year in iMessages", plus a non-affiliation disclaimer in the README. Use these identifiers everywhere:
@@ -38,7 +40,7 @@ This file is the single source of truth: a fresh session should be able to conti
 2. **Crunching:** the Rust engine reads chat.db read-only and returns one typed `WrappedStats` object, with progress events along the way.
 3. **The Show:** 13–15 full-screen 9:16 slides. Tap or arrow keys to navigate, hold to pause. Slides with too little data hide themselves.
 4. **Bonus Round** (opt-in after the finale): text-based slides and the interactive game.
-5. **Share:** highlight MP4 (<60 s, 1080×1920, rendered frame by frame), Summary Card PNG, names-redaction choice.
+5. **Share:** MP4 (1080×1920, rendered frame by frame): the ≤ 60 s highlight by default, or the full show or a custom pick of slides (M6); a PNG of any slide (Summary Card by default); names-redaction choice.
 6. **Demo mode:** the whole experience runs on bundled fake data, with no permissions needed.
 
 ---
@@ -233,7 +235,7 @@ interface SlideInstance { seek(t: number): void; onInput?(e): void; sfx: SfxCue[
 ## 6. Privacy UX
 - Onboarding says it plainly: "Nothing leaves your Mac. No internet, no analytics. Messages are read, never changed."
 - **Before the show:** "Include words from your messages" (signature phrase, smashes, Who Said It), **off** by default. "Leave people out" picker.
-- **Before export:** Names: *As in Contacts / First names only (default) / Initials / Hidden ("Friend 1")*, with a live preview. Group chat names follow the same choice. `applyPrivacy` is a pure TS function with unit tests. Text slides are never in the video.
+- **Before export:** Names: *As in Contacts / First names only (default) / Initials / Hidden ("Friend 1")*, with a live preview. Group chat names follow the same choice. `applyPrivacy` is a pure TS function with unit tests. Text slides stay out of the video by default. From M6, a custom export may include `signature`/`smash` (your own words) only when `includeText` is on and the user ticks them; `who-said-it` (friends' words) is never exported.
 - No persistence: stats live in memory only. Nothing is written to disk except the user's own exported files.
 
 ---
@@ -301,6 +303,20 @@ All main + bonus slides per §4, the show flow (Cold Open → … → Summary �
 **Music (2026-12-09, same branch):** the placeholder loop became a full synthesized score, final by the user's decision (no CC0 tracks). `engine/score.ts` (pure note data: sections, chords, melodies, the live loop, the video arrangement for any length, ducking), `engine/music.ts` (instruments, mixing rig with a seeded room and an echo, chunked lazy rendering, loop folding), `engine/synth.ts` (helpers shared with the SFX), `lib/debug/musicCheck.ts` + Debug → "Check music". `LiveAudio` gained ducking under cues; the rest of its machinery is unchanged. Tests: `score.test.ts` (key, chime-safe voicings, no minor-ninth clashes, ranges below the SFX, filters, loop bounds and fold, video endings for 14 lengths from 1 s to 300 s, ducking), new `audio.test.ts` cases for the live dips, `musicCheck.test.ts`. Checked in headless WebKit: every "Check music" item passes; the highlight export (58.8 s) has the music, ends silent, peaks at −2.4 dBFS; live, the music starts ~0.5 s after Play and pause/resume restarts at the right loop offset. Not checkable by Claude: how it sounds (§10, by-ear music check).
 **M5 result (2026-12-09):** Onboarding is Welcome → Access (Full Disk Access: open Settings, Relaunch) → Contacts (optional) → Setup (year, "Include words from my messages", which sets `includeText`) → Crunching (progress, cancel) → People ("Who's this?" rename + leave out, recomputes with `excludedPeople`) → Home (Play / Export). "Try the demo" skips it all. Error screens map core errors to plain language (`lib/flow/errors.ts`). New commands `open_privacy_settings` (opens one of two fixed local URLs) and `relaunch` (`AppHandle::restart`), both granted explicitly. Also: custom app icon (`assets/icon.svg` → `pnpm tauri icon`), README (with `docs/demo.gif` from demo data), CONTRIBUTING, `docs/REAL_DATA_SMOKE_TEST.md`, CI (`.github/workflows/ci.yml`: verify, JS license check, dist URL grep, `cargo deny`), release workflow (`tauri-action`, universal DMG on `v*` tags, signing secrets documented in the file), `deny.toml`, `pnpm check:licenses`. Not verified by Claude: the real Full Disk Access / Contacts prompts and relaunch (need the user's Mac), the CI and release workflows (never run), `deny.toml`'s allow-list (cargo-deny isn't installed here), and the universal build.
 Onboarding (Welcome, FDA with relaunch, Contacts, year picker, "Who's this?" rename screen, privacy toggles, exclude people), clear error screens, demo mode entry point, app icon, README (GIF made from demo data, install for non-programmers, a privacy explainer, a non-affiliation disclaimer), CONTRIBUTING, ADDING_A_SLIDE, GitHub Actions (CI on macOS; a release workflow with `tauri-action` producing a universal DMG on tags; documented signing/notarization secrets), and a manual real-data smoke test by the user.
+
+### M6: Custom export (presets + pick slides)
+**Why:** the 60 s highlight is the right default, but people want to share the slide they love (Glow Up, Group MVP) or the whole show. The architecture already supports it: every slide has a `video` mode and a `videoDuration`, the exporter takes any list of slides, and the score builds a video ending for any length (tested 1–300 s). So this is mainly an Export-screen and selection change, not new engine work.
+**Scope (Export screen):**
+1. **Video presets:** *Highlight* (default; today's `highlightSlides`, ≤ 60 s), *Full show* (every available main-show slide), *Custom*.
+2. **Custom:** a checklist of the exportable slides for these stats, in show order (main, then bonus), pre-checked with the highlight set. Each row shows its video length, plus a running total. No reordering (the order is the story and the music's arc). If Summary is picked, it always comes last, after any bonus slides.
+3. **Exportable** = available (`availableSlides`) and not `who-said-it` (friends' words and an interactive game: never in a video, per §6). `signature` and `smash` are listed only when `meta.includeText` is on, are **unchecked by default**, and are labeled "Shows words from your messages".
+4. **Length:** show the total. Over 60 s, a gentle note ("Some apps trim videos longer than a minute"). Hard cap at 300 s (`EXPORT_MAX_SECONDS`, the longest score ending tested); disable Export above it, with the reason.
+5. **Image:** pick which slide's last frame to save as the PNG (default Summary; same exportable list).
+6. Names mode and preview: unchanged and applied to everything. No choices are persisted (§6: nothing written but the user's exports).
+**Out of scope (cost vs value):** other aspect ratios or resolutions (every layout is 9:16), reordering, per-slide lengths, custom music, a GIF export.
+**Code:** `exportSlides(stats, selection)` in `registry.ts` (presets + custom; drop `Export.svelte`'s direct `highlightSlides` call); a `selection` type `{ preset: 'highlight' | 'full' | 'custom'; ids: string[] }`; keep `highlightSlides` as the default preset. Update `docs/ADDING_A_SLIDE.md` (new slides need a `video` mode and `videoDuration`, and say whether they're exportable) and the README's export section.
+**Tests:** preset contents for demo stats and thin stats; `who-said-it` never exportable; text slides only with `includeText` and only when picked; Summary last; total and cap; the score's video ending for the exact chosen total. In headless WebKit: a full-show export (~3–5 min) finishes, stays within memory, and plays with audio in sync.
+**Done when:** `pnpm verify` is green, the full-show and a custom export play in QuickTime with audio in sync, and the user approves the Export screen.
 
 ---
 
@@ -370,62 +386,29 @@ Onboarding (Welcome, FDA with relaunch, Contacts, year picker, "Who's this?" ren
 | 2026-12-09 | **Ducking under SFX** (`duckFor`, shared by live and export): pops, chimes, whooshes and blips dip the music 2–4 dB briefly (scaled by the cue's gain); ticks don't (they come in runs and would make it pump); a drumroll sinks it to 0.3 (−10.5 dB) as the roll builds, and it comes back as the reveal lands. Export: one gain curve (`duckCurve`) on the music. Live: `setTargetAtTime` on the playing music source's own gain; a deeper, longer dip already running is left alone, and `cutSfx()` (a new slide) lifts a dip that was cut off. **Machinery changes, all small:** `renderLoop` now calls `renderMusicLoop(ctx)` (chunked + folded) instead of rendering inline; `MUSIC_LEVEL` is 1 (was 0.8) so live and export music are at the same level; `play()` and `cutSfx()` call the duck. Pause/mute/leave, the loop offset and the in-phase hand-over are untouched; a pause replaces the source and its gain, so a dip can't outlive a pause (tested). Shared WebAudio helpers moved from `audio.ts` to `engine/synth.ts`. |
 | 2026-12-09 | **Music levels** (measured in WebKit by Debug → "Check music", `lib/debug/musicCheck.ts`): loop peak −13.6 dBFS, RMS −28.5 dBFS (placeholder: −12.3 / −31), so it stays under the master compressor's knee and the SFX stay on top. Music energy is 29 dB down at 1–1.8 kHz and 39 dB down at 1.8–2.6 kHz; under a drumroll's loudest stretch the music is 33 dB below the roll in the roll's band and 4.5 dB below it overall. Mix with every SFX peaks at −2.7 dBFS (same as SFX alone). The exported 58.8 s highlight: peak −2.4 dBFS, RMS −23.8 dBFS, last 50 ms below −60 dBFS. |
 | 2026-12-09 | **WebKit render precision (why "identical" means "to −100 dB"):** rendering the same score twice differs only by float noise (≈ −107 dB, from the reverb/echo). WebKit evaluates automation with lower time precision at large context times (a frequency sweep 68 s in runs ≈ 1 ms late), so the same note rendered at a different absolute time differs in phase but not in sound. Chunked rendering keeps context times under ~13 s. Seam and steady-state checks therefore compare 50 ms loudness envelopes, not samples. |
+| 2026-12-09 | M6 added: custom export (Highlight / Full show / Custom pick, image slide choice) after the real-data smoke test and before v0.1.0. It's cheap because every slide already has a video mode and the score fits any length. No other aspect ratios or reordering. |
 
 ## 10. Next steps
-**M5 is done (2026-12-09)** on branch `m5-onboarding` (not merged, not pushed). Everything in §8 M5 is in except the user-only steps below.
+**State (2026-12-09):** M1–M5 merged to `main` (pushed; CI green). All user checks done except the real-data smoke test and the release steps. The user ran a security audit (passed). No `ultra` review: decided against it on cost.
 
-**User-only steps before a release:** (1) the real-data smoke test (`docs/REAL_DATA_SMOKE_TEST.md`); (2) the by-ear music check below (the synthesized score is final; there are no CC0 tracks to pick); (3) an Apple Developer ID and the signing/notarization secrets listed at the top of `release.yml` (without them the DMG is unsigned and the README's "Open Anyway" steps apply); (4) push the branch and watch the first CI run, since the workflows have never run; (5) the open M3/M4 checks below; (6) the by-ear audio check; (7) check `cargo deny check licenses` and fix `deny.toml` if it flags something.
-
-**Reviews:** `/code-review high` and `/security-review` in a new thread (§11, Sonnet, high effort), and optionally one `ultra` review before the first public release. Include the music commits (`score.ts`, `music.ts`, the `LiveAudio` ducking).
-
-#### By-ear music check (`pnpm tauri dev`, sound on; try laptop speakers and headphones)
-Live show (Try the demo → Play):
-1. **Start:** the music comes in about ½ s after Play with a soft crash, the groove, and the lead's typing dots (three quick repeated notes, then a longer one).
-2. **Sections:** within the first ~70 s you hear four parts: the verse (the lead asks, a softer voice answers; light drums), the lift (~17 s: pads and a shaker come in, the tune climbs, a tom fill), the chorus (~34 s: crash, fuller drums, the dots hook every bar, landing on the home chord), the breather (~51 s: drums drop out for four bars, then return with a tom fill into the verse). Then it loops.
-3. **Loop point** (~68.6 s after the music starts, and every 68.6 s): no click, gap or jump in loudness; the tom fill runs straight into the verse.
-4. **Reveals** (Top 5's #1, Personality): the music sinks as the drumroll builds and comes back as the pop and chime land. The chime sounds in tune with the music wherever it falls.
-5. **Other cues:** on pops, chimes and whooshes the music dips briefly and smoothly, never pumping; ticks don't make it dip.
-6. **Balance:** the SFX are always clearly on top. The music is a bed under them, and the bass isn't boomy.
-7. **Dips and controls:** pause during a drumroll, then resume: the music comes back at full level, not stuck quiet. Press → during a drumroll: the music comes back up at once. Then rerun the earlier live-audio checks below (pause/resume, hold, mute, Escape, backgrounding).
-8. **Taste over a whole show (~5 min, 4+ loops):** warm and playful, not grating. If something wears thin (the lead's sound, the swing, the hats, the bass), say which part; each is one entry in `PARTS` (`music.ts`) or one line in `SECTIONS` (`score.ts`).
-
-Export (Export → Export video; today's cut is 58.8 s at 110.25 BPM):
-9. **Arc:** two bars of the breather's dots, the verse from ~4.4 s, the lift from ~21.8 s, the chorus from ~39.2 s (it arrives under Top 5's drumroll, so it's ducked until the reveal), the final C chord at ~56.6 s.
-10. **Ending:** the final chord rings out and is silent by the last frame: no cut-off, no fade-in-progress at the end.
-11. **No buzz or pumping** where SFX stack (the cold open's pops, the reveals).
-
-Numbers without ears: Debug (dev-only link on Home) → **Check music** renders the loop, two video lengths and a mix with every SFX in the app's own WebKit and lists each check with ✓/✗ (levels, loop seam, room for the SFX, ending silence, clipping).
-
-### Older notes (M4)
-**M4 is done (2026-12-09)** on branch `m4-slides` (not merged, not pushed). All 15 main slides, the 5-slide bonus round (7 slide entries) and the highlight video are in; see §8.
-
-**Before merging, the user should:** (1) look at the slides (`pnpm dev:web`, e.g. `?slide=personality&t=9`, `?slide=summary&t=7`, `?slide=race&t=16`, `?slide=who-said-it-1`) and say whether the look is right; the first look check is still open; (2) read the copy once (§11 "User-only steps"); (3) optionally `/code-review medium`, then `/simplify` (§11).
-
-**M5 (Onboarding, privacy options, release polish):** start in a new thread: "Read CLAUDE.md and PLAN.md, then do milestone 5." Recommended **Sonnet, medium effort**. Scope: §8 M5. Notes from M4 that matter there: the "Include words from messages" toggle must also decide `meta.includeText` (the text slides check it); Who Said It, Signature and Smash are only shown with it on.
-
-**Still open for the user (manual, not recorded as done):** play the exported MP4 in QuickTime and Photos, try the save dialog (`pnpm tauri dev` → Export), and the by-ear audio check below. Claude couldn't click inside the native window (UI scripting isn't enabled). If an audio step fails, write up which one and take it to an Opus, high thread (§11 "Stuck"); don't patch it mid-M4.
-
-#### By-ear audio check in the real app (`pnpm tauri dev`, sound on)
-1. **First play:** Home → Play demo. The music starts within about half a second, with ticks on the countdown.
-2. **Pause/resume:** press `p` (or `k`). Music and SFX stop at once and "Paused" shows. Press `p` again: the music comes back from where it stopped.
-3. **Hold:** press and hold on the slide for more than ⅓ s. It goes silent at once; on release the music comes back. Hold during the drumroll: the drumroll doesn't carry on under the frozen slide.
-4. **Mute while paused:** `p`, then `m` (badge stays "Paused"), `m` again, then `p`. The music comes back.
-5. **Mute while playing:** `m` → silent, "Muted" badge; `m` → music back.
-6. **Escape and play again:** Escape during the music → silence at once on Home. Play demo again → music from the start, SFX work.
-7. **Backgrounded window:** while playing, minimize the window (⌘M) or hide the app (⌘H). It should go silent. Bring it back: the show carries on with sound (if it stays silent, one tap brings the sound back; note whether that was needed). Also try just clicking another app without hiding the window: the show keeps playing with sound. And click Play demo, then hide the app at once: no sound while it's hidden.
-8. **Slide changes while paused:** pause, tap through to the end with →, then Escape. No leftover sound, and the next Play demo sounds normal.
+1. **User: real-data smoke test** (`docs/REAL_DATA_SMOKE_TEST.md`) on a release build (`pnpm tauri build`) from `main`. It also covers the real Full Disk Access / Contacts prompts and the relaunch. Do it **before** starting M6: the checkout is shared, so a thread on another branch would change what gets built. Report only counts and what broke, never message content. Any fixes go in a Sonnet thread on a `fix-…` branch (Opus, high if the same fix fails twice).
+2. **M6: Custom export** (§8) in a new **Sonnet, medium effort** thread: "Read CLAUDE.md and PLAN.md, then do milestone 6." Then `/code-review medium` in a new thread (§11).
+3. **Release v0.1.0:**
+   - Decide signed or unsigned. Signing needs an Apple Developer ID ($99/yr) and the secrets listed at the top of `.github/workflows/release.yml`. Unsigned works, but every user goes through the README's "Open Anyway" steps.
+   - Dry run: push tag `v0.1.0-rc.1`. The release workflow (never run yet) builds a universal DMG into a draft release.
+   - Install that DMG on another Mac or a fresh macOS user account; walk through first launch, Full Disk Access, Contacts and an export.
+   - Tag `v0.1.0` and publish the draft release (add release notes and the demo GIF). Delete the `rc` draft and tag.
 
 On a fresh clone or another machine: `pnpm install && pnpm synth` first (the fixtures are gitignored except `demo-stats.json`; tests generate their own copy, but `pnpm tauri dev` reads `fixtures/synthetic.db`).
 
-### Notes for M4
-- Screens: `src/App.svelte` switches Home / Show / Export / Debug. The debug screen (counts table, WebCodecs panel) is in `src/screens/Debug.svelte`, reachable from a dev-only link on Home.
+### Code orientation (from M3–M5)
+- Screens: `src/App.svelte` switches the onboarding flow, Home, Show, Export and Debug. The debug screen (counts table, WebCodecs panel, "Check music") is `src/screens/Debug.svelte`, reachable from a dev-only link on Home.
 - `pnpm dev:web` opens Home. Freeze-frame and loop URLs are documented at the top of `src/App.svelte` (`?slide=<id>&t=…&mode=video&pick=…&names=…&rm=1`, `?screen=export`).
-- The show plays `availableSlides(mainShow, stats)`; the video exports `highlightSlides(stats)` back to back. There are no transitions between slides yet: each slide fades its root in over 0.3 s. M4 decides the transition style and builds it as a shared helper in `look/motion.ts`, used inside each slide's own timeline so the export gets it too.
-- Per-slide colours live in `themes` in `src/lib/look/tokens.ts`; add one per slide.
-- `Export.svelte` saves Top 5's last frame as the image (`STILL_SLIDE`); switch it to the Summary Card slide when that exists.
-- The player sets `ended` after the last slide and stops the music. The bonus prompt (`bonusPrompt`) and the end button are HTML in `Show.svelte`.
-- Screenshots for look checks: Playwright WebKit from the scratchpad (not a dependency); `shots.mjs`-style scripts open `?slide=<id>&t=<sec>` at 540×960.
-- Demo data: in December 2026 the fixture year shows as partial in the app (real "now"); demo stats use a fixed `now`, so they show the full year. The synthetic "me" is an Instant Replier with no secondary traits; Top 5 is Avery, Jordan, Taylor, Casey, Sam; busiest day 2026-07-04.
+- The show plays `availableSlides(mainShow, stats)`; the video exports `highlightSlides(stats)` back to back (M6 replaces this with `exportSlides`). The PNG is the Summary slide's last frame (`STILL_SLIDE` in `Export.svelte`).
+- Per-slide colours live in `themes` in `src/lib/look/tokens.ts`. Music: `engine/score.ts` (note data, video arrangement for any length) and `engine/music.ts` (instruments, mix).
+- Screenshots for look checks: Playwright WebKit from the scratchpad (not a dependency), opening `?slide=<id>&t=<sec>` at 540×960.
+- Demo data uses a fixed `now`, so it shows the full year; Top 5 is Avery, Jordan, Taylor, Casey, Sam; busiest day 2026-07-04.
+- The by-ear audio and music checklists used for M3–M5 are in git history (`git show 92c01e6:PLAN.md`, §10) if a regression needs re-checking.
 
 ---
 
@@ -438,6 +421,8 @@ On a fresh clone or another machine: `pnpm install && pnpm synth` first (the fix
 | M3 (template: engine, export, first slide; taste matters most) | Opus, high |
 | M4 (remaining slides from the template; may be split into 2 threads) | Sonnet, medium |
 | M5 (onboarding, docs, CI, release) | Sonnet, medium |
+| M6 (custom export) | Sonnet, medium |
+| Fixes from the smoke test | Sonnet, medium (Opus, high if stuck) |
 | Stuck: the same fix failed twice | Opus, high: diagnose, update PLAN.md, hand back |
 | Change of direction (cut slides, new look) | Opus, medium, in a planning thread, not mid-build |
 | `/code-review`, `/security-review` | Sonnet |
@@ -445,7 +430,8 @@ On a fresh clone or another machine: `pnpm install && pnpm synth` first (the fix
 **Reviews before merging:** in a new thread, after the milestone thread stops.
 - M2/M3: `/code-review high <branch>`, plus `/security-review` for anything that touches data or files.
 - M4: `/code-review medium`, or skip it. Then `/simplify` after the slides are done.
-- M5: `/code-review high` + `/security-review`; optionally one `ultra` review before the first public release.
+- M5: `/code-review high` + a security audit (done). `/security-review` only sees a branch's unmerged changes, so run it before merging. No `ultra` (decided on cost).
+- M6 and fix branches: `/code-review medium`; add `/security-review` if the change touches files, saving, data or permissions.
 - Fix the real findings in the milestone thread and add a test for each. Re-review only the fixes, and only if they were substantial. Stop when a pass returns only nitpicks.
 
-**User-only steps:** M3 look approval and playing the MP4; M4 copy/tone read-through; M5 the by-ear music check, the Apple Developer ID + signing secrets, and the one real-data smoke test on the user's own Mac (release build). No Claude thread ever touches real data.
+**User-only steps:** M3 look approval and playing the MP4; M4 copy/tone read-through; M5 the by-ear music check (all done); M6 approving the Export screen; for the release: the Apple Developer ID + signing secrets, the `rc` install test, and the one real-data smoke test on the user's own Mac (release build). No Claude thread ever touches real data.
