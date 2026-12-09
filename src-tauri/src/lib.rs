@@ -114,7 +114,12 @@ fn safe_file_name(name: &str) -> Option<(String, &'static str, &'static str)> {
     let ok_chars = name
         .chars()
         .all(|c| c.is_ascii_alphanumeric() || matches!(c, ' ' | '-' | '_' | '.'));
-    if name.is_empty() || name.len() > 100 || !ok_chars || name.starts_with('.') || name.contains("..") {
+    if name.is_empty()
+        || name.len() > 100
+        || !ok_chars
+        || name.starts_with('.')
+        || name.contains("..")
+    {
         return None;
     }
     let ext = name.rsplit_once('.')?.1.to_ascii_lowercase();

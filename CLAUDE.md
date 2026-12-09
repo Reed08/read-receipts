@@ -14,6 +14,9 @@ macOS app that turns a year of iMessages into an animated recap. Bundle id `io.g
 ## Stack
 Tauri 2 · Svelte 5 + TypeScript + Vite (no SvelteKit) · Rust (`imessage-database`) · PixiJS 8 · in-house timeline (no GSAP: license) · WebCodecs + Mediabunny (MP4). pnpm. GPL-3.0-or-later.
 
+## Slides
+Follow `docs/ADDING_A_SLIDE.md`. A slide's frame is a pure function of `t` (no `Math.random`, clocks or rAF); copy Top 5's determinism test. New front-end dependencies must work under the app's CSP and Tauri's frozen `Object.prototype` (see PLAN.md decision log), which `pnpm dev:web` doesn't enforce.
+
 ## Commands
 - `pnpm verify`: everything that has to pass before you call anything done (types, lint, tests, build)
 - `pnpm test` (vitest) · `pnpm check` (svelte-check + tsc) · `cargo test --workspace`

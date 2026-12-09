@@ -13,7 +13,12 @@ export default defineConfig({
   plugins: [svelte()],
   resolve: {
     // A regex so the `?url` query survives (string aliases don't match it).
-    alias: [{ find: /^aac-encoder-worker(\?url)?$/, replacement: `${aacWorker}$1` }],
+    alias: [
+      { find: /^aac-encoder-worker(\?url)?$/, replacement: `${aacWorker}$1` },
+      // Pixi's web-worker adapter imports xmldom, which breaks under Tauri's
+      // frozen Object.prototype; we never use that adapter.
+      { find: /^@xmldom\/xmldom$/, replacement: fileURLToPath(new URL('./src/lib/engine/xmldom-stub.ts', import.meta.url)) },
+    ],
   },
   clearScreen: false,
   server: {

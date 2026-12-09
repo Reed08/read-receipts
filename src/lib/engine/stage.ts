@@ -3,6 +3,9 @@
 // export render the exact same pixels.
 
 import { autoDetectRenderer, Container, type Renderer } from 'pixi.js'
+// Pixi generates shader and uniform code with `new Function` unless this is
+// loaded; the app's CSP forbids eval, so it's required (not optional).
+import 'pixi.js/unsafe-eval'
 import { H, W } from '../look/tokens'
 
 export interface Stage {
