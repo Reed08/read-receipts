@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { MUSIC_LOOP_SECONDS, musicEvents } from './audio'
 import { frameAt, sequence, sequenceCues } from './sequence'
 
 describe('sequence', () => {
@@ -36,25 +35,5 @@ describe('sequence', () => {
       { at: 1, sound: 'pop' },
       { at: 2.5, sound: 'chime', gain: 0.5 },
     ])
-  })
-})
-
-describe('music', () => {
-  it('schedules a steady, repeating pattern inside the duration', () => {
-    const events = musicEvents(10)
-    expect(events.every((e) => e.at >= 0 && e.at < 10)).toBe(true)
-    const kicks = events.filter((e) => e.kind === 'kick').map((e) => e.at)
-    expect(kicks.length).toBeGreaterThan(5)
-    const gaps = kicks.slice(1).map((k, i) => k - kicks[i])
-    for (const g of gaps) expect(g).toBeCloseTo(gaps[0])
-  })
-
-  it('repeats exactly after one loop', () => {
-    const one = musicEvents(MUSIC_LOOP_SECONDS)
-    const two = musicEvents(2 * MUSIC_LOOP_SECONDS)
-    const second = two.filter((e) => e.at >= MUSIC_LOOP_SECONDS - 1e-9)
-    expect(second.map((e) => ({ ...e, at: +(e.at - MUSIC_LOOP_SECONDS).toFixed(6) }))).toEqual(
-      one.map((e) => ({ ...e, at: +e.at.toFixed(6) })),
-    )
   })
 })

@@ -47,11 +47,13 @@ fn friendly(e: Error) -> String {
 
 #[tauri::command]
 fn access_status() -> AccessStatus {
-    let full_disk_access = db_path()
-        .map(|p| std::fs::File::open(p).is_ok())
-        .unwrap_or(false);
+    // A missing file is not a permission problem: tell the two apart.
+    let opened = db_path().map(std::fs::File::open);
+    let messages_found = !matches!(&opened, Ok(Err(e)) if e.kind() == std::io::ErrorKind::NotFound);
+    let full_disk_access = matches!(opened, Ok(Ok(_)));
     AccessStatus {
         full_disk_access,
+        messages_found,
         contacts: contacts_provider().status(),
         using_fixture: !guard::use_real_data(),
     }
@@ -165,6 +167,52 @@ async fn save_file(app: tauri::AppHandle, request: Request<'_>) -> Result<bool, 
     .map_err(|e| e.to_string())?
 }
 
+/// The System Settings panes the app can open. A fixed list, never a URL the
+/// front end supplies.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+enum Pane {
+    FullDiskAccess,
+    Contacts,
+}
+
+#[tauri::command]
+fn open_privacy_settings(pane: Pane) -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    {
+        // Local URL scheme, not a network request.
+        let url = match pane {
+            Pane::FullDiskAccess => {
+                "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles"
+            }
+            Pane::Contacts => {
+                "x-apple.systempreferences:com.apple.preference.security?Privacy_Contacts"
+            }
+        };
+        // `status` waits for `open` to exit, so no zombie is left behind.
+        std::process::Command::new("open")
+            .arg(url)
+            .status()
+            .map_err(|e| format!("couldn't open System Settings: {e}"))
+            .and_then(|s| {
+                s.success()
+                    .then_some(())
+                    .ok_or_else(|| "couldn't open System Settings".to_string())
+            })
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = pane;
+        Err("System Settings is only available on macOS".into())
+    }
+}
+
+/// Restart the app. A Full Disk Access grant only applies to a new process.
+#[tauri::command]
+fn relaunch(app: tauri::AppHandle) {
+    app.restart();
+}
+
 /// WebCodecs capabilities reported by the debug smoke panel (no user data).
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -199,6 +247,8 @@ pub fn run() {
             available_years,
             compute_stats,
             save_file,
+            open_privacy_settings,
+            relaunch,
             log_smoke
         ])
         .run(tauri::generate_context!())

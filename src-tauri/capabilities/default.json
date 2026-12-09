@@ -10,6 +10,8 @@
     "allow-available-years",
     "allow-compute-stats",
     "allow-save-file",
+    "allow-open-privacy-settings",
+    "allow-relaunch",
     "allow-log-smoke"
   ]
 }

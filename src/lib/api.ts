@@ -15,3 +15,10 @@ export function computeStats(opts: StatsOptions, onProgress: (p: Progress) => vo
   progress.onmessage = onProgress
   return invoke<WrappedStats>('compute_stats', { opts, progress })
 }
+
+export type SettingsPane = 'fullDiskAccess' | 'contacts'
+
+export const openPrivacySettings = (pane: SettingsPane) => invoke<void>('open_privacy_settings', { pane })
+
+/** Restart the app (a Full Disk Access grant applies to a new process). */
+export const relaunch = () => invoke<void>('relaunch')

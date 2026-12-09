@@ -1,0 +1,51 @@
+# Read Receipts
+
+**Your year in texts, wrapped up.** Read Receipts is a Mac app that turns a year of your messages into an animated, Stories-style recap: your busiest day, who you text most, your laugh of choice, your texting personality, and more. Then you can save a short highlight video or a summary card to share.
+
+![A few slides from the demo recap](docs/demo.gif)
+
+> **Not affiliated with Apple or Spotify.** "iMessage" and "Messages" are trademarks of Apple Inc.; "Wrapped" is a trademark of Spotify. This project is independent and uses neither company's branding. The screenshots and GIF use made-up demo data.
+
+## Privacy, in plain words
+
+- **Nothing leaves your Mac.** The app makes no network connections at all: no analytics, no crash reports, no updater, no online fonts. You can check: the Content Security Policy in [`src-tauri/tauri.conf.json`](src-tauri/tauri.conf.json) only allows the app's own files, and CI fails if the built app contains a web address it might fetch.
+- **Messages are read, never changed.** The Messages database is opened read-only. The app never writes to Messages or Contacts.
+- **Nothing is saved** except videos and images you choose to export. Your stats live in memory and are gone when you quit.
+- **Message text is off by default.** Phrases, keyboard smashes and the "Who said it?" game need your words, so they only appear if you tick *Include words from my messages*. Text is never put in an exported video.
+- **You control names.** Leave people out before the show, and pick how names appear before you export (first names, initials, or "Friend 1").
+- It's [open source](LICENSE) (GPL-3.0-or-later), so you don't have to take our word for any of this.
+
+## Install
+
+1. Download the latest `.dmg` from the [Releases page](https://github.com/Reed08/read-receipts/releases) and drag **Read Receipts** into Applications. Needs macOS 14 or newer.
+2. Open it. The app walks you through the rest:
+   - **Full Disk Access** (required): macOS protects the Messages database, so you turn this on once in System Settings → Privacy & Security → Full Disk Access, then click *Relaunch* in the app.
+   - **Contacts** (optional): so people show as names instead of phone numbers.
+3. Pick a year and enjoy. Want a peek first? **Try the demo** needs no permissions.
+
+### Unsigned builds
+
+If the release isn't signed with an Apple Developer ID, macOS will refuse to open it the first time. To allow it: try to open the app, then go to System Settings → Privacy & Security, scroll down to the message about Read Receipts and click **Open Anyway**. (macOS 15 and later removed the older right-click → Open shortcut.) If you'd rather not trust a build, [build it yourself](#build-from-source).
+
+## Build from source
+
+Needs [Rust](https://rustup.rs), Node 22+ and [pnpm](https://pnpm.io).
+
+```sh
+pnpm install
+pnpm synth          # makes the synthetic test database in fixtures/ (once per clone)
+pnpm dev:web        # the slides in a browser, with demo data
+pnpm tauri dev      # the app, reading the synthetic database
+pnpm verify         # everything that has to pass: types, lint, tests, build
+pnpm tauri build    # a release app and DMG
+```
+
+Development builds never read your real messages or contacts; they use the made-up database in `fixtures/`. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## How it works
+
+A Rust crate (`crates/receipts-core`) reads the Messages database with [`imessage-database`](https://crates.io/crates/imessage-database), computes one typed stats object, and hands it to a Svelte + PixiJS front end that draws the slides. The same slides render the live show and the video, frame by frame, so the video matches what you saw. Plans and decisions are in [PLAN.md](PLAN.md).
+
+## License
+
+GPL-3.0-or-later. See [LICENSE](LICENSE).

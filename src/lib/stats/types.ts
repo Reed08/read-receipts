@@ -277,7 +277,12 @@ excludedPeople: Array<string>, };
 
 export type Progress = { "stage": "opening" } | { "stage": "reading", done: number, total: number, } | { "stage": "crunching" } | { "stage": "done", millis: number, };
 
-export type AccessStatus = { fullDiskAccess: boolean, contacts: ContactsStatus, 
+export type AccessStatus = { fullDiskAccess: boolean, 
+/**
+ * `false` when there is no Messages database on this Mac at all (so
+ * Full Disk Access can't be the problem).
+ */
+messagesFound: boolean, contacts: ContactsStatus, 
 /**
  * `true` in debug builds reading the synthetic fixture.
  */

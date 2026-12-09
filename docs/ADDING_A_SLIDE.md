@@ -134,6 +134,11 @@ tl.extend(b.end)
 `drumroll`; synthesized in `engine/audio.ts`). Cues never change visuals. The live player fires them as
 time passes, and the exporter mixes them into the video's audio at the same times.
 
+The music (`engine/score.ts` + `engine/music.ts`) dips under each cue by itself (`duckFor`: pops, chimes,
+whooshes and blips a little, a drumroll a lot, ticks not at all), so a slide never needs to turn it down.
+The music is in C major and stays below 1 kHz, so the chime agrees with it and the higher SFX stay clear.
+If you add a new SFX, give it a `duckFor` entry and run Debug → "Check music".
+
 ### Interaction (live only)
 
 Top 5's guess is a **gate**: `{ opensAt, loopStart, loopEnd, prompt, choices, isOpen() }`. While it's open,

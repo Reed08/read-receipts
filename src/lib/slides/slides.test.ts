@@ -79,6 +79,17 @@ describe.each(allSlides.map((d) => [d.id, d] as const))('%s', (_id, def) => {
     if (def.highlight) expect(def.videoDuration).toBeDefined()
   })
 
+  it('never stacks same-sound cues closer than 50 ms (they blur into a buzz in the export)', () => {
+    for (const mode of ['live', 'video'] as const) {
+      const last = new Map<string, number>()
+      for (const cue of [...build(def, mode).inst.sfx].sort((x, y) => x.at - y.at)) {
+        const prev = last.get(cue.sound)
+        if (prev !== undefined) expect(cue.at - prev, `${cue.sound} at ${cue.at} (${mode})`).toBeGreaterThanOrEqual(0.05)
+        last.set(cue.sound, cue.at)
+      }
+    }
+  })
+
   it('shows readable text on its last frame, under every name mode and reduced motion', () => {
     for (const names of ['full', 'first', 'initials', 'hidden'] as const) {
       for (const rm of [false, true]) {

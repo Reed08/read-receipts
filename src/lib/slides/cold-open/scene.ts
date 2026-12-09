@@ -46,8 +46,11 @@ export function buildColdOpen(ctx: SlideContext): SlideInstance {
       tl.to(holder, { x: [from.x, x], y: [from.y, y] }, { at, dur: 0.9, ease: rm ? 'quartOut' : 'backOut' })
       tl.to(holder, { alpha: [0, 1] }, { at, dur: 0.12, ease: 'linear' })
       bobs.push({ inner, phase: rng.range(0, Math.PI * 2), amp: rng.range(6, 16) })
-      if (i % 4 === 0) tl.cue(at + 0.55, 'pop', { gain: 0.35 })
+      if (live && i % 4 === 0) tl.cue(at + 0.55, 'pop', { gain: 0.35 })
     }
+    // The video packs the bubbles into ~0.2 s, so one pop per few bubbles would
+    // stack into a buzz. Space a few pops at the live show's rhythm instead.
+    if (!live) for (let c = 0; c < 4; c++) tl.cue(first + 0.55 + c * 0.11, 'pop', { gain: 0.35 })
     tl.after((t) => {
       for (const b of bobs) b.inner.y = rm ? 0 : b.amp * Math.sin(t * 1.3 + b.phase)
     })

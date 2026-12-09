@@ -5,12 +5,15 @@ import { LiveAudio } from './audio'
 class FakeParam {
   value = 1
   ramps: number[] = []
+  /** Every setTargetAtTime target, in call order. */
+  targets: number[] = []
   setValueAtTime() {
     return this
   }
   /** Records the target as `value`, so tests see where a fade is heading. */
   setTargetAtTime(v: number) {
     this.value = v
+    this.targets.push(v)
     return this
   }
   cancelScheduledValues() {
@@ -35,6 +38,9 @@ class FakeNode {
   ratio = new FakeParam()
   attack = new FakeParam()
   release = new FakeParam()
+  pan = new FakeParam()
+  delayTime = new FakeParam()
+  normalize = true
   type = ''
   buffer: unknown = null
   loop = false
@@ -108,7 +114,20 @@ class FakeContext {
   createBiquadFilter = () => new FakeNode()
   createBufferSource = () => new FakeNode(this.sources)
   createOscillator = () => new FakeNode(this.sources)
-  createBuffer = (_c: number, length: number) => ({ getChannelData: () => new Float32Array(length) })
+  createConvolver = () => new FakeNode()
+  createDelay = () => new FakeNode()
+  createStereoPanner = () => new FakeNode()
+  createBuffer = (_c: number, length: number) => ({
+    length,
+    duration: length / this.sampleRate,
+    getChannelData: () => new Float32Array(length),
+  })
+}
+
+/** A rendered buffer, as `startRendering()` would give (silent: the tests only follow the control logic). */
+const rendered = (seconds: number) => {
+  const length = Math.round(seconds * 48_000)
+  return { numberOfChannels: 2, length, duration: seconds, getChannelData: () => new Float32Array(length) }
 }
 
 function deferred<T>() {
@@ -122,7 +141,7 @@ const flush = () => new Promise((r) => setTimeout(r, 0))
 function setup(o: { music?: boolean; resume?: 'settles' | 'never' } = {}) {
   const ctx = new FakeContext(o.resume)
   // The music loop renders on an OfflineAudioContext; the test decides when it finishes.
-  const render = deferred<{ duration: number }>()
+  const render = deferred<ReturnType<typeof rendered>>()
   vi.stubGlobal(
     'OfflineAudioContext',
     class extends FakeContext {
@@ -135,7 +154,7 @@ function setup(o: { music?: boolean; resume?: 'settles' | 'never' } = {}) {
   /** Gains carrying sound (SFX buses, the music's gain) still connected to the show gain. */
   const connected = () => ctx.gains.filter((g) => g !== out() && g.gain.value !== 0 && g.outputs.includes(out()))
   const finishRender = async () => {
-    render.resolve({ duration: LOOP_SECONDS })
+    render.resolve(rendered(LOOP_SECONDS))
     await flush()
   }
   return { audio, ctx, out, connected, finishRender }
@@ -427,5 +446,39 @@ describe('LiveAudio', () => {
     audio.setPaused(false)
     expect(ctx.resumeCalls).toBe(calls)
     expect(ctx.suspendCalls).toBe(1)
+  })
+
+  it('dips the music under cues, never under ticks, and a new slide lifts a dip that was cut off', async () => {
+    const { audio, ctx, finishRender } = setup({ music: true })
+    audio.unlock()
+    await flush()
+    audio.setPaused(false)
+    await finishRender()
+    const gain = () => music(ctx)!.outputs[0].gain
+    audio.play({ at: 0, sound: 'tick' })
+    expect(gain().targets).toEqual([])
+    audio.play({ at: 0, sound: 'drumroll', dur: 2 })
+    expect(gain().targets).toEqual([0.3, 1]) // down as the roll builds, back up after it
+    audio.play({ at: 0, sound: 'pop', gain: 0.5 }) // shallower and shorter: the roll's dip stands
+    expect(gain().targets).toEqual([0.3, 1])
+    audio.cutSfx() // the slide changed before the reveal
+    expect(gain().targets.at(-1)).toBe(1)
+    expect(gain().value).toBe(1)
+  })
+
+  it('a dip never outlives a pause', async () => {
+    const { audio, ctx, finishRender } = setup({ music: true })
+    audio.unlock()
+    await flush()
+    audio.setPaused(false)
+    await finishRender()
+    audio.play({ at: 0, sound: 'drumroll', dur: 2 })
+    ctx.currentTime = 1
+    audio.setPaused(true)
+    ctx.currentTime = 5
+    audio.setPaused(false)
+    const g = music(ctx)!.outputs[0].gain
+    expect(g.value).toBe(1)
+    expect(g.targets).toEqual([])
   })
 })

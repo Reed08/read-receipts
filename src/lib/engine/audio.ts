@@ -1,73 +1,13 @@
-// Synthesized audio: SFX and a placeholder music loop, built from oscillators
-// and seeded noise, so they're original and sound the same live and in the
-// export. Everything schedules onto a BaseAudioContext, so the live show (an
+// Synthesized audio: SFX built from oscillators and seeded noise (the music
+// is in music.ts and score.ts), so they're original and sound the same live
+// and in the export. Everything schedules onto a BaseAudioContext, so the live show (an
 // AudioContext) and the exporter (an OfflineAudioContext) share one code path.
 
-import { rng } from './rng'
+import { playMusic, renderMusicLoop } from './music'
+import { duckFor } from './score'
 import type { SfxName } from './sfx'
+import { noiseHit, tone } from './synth'
 import type { SfxCue } from './timeline'
-
-const NOISE_SECONDS = 2
-
-/** Seeded white noise, one buffer per context. */
-const noiseCache = new WeakMap<BaseAudioContext, AudioBuffer>()
-function noise(ctx: BaseAudioContext): AudioBuffer {
-  let buf = noiseCache.get(ctx)
-  if (!buf) {
-    buf = ctx.createBuffer(1, ctx.sampleRate * NOISE_SECONDS, ctx.sampleRate)
-    const data = buf.getChannelData(0)
-    const r = rng('noise')
-    for (let i = 0; i < data.length; i++) data[i] = r.next() * 2 - 1
-    noiseCache.set(ctx, buf)
-  }
-  return buf
-}
-
-/** A gain node with an attack/exponential-decay envelope starting at `when`. */
-function envelope(ctx: BaseAudioContext, dest: AudioNode, when: number, peak: number, attack: number, decay: number) {
-  const g = ctx.createGain()
-  g.gain.setValueAtTime(0.0001, when)
-  g.gain.linearRampToValueAtTime(peak, when + attack)
-  g.gain.exponentialRampToValueAtTime(0.0001, when + attack + decay)
-  g.connect(dest)
-  return g
-}
-
-function tone(
-  ctx: BaseAudioContext,
-  dest: AudioNode,
-  when: number,
-  o: { type?: OscillatorType; freq: number; to?: number; peak: number; attack?: number; decay: number },
-) {
-  const osc = ctx.createOscillator()
-  osc.type = o.type ?? 'sine'
-  osc.frequency.setValueAtTime(o.freq, when)
-  if (o.to) osc.frequency.exponentialRampToValueAtTime(o.to, when + (o.attack ?? 0.005) + o.decay)
-  const env = envelope(ctx, dest, when, o.peak, o.attack ?? 0.005, o.decay)
-  osc.connect(env)
-  osc.start(when)
-  osc.stop(when + (o.attack ?? 0.005) + o.decay + 0.05)
-}
-
-function noiseHit(
-  ctx: BaseAudioContext,
-  dest: AudioNode,
-  when: number,
-  o: { filter: BiquadFilterType; freq: number; to?: number; q?: number; peak: number; attack?: number; decay: number; offset?: number },
-) {
-  const src = ctx.createBufferSource()
-  src.buffer = noise(ctx)
-  const f = ctx.createBiquadFilter()
-  f.type = o.filter
-  f.Q.value = o.q ?? 1
-  f.frequency.setValueAtTime(o.freq, when)
-  const len = (o.attack ?? 0.005) + o.decay
-  if (o.to) f.frequency.exponentialRampToValueAtTime(o.to, when + len)
-  const env = envelope(ctx, dest, when, o.peak, o.attack ?? 0.005, o.decay)
-  src.connect(f).connect(env)
-  src.start(when, (o.offset ?? 0) % (NOISE_SECONDS - len - 0.1))
-  src.stop(when + len + 0.05)
-}
 
 const SFX: Record<SfxName, (ctx: BaseAudioContext, dest: AudioNode, when: number, cue: SfxCue) => void> = {
   tick: (ctx, dest, when) => tone(ctx, dest, when, { type: 'triangle', freq: 2200, peak: 0.25, decay: 0.035 }),
@@ -119,81 +59,6 @@ export function playSfx(ctx: BaseAudioContext, dest: AudioNode, when: number, cu
   SFX[cue.sound](ctx, out, when, cue)
 }
 
-// ── Placeholder music: a soft four-chord loop (replaced by CC0 tracks in M5) ──
-
-export const MUSIC_BPM = 104
-const BEAT = 60 / MUSIC_BPM
-/** One bar per chord (Cmaj7 – Am7 – Fmaj7 – G6), as MIDI notes. */
-const CHORDS = [
-  [48, 60, 64, 67, 71],
-  [45, 57, 60, 64, 67],
-  [41, 57, 60, 65, 69],
-  [43, 55, 59, 62, 64],
-]
-export const MUSIC_LOOP_SECONDS = CHORDS.length * 4 * BEAT
-
-const midi = (n: number) => 440 * 2 ** ((n - 69) / 12)
-
-export interface MusicNote {
-  at: number
-  kind: 'pad' | 'bass' | 'kick' | 'hat'
-  freq: number
-  dur: number
-}
-
-/** The music events in [0, duration): a pure function, easy to test. */
-export function musicEvents(duration: number): MusicNote[] {
-  const out: MusicNote[] = []
-  const beats = Math.ceil(duration / BEAT)
-  for (let b = 0; b < beats; b++) {
-    const at = b * BEAT
-    const chord = CHORDS[Math.floor(b / 4) % CHORDS.length]
-    if (b % 4 === 0) {
-      for (const n of chord.slice(1)) out.push({ at, kind: 'pad', freq: midi(n), dur: 4 * BEAT })
-    }
-    out.push({ at, kind: 'bass', freq: midi(chord[0]), dur: BEAT * 0.9 })
-    if (b % 2 === 0) out.push({ at, kind: 'kick', freq: 110, dur: 0.3 })
-    out.push({ at: at + BEAT / 2, kind: 'hat', freq: 8000, dur: 0.05 })
-  }
-  return out.filter((e) => e.at < duration)
-}
-
-/** Schedule the placeholder music from `when` for `duration` seconds. */
-export function playMusic(ctx: BaseAudioContext, dest: AudioNode, when: number, duration: number, gain = 0.22): void {
-  const bus = ctx.createGain()
-  bus.gain.value = gain
-  const warm = ctx.createBiquadFilter()
-  warm.type = 'lowpass'
-  warm.frequency.value = 2400
-  warm.connect(bus).connect(dest)
-  for (const e of musicEvents(duration)) {
-    const t = when + e.at
-    if (e.kind === 'pad') {
-      const osc = ctx.createOscillator()
-      osc.type = 'triangle'
-      osc.frequency.value = e.freq
-      osc.detune.value = (e.freq % 7) - 3 // a little chorus
-      const g = ctx.createGain()
-      g.gain.setValueAtTime(0.0001, t)
-      g.gain.linearRampToValueAtTime(0.09, t + 0.4)
-      g.gain.setValueAtTime(0.09, t + e.dur - 0.3)
-      g.gain.linearRampToValueAtTime(0.0001, t + e.dur)
-      osc.connect(g).connect(warm)
-      osc.start(t)
-      osc.stop(t + e.dur + 0.05)
-    } else if (e.kind === 'bass') {
-      tone(ctx, warm, t, { type: 'sine', freq: e.freq, peak: 0.35, attack: 0.01, decay: e.dur })
-    } else if (e.kind === 'kick') {
-      tone(ctx, bus, t, { freq: 140, to: 45, peak: 0.7, attack: 0.002, decay: 0.28 })
-    } else {
-      noiseHit(ctx, bus, t, { filter: 'highpass', freq: 7000, peak: 0.08, decay: 0.04, offset: e.at })
-    }
-  }
-  // Fade the whole bed out over the last second.
-  bus.gain.setValueAtTime(gain, when + Math.max(0, duration - 1))
-  bus.gain.linearRampToValueAtTime(0.0001, when + duration)
-}
-
 // ── Export mix ───────────────────────────────────────────────────────────────
 
 export const SAMPLE_RATE = 48_000
@@ -202,7 +67,7 @@ export const SAMPLE_RATE = 48_000
 export async function renderMix(cues: SfxCue[], duration: number, o: { music?: boolean } = {}): Promise<AudioBuffer> {
   const ctx = new OfflineAudioContext(2, Math.ceil(duration * SAMPLE_RATE), SAMPLE_RATE)
   const master = masterChain(ctx)
-  if (o.music ?? true) playMusic(ctx, master, 0, duration)
+  if (o.music ?? true) await playMusic(ctx, master, duration, cues)
   for (const cue of cues) if (cue.at < duration) playSfx(ctx, master, cue.at, cue)
   return ctx.startRendering()
 }
@@ -234,7 +99,8 @@ const FADE_TC = 0.01
 const STOP_AFTER = 0.06
 /** Fade for the old slide's sounds when a new slide starts. */
 const CUT_FADE = 0.12
-const MUSIC_LEVEL = 0.8
+/** The music source's gain. 1, so the live show's music matches the export's level. */
+const MUSIC_LEVEL = 1
 
 interface MusicSource {
   src: AudioBufferSourceNode
@@ -282,6 +148,8 @@ export class LiveAudio {
   private fadingMusic: (MusicSource & { stopAt: number; done: () => void }) | null = null
   /** Where in the loop the music was when it last stopped. */
   private musicOffset = 0
+  /** The music's current dip under a cue (`duckFor`), on the source's own gain. */
+  private duck: { gain: GainNode; depth: number; until: number } | null = null
   /** The show's state: paused, held, ended, hidden or not on screen. Silent until the show says otherwise. */
   private paused = true
   /** Whether the graph is currently set up to be heard. */
@@ -318,7 +186,9 @@ export class LiveAudio {
     const ctx = this.ctx
     if (!ctx || !this.out || !this.live || ctx.state !== 'running') return
     this.sfxBus ??= this.bus(ctx, this.out)
-    playSfx(ctx, this.sfxBus, ctx.currentTime + 0.01, cue)
+    const when = ctx.currentTime + 0.01
+    playSfx(ctx, this.sfxBus, when, cue)
+    this.duckMusic(cue, when)
   }
 
   /**
@@ -328,6 +198,7 @@ export class LiveAudio {
   cutSfx(): void {
     // While silent, the current bus holds nothing that can be heard.
     this.dropSfx(this.live ? CUT_FADE : 0)
+    this.releaseDuck()
   }
 
   /** Follow the show: paused, held, ended or hidden means silent. Takes effect at once. */
@@ -482,23 +353,49 @@ export class LiveAudio {
     this.onAudioClock(ctx, now + fade + 0.03, done)
   }
 
+  /**
+   * Dip the music under a cue so it reads clearly, like the export's
+   * `duckCurve`. Only the playing source's own gain moves; a pause or mute
+   * replaces that source (and its gain) and drops the SFX, so a dip can't
+   * outlive its sounds. A dip already deeper and longer is left alone.
+   */
+  private duckMusic(cue: SfxCue, when: number): void {
+    const m = this.music
+    const d = duckFor(cue)
+    if (!m || !d) return
+    const prev = this.duck?.gain === m.gain && when < this.duck.until ? this.duck : null
+    const until = Math.max(when + d.hold, prev?.until ?? 0)
+    const depth = Math.min(d.depth, prev?.depth ?? 1)
+    if (prev && prev.depth <= d.depth && prev.until >= when + d.hold) return
+    const g = m.gain.gain
+    g.cancelScheduledValues(when)
+    g.setTargetAtTime(MUSIC_LEVEL * depth, when, d.attack / 3)
+    g.setTargetAtTime(MUSIC_LEVEL, until, d.release / 3)
+    this.duck = { gain: m.gain, depth, until }
+  }
+
+  /** A new slide: bring the music back up if a dip (say, a cut-off drumroll) is still holding it down. */
+  private releaseDuck(): void {
+    const ctx = this.ctx
+    const duck = this.duck
+    this.duck = null
+    if (!ctx || !duck || duck.gain !== this.music?.gain) return
+    const now = ctx.currentTime
+    duck.gain.gain.cancelScheduledValues(now)
+    duck.gain.gain.setTargetAtTime(MUSIC_LEVEL, now, 0.03)
+  }
+
   /** Render the music loop once, in the background; nothing waits for it. */
   private renderLoop(ctx: AudioContext): void {
     if (!(this.o.music ?? true) || typeof OfflineAudioContext === 'undefined') return
-    try {
-      const off = new OfflineAudioContext(2, Math.ceil(MUSIC_LOOP_SECONDS * ctx.sampleRate), ctx.sampleRate)
-      playMusicLoop(off)
-      off.startRendering().then(
-        (buf) => {
-          if (this.ctx !== ctx) return
-          this.loop = buf
-          this.startMusic() // only if the show is audible by now
-        },
-        noop, // no music, SFX still work
-      )
-    } catch {
-      // No music, SFX still work.
-    }
+    renderMusicLoop(ctx).then(
+      (buf) => {
+        if (this.ctx !== ctx) return
+        this.loop = buf
+        this.startMusic() // only if the show is audible by now
+      },
+      noop, // no music, SFX still work
+    )
   }
 
   /** Where the loop is at context time `at`. */
@@ -560,11 +457,4 @@ export class LiveAudio {
     this.fadingMusic = { ...m, stopAt, done }
     m.src.stop(stopAt)
   }
-}
-
-/** One seamless loop for the live show (no fade-out). */
-function playMusicLoop(ctx: OfflineAudioContext): void {
-  const bus = ctx.createGain()
-  bus.connect(ctx.destination)
-  playMusic(ctx, bus, 0, MUSIC_LOOP_SECONDS + 1)
 }
