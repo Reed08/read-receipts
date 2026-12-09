@@ -1,5 +1,5 @@
 // Keyboard Smash Hall of Fame (text only): your longest smashes, typed out
-// one by one in chat bubbles.
+// one by one in chat bubbles, counting down so the longest comes last.
 
 import { Container } from 'pixi.js'
 import { progress } from '../../engine/timeline'
@@ -40,9 +40,10 @@ export function buildSmash(ctx: SlideContext): SlideInstance {
       chip.position.set(0, 112)
       row.addChild(chip)
       k.add(row)
-      const at = 1.3 * s + i * step
+      // Last place first: the longest lands at the end.
+      const at = 1.3 * s + (smashes.length - 1 - i) * step
       popIn(tl, row, { at, from: 0.7, dur: 0.5 })
-      tl.cue(at, 'pop', { gain: 0.5 })
+      tl.cue(at, first ? 'chime' : 'pop', { gain: first ? 0.7 : 0.5 })
       const typeDur = 0.7 * s
       tl.after((t) => {
         const n = Math.round(sm.text.length * progress(t, at + 0.2, typeDur))
