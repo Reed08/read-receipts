@@ -35,7 +35,8 @@ returns early before it has reset everything it writes (the shake offset in `pop
    - `index.ts`: the `SlideDef` (id, title, availability, durations, alt text, `build`).
    - Simple slides build on `slides/kit.ts` (next section). Interactive ones (Top 5) build the timeline themselves.
 3. **Register it** in `src/lib/slides/registry.ts` (`mainShow` order is the show's energy curve; see
-   PLAN.md §4). Set `highlight: true` if it belongs in the highlight video.
+   PLAN.md §4). Set `highlight: true` if it belongs in the highlight video, and decide whether it can be
+   exported at all (see Export below).
 4. **Check it** at the dev freeze-frame URLs (`pnpm dev:web`):
    `?slide=<id>` loops it, `&t=4.2` freezes a frame, `&mode=video` shows the export cut, `&names=hidden`
    and `&rm=1` (reduced motion) check the variants, and `&pick=0` answers a guess.
@@ -61,6 +62,20 @@ export const top5: SlideDef = {
 `altText` describes everything the slide shows, in the order it shows it (Top 5 counts down so #1 is
 still announced last). Set `needsText: true` for slides that use message text; they're dropped unless
 the user turned "Include words from messages" on.
+
+## Export
+
+Every slide can be picked for a custom video or saved as an image (its video cut's last frame), so each one
+needs:
+
+- a `video` mode that works without input (no gate) and ends on a frame that reads well as a still;
+- a `videoDuration` matching that cut. The Export screen adds these up before anything is built. If the
+  length depends on the data (Top 3 vs Top 5), also set `videoLength(stats)`.
+
+Set `exportable: false` if the slide must never leave the app (Who Said It? shows friends' words). A
+`needsText` slide is exportable, but it's listed only when the user turned words on, starts unticked and is
+labelled "Shows words from your messages", so don't set `highlight` on it. `exportSlides` in `registry.ts`
+turns the user's choice into the video's slides.
 
 ## The kit (`slides/kit.ts`)
 

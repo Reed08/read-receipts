@@ -19,7 +19,7 @@ The synthetic database can't prove the app works on a real Messages history. Bef
    - one person with several numbers or emails appears once;
    - times of day look right for your time zone.
 6. **Leave someone out** (the *Before the show* screen) and confirm they disappear from every slide.
-7. **Export** the highlight video and the card; play the video in QuickTime and Photos.
+7. **Export** the highlight video, the full show and the card; play the videos in QuickTime and Photos.
 8. Tick **Include words from my messages**, rerun, and check the text slides, then confirm the exported video has none.
 9. Confirm Messages still works normally and `chat.db` was not modified (Messages shows no new "recovered" items).
 

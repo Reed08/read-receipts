@@ -1,11 +1,22 @@
 <script lang="ts">
-  // Export: pick how names appear (with a live preview), then save the
-  // highlight video or an image. Nothing is written anywhere but the path the
-  // user picks in the save dialog.
+  // Export: pick how names appear and which slides to share (with a live
+  // preview of the image), then save a video or an image. No choice is
+  // remembered, and nothing is written anywhere but the path the user picks in
+  // the save dialog.
   import { onDestroy } from 'svelte'
   import { exportStill, exportVideo } from '../lib/engine/exporter'
   import { saveFile } from '../lib/save'
-  import { highlightSlides, slideById } from '../lib/slides/registry'
+  import {
+    clock,
+    EXPORT_LONG_SECONDS,
+    EXPORT_MAX_SECONDS,
+    exportableSlides,
+    exportSlides,
+    highlightSlides,
+    totalSeconds,
+    videoSeconds,
+    type ExportPreset,
+  } from '../lib/slides/registry'
   import { applyPrivacy, DEFAULT_NAME_MODE, NAME_MODES, type NameMode } from '../lib/stats/privacy'
   import type { WrappedStats } from '../lib/stats/types'
 
@@ -16,9 +27,17 @@
   }
   let { stats, onBack }: Props = $props()
 
-  /** The image is the Summary Card slide's final frame. */
-  const STILL_SLIDE = 'summary'
+  const PRESETS: { id: ExportPreset; label: string }[] = [
+    { id: 'highlight', label: 'Highlight' },
+    { id: 'full', label: 'Full show' },
+    { id: 'custom', label: 'Custom' },
+  ]
 
+  let preset = $state<ExportPreset>('highlight')
+  /** The custom checklist; null until it's touched, meaning the highlight set. */
+  let picked = $state.raw<string[] | null>(null)
+  /** The slide whose last frame is the image. */
+  let stillId = $state('summary')
   let names = $state<NameMode>(DEFAULT_NAME_MODE)
   let preview = $state('')
   let busy = $state<'video' | 'image' | null>(null)
@@ -31,12 +50,22 @@
 
   const shown = $derived(applyPrivacy(stats, { names }))
   const year = $derived(stats.meta.year)
-  /** What there is to export with this data (both can be empty for a quiet year). */
-  const videoSlides = $derived(highlightSlides(shown))
-  const stillSlide = $derived.by(() => {
-    const slide = slideById(STILL_SLIDE)
-    return slide?.isAvailable(shown) ? slide : undefined
-  })
+  // Availability and lengths don't depend on names, so these read the raw stats
+  // (and the preview isn't redrawn when only the checklist changes).
+  const exportable = $derived(exportableSlides(stats))
+  const ids = $derived(picked ?? highlightSlides(stats).map((d) => d.id))
+  const videoSlides = $derived(exportSlides(stats, { preset, ids }))
+  const seconds = $derived(totalSeconds(videoSlides, stats))
+  const tooLong = $derived(seconds > EXPORT_MAX_SECONDS)
+  const stillSlide = $derived(exportable.find((d) => d.id === stillId))
+
+  function presetSeconds(id: ExportPreset): number {
+    return totalSeconds(exportSlides(stats, { preset: id, ids }), stats)
+  }
+
+  function toggle(id: string, on: boolean) {
+    picked = on ? [...ids, id] : ids.filter((x) => x !== id)
+  }
 
   // Re-render the preview whenever the name choice changes.
   let previewToken = 0
@@ -93,7 +122,8 @@
     error = message = ''
     try {
       const blob = await exportStill({ stats: shown, slide })
-      message = (await saveFile(blob, `Read Receipts ${year} Summary.png`)) ? 'Image saved.' : ''
+      const label = slide.id === 'summary' ? 'Summary' : slide.title
+      message = (await saveFile(blob, `Read Receipts ${year} ${label}.png`)) ? 'Image saved.' : ''
     } catch (e) {
       error = e instanceof Error ? e.message : String(e)
     } finally {
@@ -122,16 +152,58 @@
         {/each}
       </fieldset>
 
-      <div class="actions">
-        <button onclick={saveVideo} disabled={busy !== null || videoSlides.length === 0}>Export video</button>
-        <button class="secondary" onclick={saveImage} disabled={busy !== null || !stillSlide}>Save image</button>
-      </div>
-      {#if videoSlides.length === 0 || !stillSlide}
-        <p class="muted">
-          There isn't enough in this year's texts to make
-          {videoSlides.length === 0 && !stillSlide ? 'a video or an image' : videoSlides.length === 0 ? 'a video' : 'an image'}.
+      <fieldset disabled={busy !== null}>
+        <legend>Video</legend>
+        {#each PRESETS as p (p.id)}
+          <label>
+            <input type="radio" name="preset" value={p.id} bind:group={preset} />
+            {p.label}
+            <span class="length">{clock(presetSeconds(p.id))}</span>
+          </label>
+        {/each}
+
+        {#if preset === 'custom'}
+          <ul class="slides" aria-label="Slides in the video">
+            {#each exportable as d (d.id)}
+              <li>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={ids.includes(d.id)}
+                    onchange={(e) => toggle(d.id, e.currentTarget.checked)}
+                  />
+                  <span>
+                    {d.title}
+                    {#if d.needsText}<small>Shows words from your messages</small>{/if}
+                  </span>
+                  <span class="length">{clock(videoSeconds(d, stats))}</span>
+                </label>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+
+        <p class="total" aria-live="polite">
+          {videoSlides.length} {videoSlides.length === 1 ? 'slide' : 'slides'}, {clock(seconds)}
         </p>
-      {/if}
+        {#if tooLong}
+          <p class="error">
+            Videos can be up to {clock(EXPORT_MAX_SECONDS)}. Untick a few slides to export.
+          </p>
+        {:else if seconds > EXPORT_LONG_SECONDS}
+          <p class="muted">Some apps trim videos longer than a minute.</p>
+        {:else if videoSlides.length === 0}
+          <p class="muted">
+            {preset === 'custom' && exportable.length > 0
+              ? 'Pick at least one slide.'
+              : "There isn't enough in this year's texts to make this video."}
+          </p>
+        {/if}
+
+        <button onclick={saveVideo} disabled={busy !== null || videoSlides.length === 0 || tooLong}>
+          Export video
+        </button>
+      </fieldset>
 
       {#if busy === 'video'}
         <div class="progress">
@@ -140,6 +212,20 @@
           <button class="link" onclick={() => abort?.abort()}>Cancel</button>
         </div>
       {/if}
+
+      <fieldset disabled={busy !== null}>
+        <legend>Image</legend>
+        <label class="pick">
+          Slide
+          <select bind:value={stillId}>
+            {#each exportable as d (d.id)}
+              <option value={d.id}>{d.title}{d.needsText ? ' (shows your words)' : ''}</option>
+            {/each}
+          </select>
+        </label>
+        <button class="secondary" onclick={saveImage} disabled={busy !== null || !stillSlide}>Save image</button>
+      </fieldset>
+
       <p class="status" aria-live="polite">
         {#if busy === 'image'}Drawing the image…{:else}{message}{/if}
       </p>
@@ -171,11 +257,14 @@
     .layout {
       grid-template-columns: 1fr;
     }
-    .preview {
+    .layout .preview {
+      position: static;
       max-width: 12rem;
     }
   }
   .preview {
+    position: sticky;
+    top: 1rem;
     aspect-ratio: 9 / 16;
     border-radius: 14px;
     overflow: hidden;
@@ -190,7 +279,8 @@
     border: 1px solid var(--line);
     border-radius: 12px;
     padding: 0.75rem 1rem 1rem;
-    margin: 0;
+    margin: 0 0 1rem;
+    min-width: 0;
   }
   legend {
     padding: 0 0.3rem;
@@ -202,11 +292,38 @@
     align-items: center;
     padding: 0.25rem 0;
   }
-  .actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    margin: 1.25rem 0 0.75rem;
+  fieldset > button {
+    margin-top: 0.5rem;
+  }
+  .length {
+    margin-left: auto;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .slides {
+    list-style: none;
+    margin: 0.5rem 0 0;
+    padding: 0.25rem 0.75rem;
+    max-height: 15rem;
+    overflow-y: auto;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+  }
+  small {
+    display: block;
+    color: var(--muted);
+  }
+  .total {
+    margin: 0.5rem 0 0;
+    font-weight: 600;
+  }
+  fieldset p {
+    margin-bottom: 0;
+  }
+  .pick select {
+    flex: 1;
+    min-width: 0;
+    font: inherit;
   }
   button {
     font: inherit;
