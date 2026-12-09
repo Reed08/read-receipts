@@ -15,8 +15,8 @@ This file is the single source of truth: a fresh session should be able to conti
 | 4. Remaining slides + navigation | ✅ done (2026-12-09, merged to `main`). Look, copy and audio checks done by the user; reviewed + `/simplify` |
 | 5. Onboarding, privacy options, release polish | ✅ done (2026-12-09, merged to `main`). Two code reviews fixed; the user's security audit passed; the by-ear music and app checks done. CI green on `main` |
 | 6. Custom export (presets + pick slides) | ✅ done (2026-12-09, merged to `main`). Reviewed and findings fixed; the user approved the Export screen and played the full-show and custom exports |
-| 7. People count ("texted N people") | 🟨 built on `m7-people-count` (2026-12-09). Reviewed and findings fixed. Left: the user approves the two slides, merge |
-| Release v0.1.0 | ⬜ after M7. Real-data smoke test **passed** (2026-12-09, nothing failed). Left: the signing decision and an `rc` dry run (§10). Recommended for any release fixes: **Sonnet, medium effort** |
+| 7. People count ("texted N people") | ✅ done (2026-12-09, merged to `main`). Reviewed and findings fixed; self-chats are ignored; the user approved the two slides |
+| Release v0.1.0 | ⬜ next. Real-data smoke test **passed** (2026-12-09, nothing failed). Left: the signing decision and an `rc` dry run (§10). Recommended for any release fixes: **Sonnet, medium effort** |
 
 ### Decisions
 - ~~D1: Name~~ **Decided 2026-12-08: "Read Receipts".** "iMessage" (Apple) and "Wrapped" (Spotify) are trademarks, so neither goes in the product name. They may appear only as plain description, e.g. "your year in iMessages", plus a non-affiliation disclaimer in the README. Use these identifiers everywhere:
@@ -324,7 +324,7 @@ Onboarding (Welcome, FDA with relaunch, Contacts, year picker, "Who's this?" ren
 **Done when:** `pnpm verify` is green, the full-show and a custom export play in QuickTime with audio in sync, and the user approves the Export screen.
 
 ### M7: People count ("you texted N people")
-**Result (2026-12-09):** built as scoped. `totals.people` is computed in `totals()` in `engine/mod.rs`. The synthetic DB gained Nico (texted only in a new "Climbing" group, where Drew lurks) and an unanswered two-stranger group; it plants 25 people texted out of 26 in the people table. The Year in Texts line is `peopleLine` (with 0 people it falls back to "You texted on N different days."), and the Summary card has the People tile third, so on demo data Longest streak no longer makes the six. Both slides checked at their last frame in headless WebKit with 25 and with 1,284. `docs/demo.gif` was not regenerated. **Waiting on the user:** approval of the two slides.
+**Result (2026-12-09):** built as scoped. `totals.people` is computed in `totals()` in `engine/mod.rs`. The synthetic DB gained Nico (texted only in a new "Climbing" group, where Drew lurks) and an unanswered two-stranger group; it plants 25 people texted out of 26 in the people table. The Year in Texts line is `peopleLine` (with 0 people it falls back to "You texted on N different days."), and the Summary card has the People tile third, so on demo data Longest streak no longer makes the six. Both slides checked at their last frame in headless WebKit with 25 and with 1,284. The user approved both slides, and `docs/demo.gif` was regenerated (seven freeze-frame screenshots at 270×480, 1.3 s each, joined with ffmpeg).
 
 **Why:** the user asked for it after the smoke test. It's one number that makes the scale of the year feel personal, and it costs almost nothing: no new slide (the main show stays at 15).
 **Definition** (`totals.people: u32`, always present): the number of distinct **people** (after merging, so one person with several numbers or emails counts once) with at least one *counted* message in the year, either direction:
@@ -419,10 +419,9 @@ The same filters as everything else apply: businesses, short codes and spam chat
 | 2026-12-09 | M6 added: custom export (Highlight / Full show / Custom pick, image slide choice) after the real-data smoke test and before v0.1.0. It's cheap because every slide already has a video mode and the score fits any length. No other aspect ratios or reordering. |
 
 ## 10. Next steps
-**State (2026-12-09):** M1–M6 merged to `main`. The real-data smoke test passed with nothing failing. The user ran a security audit on M5 (passed). No `ultra` review: decided against it on cost. **`main` has unpushed commits**: push before the release steps so CI runs on M6.
+**State (2026-12-09):** M1–M7 merged to `main`. The real-data smoke test passed with nothing failing (before M7). The user ran a security audit on M5 (passed). No `ultra` review: decided against it on cost. **`main` has unpushed commits**: push before the release steps so CI runs on M6 and M7.
 
-1. **Finish M7** (built on `m7-people-count`): the user looks at Year in Texts and the Summary card (`pnpm dev:web`, `?slide=year-in-texts&t=9`, `?slide=summary&t=8`), then merge (`/code-review medium` done, findings fixed). A smoke-test rerun isn't needed for this change alone; the planted facts cover it. The release `rc` install test below exercises it on real data anyway.
-2. **Release v0.1.0** (any fixes it turns up: **Sonnet, medium effort**):
+1. **Release v0.1.0** (any fixes it turns up: **Sonnet, medium effort**):
    - Decide signed or unsigned. Signing needs an Apple Developer ID ($99/yr) and the secrets listed at the top of `.github/workflows/release.yml`. Unsigned works, but every user goes through the README's "Open Anyway" steps.
    - Push `main`, then the dry run: push tag `v0.1.0-rc.1`. The release workflow (never run yet) builds a universal DMG into a draft release.
    - Install that DMG on another Mac or a fresh macOS user account; walk through first launch, Full Disk Access, Contacts and an export, and check the new people count looks right, you don't appear as a person, and nobody you expect is missing.
