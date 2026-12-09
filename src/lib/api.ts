@@ -15,3 +15,8 @@ export function computeStats(opts: StatsOptions, onProgress: (p: Progress) => vo
   progress.onmessage = onProgress
   return invoke<WrappedStats>('compute_stats', { opts, progress })
 }
+
+export const openFdaSettings = () => invoke<void>('open_fda_settings')
+
+/** Restart the app (a Full Disk Access grant applies to a new process). */
+export const relaunch = () => invoke<void>('relaunch')

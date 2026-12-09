@@ -165,6 +165,31 @@ async fn save_file(app: tauri::AppHandle, request: Request<'_>) -> Result<bool, 
     .map_err(|e| e.to_string())?
 }
 
+/// The one system URL the app opens: the Full Disk Access pane of System
+/// Settings (a local URL scheme, not a network request).
+const FDA_SETTINGS_URL: &str =
+    "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles";
+
+#[tauri::command]
+fn open_fda_settings() -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("open")
+            .arg(FDA_SETTINGS_URL)
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| format!("couldn't open System Settings: {e}"))
+    }
+    #[cfg(not(target_os = "macos"))]
+    Err("System Settings is only available on macOS".into())
+}
+
+/// Restart the app. A Full Disk Access grant only applies to a new process.
+#[tauri::command]
+fn relaunch(app: tauri::AppHandle) {
+    app.restart();
+}
+
 /// WebCodecs capabilities reported by the debug smoke panel (no user data).
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -199,6 +224,8 @@ pub fn run() {
             available_years,
             compute_stats,
             save_file,
+            open_fda_settings,
+            relaunch,
             log_smoke
         ])
         .run(tauri::generate_context!())
