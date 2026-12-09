@@ -236,17 +236,37 @@ const STOP_AFTER = 0.06
 const CUT_FADE = 0.12
 const MUSIC_LEVEL = 0.8
 
+interface MusicSource {
+  src: AudioBufferSourceNode
+  gain: GainNode
+  /** Context time at which the loop was at offset 0. */
+  t0: number
+}
+
+const noop = () => {}
+
+/** Wrap a clean-up so running it twice is harmless. */
+function once(fn: () => void): () => void {
+  let done = false
+  return () => {
+    if (done) return
+    done = true
+    fn()
+  }
+}
+
 /**
  * The live show's sound: SFX as cues fire, plus the music loop.
  *
  * Pausing never touches the AudioContext's own state. The context is resumed
  * only by `unlock()`, which is called inside taps and key presses, fires
- * `resume()` and waits for nothing; after that it stays running. Pause, mute
- * and leaving the show are synchronous changes to the audio graph: a
- * show-level gain fades to 0, the music source stops (its loop position is
- * kept) and the current slide's SFX bus is dropped. Nothing in here awaits
- * `resume()`, `suspend()` or the music render, so a promise that never
- * settles can't block anything.
+ * `resume()` and waits for nothing. Pause, mute and leaving the show are
+ * synchronous changes to the audio graph: a show-level gain fades to 0, the
+ * music source stops (its loop position is kept) and the current slide's SFX
+ * bus is dropped. Nothing in here awaits `resume()`, `suspend()` or the music
+ * render, so a promise that never settles can't block anything. The only
+ * `suspend()` is a fire-and-forget one a moment after leaving the show, so
+ * the context idles on Home; the next Play click's `unlock()` resumes it.
  */
 export class LiveAudio {
   private ctx: AudioContext | null = null
@@ -254,31 +274,41 @@ export class LiveAudio {
   private out: GainNode | null = null
   /** The current slide's SFX, created when the first cue plays. */
   private sfxBus: GainNode | null = null
-  /** Clean-ups for old SFX buses still fading out (run early by `stop()`). */
+  /** Clean-ups for old SFX buses and music sources still fading out. */
   private fading = new Set<() => void>()
   private loop: AudioBuffer | null = null
-  private music: { src: AudioBufferSourceNode; gain: GainNode; t0: number } | null = null
+  private music: MusicSource | null = null
+  /** The music source a pause or mute is fading out, until it stops. */
+  private fadingMusic: (MusicSource & { stopAt: number; done: () => void }) | null = null
   /** Where in the loop the music was when it last stopped. */
   private musicOffset = 0
-  /** The show's state: paused, held, ended or not on screen. Silent until the show says otherwise. */
+  /** The show's state: paused, held, ended, hidden or not on screen. Silent until the show says otherwise. */
   private paused = true
   /** Whether the graph is currently set up to be heard. */
   private live = false
+  /** Set by `stop()`: the context may go idle once the fade has played, unless the show comes back first. */
+  private idle: object | null = null
+  /** A `suspend()` was issued, so the next `unlock()` must resume even if `state` still says running. */
+  private suspendIssued = false
   muted = false
 
   constructor(private o: LiveAudioOptions = {}) {}
 
   /**
    * Call from inside a user gesture (click, tap, key press). Creates the
-   * context on first use and, if it isn't running (not yet unlocked, or
-   * interrupted by the system), asks it to resume. Never awaited: if the
-   * resume never settles, the show is silent until a later gesture's works.
+   * context on first use and, if it isn't running (not yet unlocked, idled
+   * after the last visit, or interrupted by the system), asks it to resume.
+   * Never awaited: if the resume never settles, the show is silent until a
+   * later gesture's works.
    */
   unlock(): void {
     const ctx = this.context()
-    if (!ctx || ctx.state === 'running' || ctx.state === 'closed') return
+    if (!ctx || ctx.state === 'closed') return
+    this.idle = null // the show is back: don't idle
+    if (ctx.state === 'running' && !this.suspendIssued) return
+    this.suspendIssued = false
     try {
-      ctx.resume().catch(() => {})
+      ctx.resume().catch(noop)
     } catch {
       // Sound is optional: a refused resume just stays quiet.
     }
@@ -300,9 +330,10 @@ export class LiveAudio {
     this.dropSfx(this.live ? CUT_FADE : 0)
   }
 
-  /** Follow the show: paused, held or ended means silent. Takes effect at once. */
+  /** Follow the show: paused, held, ended or hidden means silent. Takes effect at once. */
   setPaused(paused: boolean): void {
     this.paused = paused
+    if (!paused) this.idle = null
     this.apply()
   }
 
@@ -312,27 +343,47 @@ export class LiveAudio {
   }
 
   /**
-   * Leaving the show: silence it and disconnect every sound now. The context
-   * stays running for the next visit, which starts the music from the top.
+   * Leaving the show: fade it out now, then, on the audio clock once the
+   * fade has played, disconnect every sound and let the context idle. If the
+   * context isn't running (so its clock may not move), all of that happens
+   * at once. The next visit starts the music from the top.
    */
   stop(): void {
     this.paused = true
-    this.stopMusic(true)
-    this.musicOffset = 0
     this.apply()
-    this.sfxBus?.disconnect()
+    this.musicOffset = 0
+    this.fadingMusic = null // the next visit starts from the top, not from this source
+    const ctx = this.ctx
+    if (!ctx || !this.out) return
+    this.sfxBus?.disconnect() // only ever set while live, so empty here
     this.sfxBus = null
-    for (const done of this.fading) done()
-    this.fading.clear()
+    const pending = [...this.fading]
+    const token = {}
+    this.idle = token
+    const finish = () => {
+      for (const done of pending) done()
+      if (this.idle !== token || this.ctx !== ctx || ctx.state === 'closed') return
+      this.idle = null
+      this.suspendIssued = true
+      try {
+        ctx.suspend().catch(noop)
+      } catch {
+        // Idling is only a saving; a running context is fine.
+      }
+    }
+    if (ctx.state !== 'running') return finish()
+    this.onAudioClock(ctx, ctx.currentTime + STOP_AFTER, finish)
   }
 
   close(): void {
-    this.stop()
+    this.paused = true
+    this.apply()
+    for (const done of [...this.fading]) done()
     const ctx = this.ctx
     this.ctx = null
     this.out = null
     this.loop = null
-    ctx?.close().catch(() => {})
+    ctx?.close().catch(noop)
   }
 
   private audible(): boolean {
@@ -383,10 +434,28 @@ export class LiveAudio {
   }
 
   /**
+   * Run `fn` when the audio clock reaches `at` (a silent source's `onended`).
+   * A wall-clock timer could fire before a fade has actually played.
+   */
+  private onAudioClock(ctx: AudioContext, at: number, fn: () => void): void {
+    const timer = ctx.createOscillator()
+    const silent = ctx.createGain()
+    silent.gain.value = 0
+    timer.connect(silent).connect(this.out ?? ctx.destination)
+    timer.onended = () => {
+      timer.onended = null
+      timer.disconnect()
+      silent.disconnect()
+      fn()
+    }
+    timer.start(ctx.currentTime)
+    timer.stop(at)
+  }
+
+  /**
    * Retire the current SFX bus: fade it over `fade` seconds, then disconnect
-   * it on the audio clock (a wall-clock timer could fire before the fade has
-   * played). With no fade, or when the context isn't running (so its clock
-   * may not move), it is disconnected at once.
+   * it on the audio clock. With no fade, or when the context isn't running
+   * (so its clock may not move), it is disconnected at once.
    */
   private dropSfx(fade: number): void {
     const ctx = this.ctx
@@ -397,21 +466,12 @@ export class LiveAudio {
     const now = ctx.currentTime
     old.gain.setValueAtTime(old.gain.value, now)
     old.gain.linearRampToValueAtTime(0, now + fade)
-    const timer = ctx.createOscillator()
-    const silent = ctx.createGain()
-    silent.gain.value = 0
-    timer.connect(silent).connect(old)
-    const done = () => {
+    const done = once(() => {
       this.fading.delete(done)
-      timer.onended = null
-      timer.disconnect()
-      silent.disconnect()
       old.disconnect()
-    }
-    timer.onended = done
+    })
     this.fading.add(done)
-    timer.start(now)
-    timer.stop(now + fade + 0.03)
+    this.onAudioClock(ctx, now + fade + 0.03, done)
   }
 
   /** Render the music loop once, in the background; nothing waits for it. */
@@ -426,48 +486,71 @@ export class LiveAudio {
           this.loop = buf
           this.startMusic() // only if the show is audible by now
         },
-        () => {}, // no music, SFX still work
+        noop, // no music, SFX still work
       )
     } catch {
       // No music, SFX still work.
     }
   }
 
+  /** Where the loop is at context time `at`. */
+  private position(m: MusicSource, at: number): number {
+    const len = this.loop?.duration ?? 0
+    return len > 0 ? (((at - m.t0) % len) + len) % len : 0
+  }
+
   private startMusic(): void {
     const ctx = this.ctx
     if (!ctx || !this.out || !this.loop || this.music || !this.live) return
+    const now = ctx.currentTime
+    let offset = this.musicOffset
+    const old = this.fadingMusic
+    this.fadingMusic = null
+    if (old && now < old.stopAt) {
+      // Resumed before the faded source stopped: take over from it in phase
+      // (the same loop at the same point), so there is never a second copy.
+      offset = this.position(old, now)
+      try {
+        old.src.stop(now) // the last stop() call wins
+      } catch {
+        old.done()
+      }
+    }
     const src = ctx.createBufferSource()
     src.buffer = this.loop
     src.loop = true
     const gain = ctx.createGain()
     gain.gain.value = MUSIC_LEVEL
     src.connect(gain).connect(this.out)
-    const now = ctx.currentTime
-    src.onended = () => {
-      src.disconnect()
-      gain.disconnect()
-    }
-    src.start(now, this.musicOffset)
-    this.music = { src, gain, t0: now - this.musicOffset }
+    src.start(now, offset)
+    this.music = { src, gain, t0: now - offset }
   }
 
-  /** Stop the music, remembering where the loop was. `now`: cut and disconnect at once. */
-  private stopMusic(now = false): void {
+  /** Stop the music after the fade, remembering where the loop was. */
+  private stopMusic(): void {
     const m = this.music
     const ctx = this.ctx
     if (!m || !ctx) return
     this.music = null
-    const len = this.loop?.duration ?? 0
-    const at = ctx.currentTime
-    if (len > 0) this.musicOffset = (((at - m.t0) % len) + len) % len
-    if (now) {
+    const now = ctx.currentTime
+    this.musicOffset = this.position(m, now)
+    const stopAt = now + STOP_AFTER
+    const done = once(() => {
+      this.fading.delete(done)
+      if (this.fadingMusic?.done === done) this.fadingMusic = null
       m.src.onended = null
-      m.src.stop()
+      try {
+        m.src.stop()
+      } catch {
+        // already stopped
+      }
       m.src.disconnect()
       m.gain.disconnect()
-    } else {
-      m.src.stop(at + STOP_AFTER)
-    }
+    })
+    m.src.onended = done
+    this.fading.add(done)
+    this.fadingMusic = { ...m, stopAt, done }
+    m.src.stop(stopAt)
   }
 }
 

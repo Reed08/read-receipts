@@ -40,6 +40,8 @@ class FakeNode {
   loop = false
   playing = false
   startOffset = 0
+  /** When a scheduled stop() takes effect (the last call wins, like Web Audio). */
+  stopAt: number | undefined = undefined
   disconnected = false
   outputs: FakeNode[] = []
   onended: (() => void) | null = null
@@ -57,8 +59,9 @@ class FakeNode {
     this.startOffset = offset
     this.sources?.push(this)
   }
-  stop() {
+  stop(when = 0) {
     this.playing = false
+    this.stopAt = when
   }
 }
 
@@ -125,8 +128,8 @@ function setup(o: { music?: boolean; resume?: 'settles' | 'never' } = {}) {
   const audio = new LiveAudio({ createContext: () => ctx as unknown as AudioContext, music: o.music ?? false })
   /** The show-level gain: the first gain LiveAudio creates. */
   const out = () => ctx.gains[0]
-  /** SFX buses (and the music's gain) still connected to the show gain. */
-  const connected = () => ctx.gains.filter((g) => g !== out() && g.outputs.includes(out()))
+  /** Gains carrying sound (SFX buses, the music's gain) still connected to the show gain. */
+  const connected = () => ctx.gains.filter((g) => g !== out() && g.gain.value !== 0 && g.outputs.includes(out()))
   const finishRender = async () => {
     render.resolve({ duration: LOOP_SECONDS })
     await flush()
@@ -134,15 +137,19 @@ function setup(o: { music?: boolean; resume?: 'settles' | 'never' } = {}) {
   return { audio, ctx, out, connected, finishRender }
 }
 
-/** The looping music source, if one is playing. */
+/** The looping music source, if one is playing with no stop scheduled. */
 const music = (ctx: FakeContext) => ctx.sources.find((s) => s.loop && s.playing)
+
+/** Music sources still sounding at the context's current time (including ones fading out). */
+const sounding = (ctx: FakeContext) =>
+  ctx.sources.filter((s) => s.loop && !s.disconnected && (s.stopAt === undefined || s.stopAt > ctx.currentTime))
 
 /** Tick sounds played (a tick is one triangle oscillator; fade timers aren't). */
 const ticks = (ctx: FakeContext) => ctx.sources.filter((s) => s.type === 'triangle').length
 
 /** Let the audio clock reach the end of every scheduled fade. */
 const endFades = (ctx: FakeContext) => {
-  for (const s of [...ctx.sources]) if (!s.loop) s.onended?.()
+  for (const s of [...ctx.sources]) if (s.stopAt !== undefined) s.onended?.()
 }
 
 afterEach(() => {
@@ -232,9 +239,15 @@ describe('LiveAudio', () => {
     audio.play({ at: 0, sound: 'tick' })
     ctx.currentTime = 4
     audio.stop() // Escape
+    endFades(ctx) // the fade plays out; the context idles
     expect(connected()).toEqual([])
+    expect(ctx.suspendCalls).toBe(1)
+    await flush()
 
-    audio.unlock() // Play demo again
+    const resumes = ctx.resumeCalls
+    audio.unlock() // Play demo again: resumes the idle context inside the click
+    expect(ctx.resumeCalls).toBe(resumes + 1)
+    await flush()
     audio.setPaused(false) // from the new Show's first state, outside a gesture
     expect(out().gain.value).toBe(1)
     expect(music(ctx)?.startOffset).toBe(0) // from the top, like the show
@@ -242,8 +255,9 @@ describe('LiveAudio', () => {
     expect(ticks(ctx)).toBe(2)
 
     // If the system interrupted the context in between, the Play click resumes it.
+    ctx.state = 'suspended' // interrupted mid-show: its clock may not move…
     audio.stop()
-    ctx.state = 'suspended'
+    expect(connected()).toEqual([]) // …so leaving disconnects everything at once
     const before = ctx.resumeCalls
     audio.unlock()
     expect(ctx.resumeCalls).toBe(before + 1)
@@ -274,9 +288,57 @@ describe('LiveAudio', () => {
     expect(bus.disconnected).toBe(false)
     audio.play({ at: 0, sound: 'pop' })
     expect(connected()).toHaveLength(2)
-    audio.stop() // leaving: no waiting for the audio clock
+    audio.stop() // leaving: fades out, then disconnects everything on the audio clock
+    expect(bus.disconnected).toBe(false)
+    endFades(ctx)
     expect(connected()).toEqual([])
     expect(bus.disconnected).toBe(true)
+  })
+
+  it('a quick pause and resume never plays two copies of the music', async () => {
+    const { audio, ctx, finishRender } = setup({ music: true })
+    audio.unlock()
+    await flush()
+    audio.setPaused(false)
+    await finishRender()
+    ctx.currentTime = 2
+    audio.setPaused(true) // `p`…
+    ctx.currentTime = 2.02
+    audio.setPaused(false) // …`p` again, before the old source has stopped
+    expect(sounding(ctx)).toHaveLength(1)
+    expect(music(ctx)?.startOffset).toBeCloseTo(2.02) // in phase with the source it replaces
+    ctx.currentTime = 2.03
+    audio.setPaused(true)
+    ctx.currentTime = 2.5 // a normal pause: resumes where it stopped
+    audio.setPaused(false)
+    expect(sounding(ctx)).toHaveLength(1)
+    expect(music(ctx)?.startOffset).toBeCloseTo(2.03)
+  })
+
+  it('leaving right after a pause still disconnects the faded music', async () => {
+    const { audio, ctx, connected, finishRender } = setup({ music: true })
+    audio.unlock()
+    await flush()
+    audio.setPaused(false)
+    await finishRender()
+    audio.setPaused(true)
+    audio.stop()
+    endFades(ctx)
+    expect(connected()).toEqual([])
+    expect(ctx.sources.filter((s) => s.loop).every((s) => s.disconnected)).toBe(true)
+  })
+
+  it('stays awake if the show comes back before the exit fade ends', async () => {
+    const { audio, ctx, out } = setup()
+    audio.unlock()
+    await flush()
+    audio.setPaused(false)
+    audio.stop() // Escape…
+    audio.unlock() // …and Play demo again at once
+    audio.setPaused(false)
+    endFades(ctx) // the old exit fade ends now
+    expect(ctx.suspendCalls).toBe(0)
+    expect(out().gain.value).toBe(1)
   })
 
   it('drops buses at once when the context is not running', async () => {
@@ -307,7 +369,7 @@ describe('LiveAudio', () => {
     expect(ticks(ctx)).toBe(1)
   })
 
-  it('only unlock() asks the context to resume, and nothing suspends it', async () => {
+  it('only unlock() asks the context to resume, and only leaving the show suspends it', async () => {
     const { audio, ctx, finishRender } = setup({ music: true })
     audio.unlock()
     ctx.state = 'suspended'
@@ -319,9 +381,11 @@ describe('LiveAudio', () => {
     audio.play({ at: 0, sound: 'pop' })
     await finishRender()
     audio.setPaused(true)
+    expect(ctx.suspendCalls).toBe(0)
     audio.stop()
+    endFades(ctx)
     audio.setPaused(false)
     expect(ctx.resumeCalls).toBe(calls)
-    expect(ctx.suspendCalls).toBe(0)
+    expect(ctx.suspendCalls).toBe(1)
   })
 })

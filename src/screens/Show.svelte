@@ -43,6 +43,18 @@
   let muted = $state(false)
   /** Set when the screen goes away, so an in-flight start-up stops itself. */
   let destroyed = false
+  /** A hidden window draws nothing, so it plays nothing either. */
+  let hidden = typeof document !== 'undefined' && document.hidden
+  /** What the audio was last told, so it only hears about changes. */
+  let silent: boolean | null = null
+
+  /** Sound follows the show: silent until it starts, and while paused, ended or hidden. */
+  function syncAudio() {
+    const s = !ps || ps.paused || ps.ended || hidden
+    if (s === silent) return
+    silent = s
+    audio?.setPaused(s)
+  }
 
   const prefersReduced =
     typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -64,9 +76,8 @@
         reducedMotion: reducedMotion ?? prefersReduced,
         onState: (s) => {
           if (destroyed) return
-          const silent = s.paused || s.ended
-          if (!ps || silent !== (ps.paused || ps.ended)) audio?.setPaused(silent)
           ps = s
+          syncAudio()
         },
         onCue: (cue) => audio?.play(cue),
         onSlideStart: () => audio?.cutSfx(),
@@ -128,9 +139,15 @@
     else player.choose(action.index)
   }
 
-  /** A hidden window stops drawing, so pause the show too; a tap or key resumes it. */
+  /**
+   * Hiding the window (minimized, app hidden) silences the show; it plays on
+   * when visible again. If the system interrupted the audio meanwhile, the
+   * next tap or key press resumes it.
+   */
   function visibility() {
-    if (document.hidden && ps && !ps.ended) player?.setPaused(true)
+    if (destroyed) return
+    hidden = document.hidden
+    syncAudio()
   }
 
   /** A screen-reader guess button: a gesture like any tap. */
