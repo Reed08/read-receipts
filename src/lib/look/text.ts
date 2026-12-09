@@ -71,6 +71,12 @@ export function plural(n: number, one: string, many = `${one}s`): string {
   return `${fmt(n)} ${Math.round(n) === 1 ? one : many}`
 }
 
+/** Days from `start` to `end` inclusive (YYYY-MM-DD), at least 1. */
+export function daysInRange(start: string, end: string): number {
+  const ms = Date.parse(`${end}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)
+  return Math.max(1, Math.round(ms / 86_400_000) + 1)
+}
+
 /** `2026-07-04` → `July 4`. Fixed locale and zone, so frames don't vary by machine. */
 export function fmtDate(ymd: string): string {
   return new Date(`${ymd}T00:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' })

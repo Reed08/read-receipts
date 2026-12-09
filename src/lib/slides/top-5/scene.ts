@@ -15,7 +15,7 @@ import { backdrop } from '../../look/backdrop'
 import { exitTo, popIn, riseIn, shake, swingIn, transition } from '../../look/motion'
 import { burst } from '../../look/particles'
 import { avatar, bubble, crown, type Tail } from '../../look/shapes'
-import { body, display, fitWidth, fmt, plural } from '../../look/text'
+import { body, daysInRange, display, fitWidth, fmt, plural } from '../../look/text'
 import { CONTENT_W, CX, H, W, palette, themes } from '../../look/tokens'
 import { shortName } from '../../stats/privacy'
 import type { SlideContext, SlideInput, SlideInstance } from '../types'
@@ -402,9 +402,4 @@ export function buildTop5(ctx: SlideContext): SlideInstance {
     onInput,
     destroy: () => root.destroy({ children: true }),
   }
-}
-
-function daysInRange(start: string, end: string): number {
-  const ms = Date.parse(`${end}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)
-  return Math.max(1, Math.round(ms / 86_400_000) + 1)
 }

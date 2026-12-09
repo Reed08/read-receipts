@@ -171,7 +171,9 @@
     if (moreEl) moreEl.querySelector('button')?.focus()
   })
 
-  const alt = $derived(ps ? ps.slide.altText(stats) : '')
+  // Derive from the slide, not `ps`: `ps` is a new object every frame.
+  const slide = $derived(ps?.slide)
+  const alt = $derived(slide ? slide.altText(stats) : '')
 </script>
 
 <svelte:window onkeydown={key} />

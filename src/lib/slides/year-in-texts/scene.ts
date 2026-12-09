@@ -5,17 +5,12 @@ import { Container, Graphics } from 'pixi.js'
 import { easings } from '../../engine/easing'
 import { progress } from '../../engine/timeline'
 import { popIn, riseIn } from '../../look/motion'
-import { body, display, fitWidth, fmt } from '../../look/text'
+import { body, daysInRange, display, fitWidth, fmt } from '../../look/text'
 import { CONTENT_W, CX, palette, themes } from '../../look/tokens'
 import { buildSlide } from '../kit'
 import type { SlideContext, SlideInstance } from '../types'
 
 export const LENGTH = { live: 9, video: 6 }
-
-export function daysInRange(start: string, end: string): number {
-  const ms = Date.parse(`${end}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)
-  return Math.max(1, Math.round(ms / 86_400_000) + 1)
-}
 
 export function perDayLine(perDay: number): string {
   return perDay >= 1.5 ? `That's about ${fmt(perDay)} a day.` : `That's about ${fmt(perDay * 7)} a week.`

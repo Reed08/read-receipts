@@ -12,19 +12,16 @@ import { CX, type Theme } from '../look/tokens'
 import type { SlideContext, SlideInstance } from './types'
 
 export interface Kit {
-  ctx: SlideContext
   tl: Timeline
   bd: Backdrop
   theme: Theme
   live: boolean
   /** Reduced motion. */
   rm: boolean
-  /** The slide's length for this mode. */
-  duration: number
   /** Add to the slide's root and return it. */
   add<T extends Container>(c: T): T
   /** The small accent line above a slide's headline. */
-  kicker(text: string, y?: number, at?: number): Text
+  kicker(text: string): Text
   /** Roll `text` from 0 up to `to`. Don't tween the same text's own `text` elsewhere. */
   countUp(text: Text, o: { at: number; dur: number; to: number; format: (n: number) => string; ease?: EaseName }): void
   /** `n` quiet ticks across [at, at + dur], for a rolling number. */
@@ -55,19 +52,17 @@ export function buildSlide(
   transition(tl, root, rm)
 
   const kit: Kit = {
-    ctx,
     tl,
     bd,
     theme,
     live,
     rm,
-    duration,
     add: (c) => root.addChild(c),
-    kicker(text, y = 230, at = 0.35) {
+    kicker(text) {
       const k = body(text.toUpperCase(), { size: 38, weight: '700', color: theme.accent, letterSpacing: 7 })
-      k.position.set(CX, y)
+      k.position.set(CX, 230)
       root.addChild(k)
-      riseIn(tl, k, { at, dur: 0.6, by: 30 })
+      riseIn(tl, k, { at: 0.35, dur: 0.6, by: 30 })
       return k
     },
     countUp(text, o) {

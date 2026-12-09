@@ -11,7 +11,6 @@ import type { SfxCue } from './timeline'
 
 export interface PlayerState {
   index: number
-  count: number
   slide: SlideDef
   t: number
   duration: number
@@ -52,7 +51,8 @@ export class Player {
   private paused = false
   private held = false
   private ended = false
-  private bonusPrompt = false
+  /** The slides in the current section; only changes when a slide loads. */
+  private section = { start: 0, count: 0 }
   private instance: SlideInstance | null = null
   private raf = 0
   private last = 0
@@ -78,7 +78,7 @@ export class Player {
     this.instance = def.build(ctx)
     this.o.onSlideStart?.(this.index)
     this.ended = false
-    this.bonusPrompt = false
+    this.section = this.sectionOf(this.index)
     this.t = t
     this.ambient = t
     // Draw (and report the new state) first: the live audio follows that
@@ -108,9 +108,8 @@ export class Player {
       if (this.t >= inst.duration) {
         if (this.o.loop) return this.load(this.index)
         if (this.index < this.o.slides.length - 1 && !this.atBonusBreak()) return this.load(this.index + 1)
-        this.t = inst.duration
-        this.ended = true
-        this.bonusPrompt = this.atBonusBreak()
+        this.finish()
+        return this.draw()
       }
     }
     this.draw()
@@ -147,11 +146,20 @@ export class Player {
     if (this.bonusPrompt) return // only the "Want more?" buttons go on
     if (this.index < this.o.slides.length - 1 && !this.atBonusBreak()) this.load(this.index + 1)
     else {
-      this.t = this.instance?.duration ?? 0
-      this.ended = true
-      this.bonusPrompt = this.atBonusBreak()
+      this.finish()
       this.draw()
     }
+  }
+
+  /** Park on the last frame of the slide: the show's end, or the "Want more?" break. */
+  private finish(): void {
+    this.t = this.instance?.duration ?? 0
+    this.ended = true
+  }
+
+  /** The main show is over and the bonus round is waiting for a yes. */
+  private get bonusPrompt(): boolean {
+    return this.ended && this.atBonusBreak()
   }
 
   /** "Want more?": yes. Continues into the bonus round. */
@@ -164,9 +172,9 @@ export class Player {
     return this.o.bonusFrom !== undefined && this.index === this.o.bonusFrom - 1
   }
 
-  private section(): { start: number; count: number } {
+  private sectionOf(index: number): { start: number; count: number } {
     const { slides } = this.o
-    const kind = slides[this.index].section
+    const kind = slides[index].section
     const start = slides.findIndex((d) => d.section === kind)
     return { start, count: slides.filter((d) => d.section === kind).length }
   }
@@ -244,7 +252,6 @@ export class Player {
     const gate = inst.gate
     this.o.onState({
       index: this.index,
-      count: this.o.slides.length,
       slide: this.o.slides[this.index],
       t: this.t,
       duration: inst.duration,
@@ -252,7 +259,7 @@ export class Player {
       gate: gate && this.gateActive() ? { prompt: gate.prompt, choices: gate.choices } : null,
       ended: this.ended,
       bonusPrompt: this.bonusPrompt,
-      section: this.section(),
+      section: this.section,
     })
   }
 }

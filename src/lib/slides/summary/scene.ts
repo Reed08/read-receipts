@@ -5,8 +5,8 @@ import { Container, Graphics } from 'pixi.js'
 import { popIn, riseIn } from '../../look/motion'
 import { body, display, fitWidth, fmt, fmtDate } from '../../look/text'
 import { CONTENT_W, CX, themes } from '../../look/tokens'
-import { shortName } from '../../stats/privacy'
 import type { WrappedStats } from '../../stats/types'
+import { nameOf } from '../alt'
 import { archetypes } from '../personality/archetypes'
 import { buildSlide } from '../kit'
 import type { SlideContext, SlideInstance } from '../types'
@@ -22,14 +22,10 @@ interface Tile {
 
 /** Up to six headline tiles; the always-present ones come last as fallbacks. */
 export function summaryTiles(s: WrappedStats): Tile[] {
-  const person = (id: number) => {
-    const p = s.people.find((x) => x.id === id)
-    return p ? shortName(p) : 'Someone'
-  }
   const tiles: (Tile | null)[] = [
     { label: 'Messages', value: fmt(s.totals.sent + s.totals.received) },
     { label: 'Words typed', value: fmt(s.totals.words) },
-    s.topPeople ? { label: 'Your #1', value: person(s.topPeople.ranked[0].personId) } : null,
+    s.topPeople ? { label: 'Your #1', value: nameOf(s, s.topPeople.ranked[0].personId) } : null,
     s.busiestDay ? { label: 'Busiest day', value: fmtDate(s.busiestDay.date) } : null,
     s.emoji && s.emoji.top.length > 0 ? { label: 'Top emoji', value: s.emoji.top[0].emoji } : null,
     s.streak ? { label: 'Longest streak', value: `${fmt(s.streak.days)} days` } : null,
@@ -44,7 +40,7 @@ export function buildSummary(ctx: SlideContext): SlideInstance {
   return buildSlide(ctx, themes.summary, LENGTH, (k) => {
     const { tl, live } = k
     const s = live ? 1 : 0.7
-    k.kicker('Read Receipts', 230)
+    k.kicker('Read Receipts')
     const head = display(`My ${stats.meta.year} in texts`, { size: 120, wrap: CONTENT_W })
     head.position.set(CX, 390)
     fitWidth(head, CONTENT_W)

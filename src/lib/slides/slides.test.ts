@@ -15,9 +15,6 @@ import type { SlideDef, SlideMode } from './types'
 
 beforeAll(installNodePixi)
 
-/** Slides with their own interactive test file; the shared checks still apply. */
-const SLIDES = allSlides
-
 /** The stats field whose `null` hides each slide. */
 const SECTION: Record<string, keyof WrappedStats> = {
   'thumb-marathon': 'typing',
@@ -51,7 +48,7 @@ function sampleTimes(duration: number): number[] {
 
 const texts = (frame: unknown[]) => (frame as unknown[][]).map((row) => row[7]).filter((x) => typeof x === 'string')
 
-describe.each(SLIDES.map((d) => [d.id, d] as const))('%s', (_id, def) => {
+describe.each(allSlides.map((d) => [d.id, d] as const))('%s', (_id, def) => {
   for (const mode of ['live', 'video'] as const) {
     it(`renders the same frame however t is reached (${mode})`, () => {
       const times = sampleTimes(build(def, mode).inst.duration)

@@ -1,7 +1,7 @@
-import { fmt } from '../../look/text'
+import { daysInRange, fmt } from '../../look/text'
 import type { WrappedStats } from '../../stats/types'
 import type { SlideDef } from '../types'
-import { buildYearInTexts, daysInRange, LENGTH, perDayLine } from './scene'
+import { buildYearInTexts, LENGTH, perDayLine } from './scene'
 
 function altText(s: WrappedStats): string {
   const { sent, received } = s.totals
