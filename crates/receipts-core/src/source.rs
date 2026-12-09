@@ -286,6 +286,64 @@ fn build_chats(db: &Db, res: &Resolution) -> Result<Chats, SourceError> {
     Ok(Chats { by_rowid, infos })
 }
 
+/// My own numbers and emails, as the database records them: the address each
+/// message was sent to or from, and the account each chat belongs to
+/// (`P:+1…` or `E:…`). Either column may be missing from older databases.
+fn own_addresses(db: &Db) -> Result<Vec<String>, SourceError> {
+    let mut out = Vec::new();
+    for sql in [
+        "SELECT DISTINCT destination_caller_id FROM message",
+        "SELECT DISTINCT account_login FROM chat",
+    ] {
+        let mut stmt = match db.conn.prepare(sql) {
+            Ok(s) => s,
+            Err(e) if is_busy(&e) => return Err(e.into()),
+            Err(_) => continue,
+        };
+        for row in stmt.query_map([], |r| r.get::<_, Option<String>>(0))? {
+            let Some(raw) = row? else { continue };
+            let address = raw
+                .strip_prefix("P:")
+                .or_else(|| raw.strip_prefix("E:"))
+                .unwrap_or(&raw);
+            if !address.trim().is_empty() {
+                out.push(address.to_owned());
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// The people who are me: anyone with one of my addresses, or with an address
+/// that shares a contact card with one.
+fn find_me(
+    res: &Resolution,
+    own: &[String],
+    cards: &[ContactCard],
+    region: Option<country::Id>,
+) -> HashSet<PersonIdx> {
+    let key = |raw: &String| {
+        people::normalize_handle(raw, region)
+            .key()
+            .map(str::to_owned)
+    };
+    let mut mine: HashSet<String> = own.iter().filter_map(key).collect();
+    let from_cards: Vec<String> = cards
+        .iter()
+        .map(|c| c.phones.iter().chain(&c.emails).filter_map(key))
+        .map(Iterator::collect::<Vec<_>>)
+        .filter(|keys| keys.iter().any(|k| mine.contains(k)))
+        .flatten()
+        .collect();
+    mine.extend(from_cards);
+    res.people
+        .iter()
+        .enumerate()
+        .filter(|(_, p)| p.keys.iter().any(|k| mine.contains(k)))
+        .map(|(i, _)| i as PersonIdx)
+        .collect()
+}
+
 /// Read one calendar year (local time) from an open database.
 pub fn load(
     db: &Db,
@@ -296,6 +354,7 @@ pub fn load(
     let handles = Handle::load(&db.conn)?;
     let res = people::resolve_people(&handles, cards, opts.region);
     let chats = build_chats(db, &res)?;
+    let me = find_me(&res, &own_addresses(db)?, cards, opts.region);
 
     // Query a day of slack on each side; the exact local-year filter is below.
     let start = NaiveDate::from_ymd_opt(opts.year, 1, 1)
@@ -415,6 +474,7 @@ pub fn load(
         msgs,
         people: res.people,
         chats: chats.infos,
+        me,
     };
     apply_exclusions(&mut ds, opts.excluded_people);
     tracing::info!(
@@ -588,6 +648,7 @@ mod tests {
             matched_contact: false,
         };
         let mut ds = Dataset {
+            me: HashSet::new(),
             people: vec![person("+1"), person("+2"), person("+3")],
             chats: vec![
                 ChatInfo {

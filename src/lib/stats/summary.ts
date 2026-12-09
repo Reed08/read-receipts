@@ -22,7 +22,7 @@ export function countsSummary(s: WrappedStats): SummaryRow[] {
     { label: 'Per day', value: String(s.totals.perDay) },
     { label: 'Active days', value: fmt(s.totals.activeDays) },
     { label: 'People texted', value: fmt(s.totals.people) },
-    { label: 'People', value: fmt(s.people.length) },
+    { label: 'People in table', value: fmt(s.people.length) },
     { label: 'Group chats', value: fmt(s.groups.length) },
     { label: 'Busiest day count', value: s.busiestDay ? fmt(s.busiestDay.count) : 'hidden' },
     { label: 'Late-night messages', value: s.lateNight ? fmt(s.lateNight.count) : 'hidden' },

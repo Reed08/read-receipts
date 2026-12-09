@@ -1,6 +1,7 @@
 //! Our own normalized message model. The engine only ever sees these types,
 //! never `imessage-database` ones, so it can be tested with hand-built vectors.
 
+use std::collections::HashSet;
 use std::fmt;
 
 use chrono::NaiveDateTime;
@@ -139,4 +140,6 @@ pub struct Dataset {
     pub msgs: Vec<NormMsg>,
     pub people: Vec<PersonInfo>,
     pub chats: Vec<ChatInfo>,
+    /// People who are really me: I've texted my own number or email.
+    pub me: HashSet<PersonIdx>,
 }

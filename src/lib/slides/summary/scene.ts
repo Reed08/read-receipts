@@ -25,7 +25,7 @@ export function summaryTiles(s: WrappedStats): Tile[] {
   const tiles: (Tile | null)[] = [
     { label: 'Messages', value: fmt(s.totals.sent + s.totals.received) },
     { label: 'Words typed', value: fmt(s.totals.words) },
-    { label: 'People', value: fmt(s.totals.people) },
+    s.totals.people > 0 ? { label: 'People', value: fmt(s.totals.people) } : null,
     s.topPeople ? { label: 'Your #1', value: nameOf(s, s.topPeople.ranked[0].personId) } : null,
     s.busiestDay ? { label: 'Busiest day', value: fmtDate(s.busiestDay.date) } : null,
     s.emoji && s.emoji.top.length > 0 ? { label: 'Top emoji', value: s.emoji.top[0].emoji } : null,

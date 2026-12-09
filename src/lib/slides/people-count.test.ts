@@ -44,6 +44,13 @@ describe('Summary card People tile', () => {
     expect(labels(s)).toEqual(['Messages', 'Words typed', 'People', 'Top emoji', 'Longest streak', 'Days texting'])
   })
 
+  it('is left off when there is nobody to count', () => {
+    const s = demoStats()
+    s.totals.people = 0
+    expect(labels(s)).toEqual(['Messages', 'Words typed', 'Your #1', 'Busiest day', 'Top emoji', 'Longest streak'])
+    expect(summary.altText(s)).not.toContain('People:')
+  })
+
   it('is read out in the alt text', () => {
     const s = demoStats()
     expect(summary.altText(s)).toContain(`People: ${s.totals.people}.`)
