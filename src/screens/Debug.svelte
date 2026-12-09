@@ -7,6 +7,7 @@
   import { countsSummary, type SummaryRow } from '../lib/stats/summary'
   import type { AccessStatus, Progress, StatsOptions } from '../lib/stats/types'
   import { reportSmoke, runSmoke, type SmokeReport } from '../lib/debug/smoke'
+  import type { MusicCheck } from '../lib/debug/musicCheck'
 
   const tauri = inTauri()
   let rows = $state<SummaryRow[]>([])
@@ -16,6 +17,22 @@
   let progress = $state('')
   let access = $state<AccessStatus | null>(null)
   let smoke = $state<SmokeReport | null>(null)
+  let music = $state<MusicCheck[] | null>(null)
+  let musicBusy = $state(false)
+
+  /** Render the music and measure it (levels, loop seam, room for the SFX). */
+  async function checkMusic() {
+    musicBusy = true
+    error = ''
+    try {
+      const { checkMusic } = await import('../lib/debug/musicCheck')
+      music = await checkMusic()
+    } catch (e) {
+      error = String(e)
+    } finally {
+      musicBusy = false
+    }
+  }
 
   function loadDemo() {
     error = ''
@@ -81,6 +98,7 @@
         {access?.usingFixture ? 'Load fixture' : 'Load my Messages'}
       </button>
     {/if}
+    <button onclick={checkMusic} disabled={musicBusy}>Check music</button>
   </div>
 
   {#if progress && busy}<p class="muted" aria-live="polite">{progress}</p>{/if}
@@ -92,6 +110,18 @@
       <tbody>
         {#each rows as row (row.label)}
           <tr><th scope="row">{row.label}</th><td>{row.value}</td></tr>
+        {/each}
+      </tbody>
+    </table>
+  {/if}
+
+  {#if musicBusy}<p class="muted" aria-live="polite">Rendering the music…</p>{/if}
+  {#if music}
+    <table class="music">
+      <caption>Music check</caption>
+      <tbody>
+        {#each music as c (c.name)}
+          <tr><th scope="row">{c.pass ? '✓' : '✗'} {c.name}</th><td>{c.value}</td></tr>
         {/each}
       </tbody>
     </table>
@@ -172,6 +202,12 @@
   }
   .error {
     color: #c62828;
+  }
+  .music {
+    margin-top: 1.5rem;
+  }
+  .music th {
+    padding-right: 1rem;
   }
   .smoke {
     margin-top: 2rem;
