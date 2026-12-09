@@ -419,7 +419,7 @@ The same filters as everything else apply: businesses, short codes and spam chat
 **State (2026-12-09):** M1–M6 merged to `main`. The real-data smoke test passed with nothing failing. The user ran a security audit on M5 (passed). No `ultra` review: decided against it on cost. **`main` has unpushed commits**: push before the release steps so CI runs on M6.
 
 1. **Finish M7** (built on `m7-people-count`): the user looks at Year in Texts and the Summary card (`pnpm dev:web`, `?slide=year-in-texts&t=9`, `?slide=summary&t=8`), then `/code-review medium` in a new thread (it touches the engine), then merge. A smoke-test rerun isn't needed for this change alone; the planted facts cover it. The release `rc` install test below exercises it on real data anyway.
-2. **Release v0.1.0:**
+2. **Release v0.1.0** (any fixes it turns up: **Sonnet, medium effort**):
    - Decide signed or unsigned. Signing needs an Apple Developer ID ($99/yr) and the secrets listed at the top of `.github/workflows/release.yml`. Unsigned works, but every user goes through the README's "Open Anyway" steps.
    - Push `main`, then the dry run: push tag `v0.1.0-rc.1`. The release workflow (never run yet) builds a universal DMG into a draft release.
    - Install that DMG on another Mac or a fresh macOS user account; walk through first launch, Full Disk Access, Contacts and an export, and check the new people count looks right.
