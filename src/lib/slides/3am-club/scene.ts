@@ -79,8 +79,7 @@ export function buildLateNight(ctx: SlideContext): SlideInstance {
     riseIn(tl, cap, { at: 1.3 * s })
     const countAt = 1.1 * s
     const countDur = 1.6 * s
-    k.countUp(count, { at: countAt, dur: countDur, to: ln.count, format: fmt })
-    tl.after(() => fitWidth(count, CONTENT_W))
+    k.countUp(count, { at: countAt, dur: countDur, to: ln.count, format: fmt, fit: CONTENT_W })
     k.ticks(countAt, countDur, 8, 0.25)
 
     const pct = body(`That's ${pctText(ln.pct)} of everything.`, { size: 50, weight: '600', color: k.theme.fg })

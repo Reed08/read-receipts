@@ -14,8 +14,6 @@
   interface Props {
     stats: WrappedStats
     slides: SlideDef[]
-    /** Index of the first bonus slide; the show asks "Want more?" before it. */
-    bonusFrom?: number
     /** Dev: replay one slide forever. */
     loop?: boolean
     /** Dev: freeze on this time (seconds) of the first slide. */
@@ -33,7 +31,7 @@
     onExit?(): void
   }
 
-  let { stats, slides, bonusFrom, loop = false, freezeAt, pick, mode, reducedMotion, audio, onExit }: Props = $props()
+  let { stats, slides, loop = false, freezeAt, pick, mode, reducedMotion, audio, onExit }: Props = $props()
 
   const HOLD_MS = 200
 
@@ -73,7 +71,6 @@
       player = new Player(stage, {
         stats,
         slides,
-        bonusFrom,
         loop,
         mode,
         reducedMotion: reducedMotion ?? prefersReduced,

@@ -35,9 +35,8 @@ export function buildYearInTexts(ctx: SlideContext): SlideInstance {
     const countDur = 2.0 * s
     riseIn(tl, big, { at: 0.5 * s })
     riseIn(tl, cap, { at: 0.8 * s })
-    k.countUp(big, { at: countAt, dur: countDur, to: total, format: (n) => fmt(n) })
-    // The count's width changes as it grows; keep it inside the margins.
-    tl.after(() => fitWidth(big, CONTENT_W))
+    // The count's width changes as it grows; `fit` keeps it inside the margins.
+    k.countUp(big, { at: countAt, dur: countDur, to: total, format: (n) => fmt(n), fit: CONTENT_W })
     k.ticks(countAt, countDur, 10, 0.3)
     tl.cue(countAt + countDur, 'pop')
 

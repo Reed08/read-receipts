@@ -7,7 +7,7 @@ import { easings } from '../../engine/easing'
 import { lerp, progress } from '../../engine/timeline'
 import { popIn, riseIn } from '../../look/motion'
 import { avatar, crown, redrawOnChange, roundBar } from '../../look/shapes'
-import { body, display, fitWidth, fmt, plural, setText } from '../../look/text'
+import { body, display, fitWidth, fmt, monthOf, plural, setText } from '../../look/text'
 import { CX, palette, personColor, themes } from '../../look/tokens'
 import { shortName } from '../../stats/privacy'
 import type { MonthlyRace } from '../../stats/types'
@@ -42,7 +42,7 @@ export function buildRace(ctx: SlideContext): SlideInstance {
   const race = ctx.stats.monthlyRace as MonthlyRace
   const { ids, series, ranks, n } = raceSeries(race)
   const maxV = Math.max(...series.map((s) => s[n]), 1)
-  const m0 = Number(ctx.stats.meta.rangeStart.slice(5, 7)) - 1
+  const m0 = monthOf(ctx.stats.meta.rangeStart)
   return buildSlide(ctx, themes.race, LENGTH, (k) => {
     const { tl, s } = k
     k.kicker('Race to the top')

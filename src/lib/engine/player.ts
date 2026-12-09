@@ -30,8 +30,6 @@ export interface PlayerOptions {
   reducedMotion: boolean
   /** `video` previews the export cut (dev only). Default `live`. */
   mode?: SlideMode
-  /** Index of the first bonus slide: the show stops before it and asks. */
-  bonusFrom?: number
   /** Replay the current slide forever (dev `?slide=` URLs). */
   loop?: boolean
   onState?(s: PlayerState): void
@@ -164,12 +162,14 @@ export class Player {
 
   /** "Want more?": yes. Continues into the bonus round. */
   enterBonus(): void {
-    if (this.bonusPrompt && this.o.bonusFrom !== undefined) this.load(this.o.bonusFrom)
+    if (this.bonusPrompt) this.load(this.index + 1)
   }
 
-  /** The last main slide, with a bonus round after it. */
+  /** The last main slide, with a bonus round after it: the show stops here and asks. */
   private atBonusBreak(): boolean {
-    return this.o.bonusFrom !== undefined && this.index === this.o.bonusFrom - 1
+    const { slides } = this.o
+    const next = slides[this.index + 1]
+    return next !== undefined && next.section !== slides[this.index].section
   }
 
   private sectionOf(index: number): { start: number; count: number } {

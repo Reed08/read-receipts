@@ -3,7 +3,7 @@
 
 import { Container, Graphics } from 'pixi.js'
 import { popIn, riseIn } from '../../look/motion'
-import { body, display, fitWidth, fmt } from '../../look/text'
+import { body, display, fmt } from '../../look/text'
 import { CONTENT_W, CX, palette, themes } from '../../look/tokens'
 import { buildSlide } from '../kit'
 import type { Typing } from '../../stats/types'
@@ -46,8 +46,7 @@ export function buildThumbMarathon(ctx: SlideContext): SlideInstance {
     riseIn(tl, cap, { at: 0.8 * s })
     const countAt = 0.6 * s
     const countDur = 1.8 * s
-    k.countUp(words, { at: countAt, dur: countDur, to: typing.wordsSent, format: fmt })
-    tl.after(() => fitWidth(words, CONTENT_W))
+    k.countUp(words, { at: countAt, dur: countDur, to: typing.wordsSent, format: fmt, fit: CONTENT_W })
     k.ticks(countAt, countDur, 9, 0.3)
 
     // The stack: whole books, then a thinner one for the fraction.

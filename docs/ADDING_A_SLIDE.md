@@ -31,7 +31,7 @@ returns early before it has reset everything it writes (the shake offset in `pop
 2. **Folder.** `src/lib/slides/<slide-id>/` with:
    - `scene.ts`: `build(ctx)`, which creates the Pixi objects and the timeline, and exports `LENGTH`
      (`{ live, video }` seconds). A slide with many beats or two very different cuts (Top 5) puts them in a
-     separate `beats.ts`; simple slides scale their beats inline (`const s = live ? 1 : 0.6`).
+     separate `beats.ts`; simple slides multiply their live-length beats by `k.s` (`video / live`, 1 live).
    - `index.ts`: the `SlideDef` (id, title, availability, durations, alt text, `build`).
    - Simple slides build on `slides/kit.ts` (next section). Interactive ones (Top 5) build the timeline themselves.
 3. **Register it** in `src/lib/slides/registry.ts` (`mainShow` order is the show's energy curve; see
@@ -97,7 +97,8 @@ It returns `{ duration, seek, sfx, destroy }`, plus `gate` and `onInput` if it's
 - `backdrop.ts`: gradient background, drifting glows and floating bubbles. Drive it from the
   **ambient** clock, `tl.after((_, ambient) => bd.update(ambient))`, so it keeps drifting instead of
   rewinding while a gate loops (see Interaction).
-- `particles.ts`: `burst()` for confetti. Call `tl.after(burst.update)`.
+- `particles.ts`: `burst()` for confetti. In a `buildSlide` slide use `k.burst({...})`, which adds it and keeps it moving.
+- `shapes.ts`: `roundBar` + `redrawOnChange` for bars that grow (redraw at the current size, never scale).
 - `motion.ts`: `riseIn`, `popIn`, `swingIn`, `exitTo`, plus `shake(t, amp)`.
 
 ### The timeline (`src/lib/engine/timeline.ts`)

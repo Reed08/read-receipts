@@ -77,6 +77,14 @@ export function daysInRange(start: string, end: string): number {
   return Math.max(1, Math.round(ms / 86_400_000) + 1)
 }
 
+/** One letter per month, for chart axes. */
+export const MONTH_LETTERS = 'JFMAMJJASOND'
+
+/** The zero-based month (0 = January) of a `YYYY-MM-DD` date. */
+export function monthOf(ymd: string): number {
+  return Number(ymd.slice(5, 7)) - 1
+}
+
 /** `2026-07-04` → `July 4`. Fixed locale and zone, so frames don't vary by machine. */
 export function fmtDate(ymd: string): string {
   return new Date(`${ymd}T00:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' })

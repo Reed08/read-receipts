@@ -4,7 +4,8 @@
 import { Container, Graphics } from 'pixi.js'
 import { progress } from '../../engine/timeline'
 import { popIn, riseIn, shake } from '../../look/motion'
-import { body, display, fitWidth, fmt, fmtDate, plural, setText } from '../../look/text'
+import { redrawOnChange } from '../../look/shapes'
+import { body, display, fitWidth, fmt, fmtDate, MONTH_LETTERS, plural, setText } from '../../look/text'
 import { CONTENT_W, CX, palette, themes } from '../../look/tokens'
 import { shortName } from '../../stats/privacy'
 import type { BusiestDay } from '../../stats/types'
@@ -41,12 +42,11 @@ export function buildPoppedOff(ctx: SlideContext): SlideInstance {
     // Chart frame: the baseline and month initials.
     const frame = new Graphics()
     frame.moveTo(CHART.x0, CHART.baseY).lineTo(CHART.x1, CHART.baseY).stroke({ width: 4, color: k.theme.fg, alpha: 0.35 })
-    const letters = 'JFMAMJJASOND'
     const starts: number[] = []
     for (let m = 0; m < 12; m++) {
       starts.push(Math.round((Date.UTC(ctx.stats.meta.year, m, 1) - Date.UTC(ctx.stats.meta.year, 0, 1)) / 86_400_000))
     }
-    letters.split('').forEach((ch, m) => {
+    MONTH_LETTERS.split('').forEach((ch, m) => {
       const mid = ((starts[m] + (starts[m + 1] ?? n)) / 2) * ((n - 1) / n)
       const l = body(ch, { size: 30, color: k.theme.muted })
       l.position.set(px(Math.min(mid, n - 1)), CHART.baseY + 48)
@@ -70,21 +70,23 @@ export function buildPoppedOff(ctx: SlideContext): SlideInstance {
       box.x = shake(t, amp)
       box.y = shake(t, amp, 2.3)
       const p = progress(t, drawAt, drawDur) * (n - 1)
-      const last = Math.floor(p)
-      line.clear()
-      if (p <= 0) return
-      const pts: [number, number][] = []
-      for (let i = 0; i <= last; i++) pts.push([px(i), py(daily[i])])
-      if (last < n - 1) {
-        const f = p - last
-        pts.push([px(last) + (px(last + 1) - px(last)) * f, py(daily[last] + (daily[last + 1] - daily[last]) * f)])
-      }
-      line.moveTo(pts[0][0], CHART.baseY)
-      for (const [x, y] of pts) line.lineTo(x, y)
-      line.lineTo(pts[pts.length - 1][0], CHART.baseY).closePath().fill({ color: k.theme.accent, alpha: 0.18 })
-      line.moveTo(pts[0][0], pts[0][1])
-      for (const [x, y] of pts) line.lineTo(x, y)
-      line.stroke({ width: 4, color: palette.cream, join: 'round', cap: 'round' })
+      // Once the line is fully drawn, `p` stops changing and so does the shape.
+      redrawOnChange(line, p, () => {
+        if (p <= 0) return
+        const last = Math.floor(p)
+        const pts: [number, number][] = []
+        for (let i = 0; i <= last; i++) pts.push([px(i), py(daily[i])])
+        if (last < n - 1) {
+          const f = p - last
+          pts.push([px(last) + (px(last + 1) - px(last)) * f, py(daily[last] + (daily[last + 1] - daily[last]) * f)])
+        }
+        line.moveTo(pts[0][0], CHART.baseY)
+        for (const [x, y] of pts) line.lineTo(x, y)
+        line.lineTo(pts[pts.length - 1][0], CHART.baseY).closePath().fill({ color: k.theme.accent, alpha: 0.18 })
+        line.moveTo(pts[0][0], pts[0][1])
+        for (const [x, y] of pts) line.lineTo(x, y)
+        line.stroke({ width: 4, color: palette.cream, join: 'round', cap: 'round' })
+      })
     })
     k.ticks(drawAt, drawDur, 12, 0.18)
 

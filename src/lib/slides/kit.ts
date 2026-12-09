@@ -7,7 +7,7 @@ import { easings, type EaseName } from '../engine/easing'
 import { progress, timeline, type Timeline } from '../engine/timeline'
 import { backdrop, type Backdrop } from '../look/backdrop'
 import { riseIn, transition } from '../look/motion'
-import { body, setText } from '../look/text'
+import { body, fitWidth } from '../look/text'
 import { burst, type BurstOptions } from '../look/particles'
 import { CX, palette, type Theme } from '../look/tokens'
 import type { SlideContext, SlideInstance } from './types'
@@ -40,8 +40,15 @@ export interface Kit {
   burst(o: KitBurst): void
   /** The small accent line above a slide's headline. */
   kicker(text: string): Text
-  /** Roll `text` from 0 up to `to`. Don't tween the same text's own `text` elsewhere. */
-  countUp(text: Text, o: { at: number; dur: number; to: number; format: (n: number) => string; ease?: EaseName }): void
+  /**
+   * Roll `text` from 0 up to `to`. Don't tween the same text's own `text` elsewhere.
+   * `fit` shrinks it to that width, re-measured only when the text changes (it sets the
+   * text's scale, so don't tween that).
+   */
+  countUp(
+    text: Text,
+    o: { at: number; dur: number; to: number; format: (n: number) => string; ease?: EaseName; fit?: number },
+  ): void
   /** `n` quiet ticks across [at, at + dur], for a rolling number. */
   ticks(at: number, dur: number, n?: number, gain?: number): void
 }
@@ -91,7 +98,12 @@ export function buildSlide(
     },
     countUp(text, o) {
       const ease = easings[o.ease ?? 'quartOut']
-      tl.after((t) => setText(text, o.format(Math.round(o.to * ease(progress(t, o.at, o.dur))))))
+      tl.after((t) => {
+        const next = o.format(Math.round(o.to * ease(progress(t, o.at, o.dur))))
+        if (text.text === next) return
+        text.text = next
+        if (o.fit !== undefined) fitWidth(text, o.fit)
+      })
     },
     ticks(at, dur, n = 8, gain = 0.35) {
       for (let i = 0; i < n; i++) tl.cue(at + (dur * i) / n, 'tick', { gain })

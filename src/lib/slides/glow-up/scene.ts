@@ -6,7 +6,7 @@ import { easings } from '../../engine/easing'
 import { progress } from '../../engine/timeline'
 import { popIn, riseIn } from '../../look/motion'
 import { avatar, redrawOnChange, roundBar } from '../../look/shapes'
-import { body, display, fitWidth, fmt } from '../../look/text'
+import { body, display, fitWidth, fmt, MONTH_LETTERS, monthOf } from '../../look/text'
 import { CONTENT_W, CX, palette, themes } from '../../look/tokens'
 import { shortName } from '../../stats/privacy'
 import type { GlowUp, WrappedStats } from '../../stats/types'
@@ -24,8 +24,8 @@ export function perMonth(n: number): string {
 
 /** The chart's month letters, starting at the range's first month. */
 export function monthLetters(s: WrappedStats, n: number): string[] {
-  const m0 = Number(s.meta.rangeStart.slice(5, 7)) - 1
-  return Array.from({ length: n }, (_, i) => 'JFMAMJJASOND'[(m0 + i) % 12])
+  const m0 = monthOf(s.meta.rangeStart)
+  return Array.from({ length: n }, (_, i) => MONTH_LETTERS[(m0 + i) % 12])
 }
 
 export function buildGlowUp(ctx: SlideContext): SlideInstance {

@@ -196,7 +196,7 @@ describe('Player', () => {
 
   describe('bonus round', () => {
     const bonus = (id: string): SlideDef => ({ ...fakeSlide(id), section: 'bonus' })
-    const show = () => setup([fakeSlide('a'), fakeSlide('b'), bonus('x'), bonus('y')], { bonusFrom: 2 })
+    const show = () => setup([fakeSlide('a'), fakeSlide('b'), bonus('x'), bonus('y')])
 
     it('stops after the last main slide and asks', () => {
       const { run, state } = show()

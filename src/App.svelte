@@ -31,7 +31,6 @@
   const main = availableSlides(mainShow, stats)
   const bonus = availableSlides(bonusRound, stats)
   const slides = devSlide ? [devSlide] : [...main, ...bonus]
-  const bonusFrom = bonus.length > 0 && !devSlide ? main.length : undefined
   const audio = new LiveAudio()
 
   function play() {
@@ -45,7 +44,6 @@
   <Show
     {stats}
     {slides}
-    {bonusFrom}
     loop={!!devSlide}
     freezeAt={num('t')}
     pick={num('pick')}
