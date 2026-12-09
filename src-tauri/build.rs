@@ -3,6 +3,7 @@ const COMMANDS: &[&str] = &[
     "request_contacts",
     "available_years",
     "compute_stats",
+    "save_file",
     "log_smoke",
 ];
 

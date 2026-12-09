@@ -2,6 +2,7 @@
   // The live show: a fixed 1080×1920 canvas scaled to fit, Stories-style
   // progress bars, tap / hold / keyboard input, and screen-reader text.
   import { onDestroy, onMount } from 'svelte'
+  import type { LiveAudio } from '../lib/engine/audio'
   import { Player, type PlayerState } from '../lib/engine/player'
   import { createStage, type Stage } from '../lib/engine/stage'
   import { loadFonts } from '../lib/look/fonts'
@@ -21,10 +22,12 @@
     /** Dev: preview the video cut. */
     mode?: SlideMode
     reducedMotion?: boolean
+    /** Sound; unlocked by the click that started the show. */
+    audio?: LiveAudio
     onExit?(): void
   }
 
-  let { stats, slides, loop = false, freezeAt, pick, mode, reducedMotion, onExit }: Props = $props()
+  let { stats, slides, loop = false, freezeAt, pick, mode, reducedMotion, audio, onExit }: Props = $props()
 
   const HOLD_MS = 200
 
@@ -35,6 +38,7 @@
   let error = $state('')
   let holdTimer = 0
   let holding = false
+  let muted = $state(false)
 
   const prefersReduced =
     typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -49,7 +53,12 @@
         loop,
         mode,
         reducedMotion: reducedMotion ?? prefersReduced,
-        onState: (s) => (ps = s),
+        onState: (s) => {
+          const silent = s.paused || s.ended
+          if (!ps || silent !== (ps.paused || ps.ended)) void audio?.setPaused(silent)
+          ps = s
+        },
+        onCue: (cue) => audio?.play(cue),
       })
       player.load(0)
       if (freezeAt !== undefined) {
@@ -68,6 +77,7 @@
   })
 
   onDestroy(() => {
+    void audio?.setPaused(true)
     player?.destroy()
     stage?.destroy()
   })
@@ -79,6 +89,7 @@
 
   function down(e: PointerEvent) {
     if (e.button !== 0) return
+    void audio?.unlock()
     holding = false
     clearTimeout(holdTimer)
     holdTimer = window.setTimeout(() => {
@@ -106,10 +117,12 @@
 
   function key(e: KeyboardEvent) {
     if (!player || e.metaKey || e.ctrlKey || e.altKey) return
+    void audio?.unlock()
     if (e.key === 'ArrowRight' || e.key === ' ') player.next()
     else if (e.key === 'ArrowLeft') player.prev()
     else if (e.key === 'Escape') onExit?.()
     else if (e.key === 'p' || e.key === 'k') player.togglePaused()
+    else if (e.key === 'm') audio?.setMuted((muted = !muted))
     else if (/^[1-9]$/.test(e.key)) player.choose(Number(e.key) - 1)
     else return
     e.preventDefault()
@@ -144,8 +157,8 @@
           </div>
         {/each}
       </div>
-      {#if ps.paused && freezeAt === undefined}
-        <div class="paused" aria-hidden="true">Paused</div>
+      {#if freezeAt === undefined && (ps.paused || muted)}
+        <div class="paused" aria-hidden="true">{ps.paused ? 'Paused' : 'Muted'}</div>
       {/if}
     {/if}
   </div>

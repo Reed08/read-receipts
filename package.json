@@ -19,6 +19,7 @@
     "verify": "pnpm check && pnpm test && pnpm lint:rs && cargo test --workspace && pnpm build && pnpm tauri build --no-bundle"
   },
   "dependencies": {
+    "@mediabunny/aac-encoder": "1.66.5",
     "@tauri-apps/api": "2.13.0",
     "mediabunny": "1.66.5",
     "pixi.js": "8.23.0"

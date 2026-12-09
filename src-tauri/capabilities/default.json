@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "The main window: core APIs plus the app's own commands. No plugins, no network.",
+  "description": "The main window: core APIs plus the app's own commands. No plugin permissions (the dialog plugin is only used from Rust), no network.",
   "windows": ["main"],
   "permissions": [
     "core:default",
@@ -9,6 +9,7 @@
     "allow-request-contacts",
     "allow-available-years",
     "allow-compute-stats",
+    "allow-save-file",
     "allow-log-smoke"
   ]
 }

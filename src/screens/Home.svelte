@@ -1,10 +1,11 @@
 <script lang="ts">
-  // The M3 entry screen: play the demo. Onboarding replaces it in M5.
+  // The M3 entry screen: play or export the demo. Onboarding replaces it in M5.
   interface Props {
     onPlay(): void
+    onExport(): void
     onDebug?(): void
   }
-  let { onPlay, onDebug }: Props = $props()
+  let { onPlay, onExport, onDebug }: Props = $props()
 </script>
 
 <main>
@@ -12,6 +13,7 @@
   <p class="tagline">Your year in texts, wrapped up.</p>
   <div class="actions">
     <button onclick={onPlay}>Play demo</button>
+    <button class="secondary" onclick={onExport}>Export</button>
   </div>
   <p class="muted footnote">Nothing leaves your Mac. No internet, no analytics. Messages are read, never changed.</p>
   {#if onDebug}
@@ -48,6 +50,10 @@
     background: var(--accent);
     color: white;
     cursor: pointer;
+  }
+  .secondary {
+    background: transparent;
+    color: var(--accent);
   }
   .link {
     background: none;

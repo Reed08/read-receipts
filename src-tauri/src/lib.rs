@@ -8,7 +8,8 @@ use receipts_core::guard;
 use receipts_core::stats::{AccessStatus, ContactsStatus, Progress, StatsOptions, WrappedStats};
 use receipts_core::{Error, RunContext};
 use serde::Deserialize;
-use tauri::ipc::Channel;
+use tauri::ipc::{Channel, InvokeBody, Request};
+use tauri_plugin_dialog::DialogExt;
 
 /// Contacts for this build: the system store in release, the fake fixture in
 /// debug builds (development never touches real contacts).
@@ -104,6 +105,61 @@ async fn compute_stats(
     .map_err(|e| e.to_string())?
 }
 
+/// The kinds of file the app saves: the exported video and the image.
+const SAVE_KINDS: &[(&str, &str)] = &[("mp4", "MP4 video"), ("png", "PNG image")];
+
+/// Accept a suggested file name only if it's a plain name (no path parts)
+/// with a known extension. Returns the name and its filter label.
+fn safe_file_name(name: &str) -> Option<(String, &'static str, &'static str)> {
+    let ok_chars = name
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || matches!(c, ' ' | '-' | '_' | '.'));
+    if name.is_empty() || name.len() > 100 || !ok_chars || name.starts_with('.') || name.contains("..") {
+        return None;
+    }
+    let ext = name.rsplit_once('.')?.1.to_ascii_lowercase();
+    SAVE_KINDS
+        .iter()
+        .find(|(e, _)| *e == ext)
+        .map(|(e, label)| (name.to_string(), *e, *label))
+}
+
+/// Save bytes the front end produced (an export) to a path the user picks in
+/// the native save dialog. This is the app's only write: nothing else is
+/// written, and the front end can't choose the path itself. Returns false if
+/// the user cancelled.
+#[tauri::command]
+async fn save_file(app: tauri::AppHandle, request: Request<'_>) -> Result<bool, String> {
+    let InvokeBody::Raw(bytes) = request.body() else {
+        return Err("expected file bytes".into());
+    };
+    let suggested = request
+        .headers()
+        .get("x-file-name")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or_default();
+    let (name, ext, label) =
+        safe_file_name(suggested).ok_or_else(|| "unsupported file name".to_string())?;
+    let bytes = bytes.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let picked = app
+            .dialog()
+            .file()
+            .set_file_name(name)
+            .add_filter(label, &[ext])
+            .blocking_save_file();
+        let Some(picked) = picked else {
+            return Ok(false);
+        };
+        let path = picked.into_path().map_err(|e| e.to_string())?;
+        std::fs::write(&path, &bytes).map_err(|e| format!("couldn't save the file: {e}"))?;
+        tracing::info!(bytes = bytes.len(), "saved export");
+        Ok(true)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 /// WebCodecs capabilities reported by the debug smoke panel (no user data).
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -129,13 +185,46 @@ pub fn run() {
         let _ = tracing_subscriber::fmt().with_target(false).try_init();
     }
     tauri::Builder::default()
+        // Used from Rust only (by `save_file`); no dialog permissions are
+        // granted to the front end.
+        .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             access_status,
             request_contacts,
             available_years,
             compute_stats,
+            save_file,
             log_smoke
         ])
         .run(tauri::generate_context!())
         .expect("error while running Read Receipts");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::safe_file_name;
+
+    #[test]
+    fn accepts_plain_export_names() {
+        assert_eq!(safe_file_name("Read Receipts 2026.mp4").unwrap().1, "mp4");
+        assert_eq!(safe_file_name("top-5_card.PNG").unwrap().1, "png");
+    }
+
+    #[test]
+    fn rejects_paths_and_other_types() {
+        for bad in [
+            "",
+            "../x.mp4",
+            "/tmp/x.mp4",
+            "a/b.png",
+            ".hidden.mp4",
+            "x.mp4.exe",
+            "x.txt",
+            "noext",
+            "x..mp4",
+            "C:\\x.mp4",
+        ] {
+            assert!(safe_file_name(bad).is_none(), "{bad}");
+        }
+    }
 }

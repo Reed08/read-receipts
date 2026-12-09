@@ -22,6 +22,7 @@ tracing.workspace = true
 tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "std"] }
 sys-locale = "0.3"
 receipts-core = { path = "../crates/receipts-core" }
+tauri-plugin-dialog = "2.9.0"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 receipts-macos = { path = "../crates/receipts-macos" }
