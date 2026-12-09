@@ -15,7 +15,8 @@ This file is the single source of truth: a fresh session should be able to conti
 | 4. Remaining slides + navigation | ✅ done (2026-12-09, merged to `main`). Look, copy and audio checks done by the user; reviewed + `/simplify` |
 | 5. Onboarding, privacy options, release polish | ✅ done (2026-12-09, merged to `main`). Two code reviews fixed; the user's security audit passed; the by-ear music and app checks done. CI green on `main` |
 | 6. Custom export (presets + pick slides) | ✅ done (2026-12-09, merged to `main`). Reviewed and findings fixed; the user approved the Export screen and played the full-show and custom exports |
-| Release v0.1.0 | ⬜ next: the real-data smoke test, the signing decision, an `rc` dry run (§10). Fixes: **Sonnet, medium effort** |
+| 7. People count ("texted N people") | ⬜ next (§8 M7). Recommended: **Sonnet, medium effort** |
+| Release v0.1.0 | ⬜ after M7. Real-data smoke test **passed** (2026-12-09, nothing failed). Left: the signing decision and an `rc` dry run (§10) |
 
 ### Decisions
 - ~~D1: Name~~ **Decided 2026-12-08: "Read Receipts".** "iMessage" (Apple) and "Wrapped" (Spotify) are trademarks, so neither goes in the product name. They may appear only as plain description, e.g. "your year in iMessages", plus a non-affiliation disclaimer in the README. Use these identifiers everywhere:
@@ -320,6 +321,22 @@ Onboarding (Welcome, FDA with relaunch, Contacts, year picker, "Who's this?" ren
 **Tests:** preset contents for demo stats and thin stats; `who-said-it` never exportable; text slides only with `includeText` and only when picked; Summary last; total and cap; the score's video ending for the exact chosen total. In headless WebKit: a full-show export (~3–5 min) finishes, stays within memory, and plays with audio in sync.
 **Done when:** `pnpm verify` is green, the full-show and a custom export play in QuickTime with audio in sync, and the user approves the Export screen.
 
+### M7: People count ("you texted N people")
+**Why:** the user asked for it after the smoke test. It's one number that makes the scale of the year feel personal, and it costs almost nothing: no new slide (the main show stays at 15).
+**Definition** (`totals.people: u32`, always present): the number of distinct **people** (after merging, so one person with several numbers or emails counts once) with at least one *counted* message in the year, either direction:
+- in a 1:1 chat, **or**
+- in a group chat, counted only if they sent at least one counted message there *and* I did too that year. Silent group members and groups I never spoke in don't count.
+
+The same filters as everything else apply: businesses, short codes and spam chats are out, and people the user leaves out are out (it must drop when someone is left out). Tapbacks and system events don't count. It's a count only, so there's nothing for `applyPrivacy` to hide.
+**Engine:** compute it in the existing single pass (likely `engine/mod.rs` next to the other totals, or `ranking.rs` where per-person counts already live; pick whichever already has merged person ids for both chat kinds). Add the field to `Totals` in `stats.rs`, then run `pnpm gen:types` and `pnpm synth` (updates `demo-stats.json` and the insta snapshot).
+**Planted fact:** extend `expected.json` with the exact count. The synthetic DB must make every rule matter: a merged multi-handle person counts once; a group member who only lurks doesn't count; a group where I never sent doesn't add anyone; the 2FA short code is excluded; a left-out person reduces the count by one (a test with `excludedPeople`).
+**Slides:**
+- **Year in Texts:** change the closing line to carry it, e.g. "With 87 people, on 312 different days." (and "every single day" stays when it applies). Keep one idea per slide: it's the same "how big was your year" beat, not a new reveal. If `people` is 1, use the singular.
+- **Summary card:** add a **People** tile. Tile priority becomes Messages, Words typed, People, Your #1, Busiest day, Top emoji, Longest streak, Days texting (the first six that exist).
+- Update both slides' `altText`. The highlight video and exports pick it up automatically.
+**Tests:** Rust unit tests for each rule above with hand-built `NormMsg`s, the planted fact, a TS test for the tile order and the singular/plural line, and the existing determinism tests for both slides. Re-check both slides at their last frame in headless WebKit (`?slide=year-in-texts&t=…`, `?slide=summary&t=…`): the line and tile must fit at 1080×1920 with a large count (e.g. 1,284).
+**Done when:** `pnpm verify` is green, the planted facts pass, and the user approves the two slides.
+
 ---
 
 ## 9. Decision log
@@ -390,16 +407,18 @@ Onboarding (Welcome, FDA with relaunch, Contacts, year picker, "Who's this?" ren
 | 2026-12-09 | **WebKit render precision (why "identical" means "to −100 dB"):** rendering the same score twice differs only by float noise (≈ −107 dB, from the reverb/echo). WebKit evaluates automation with lower time precision at large context times (a frequency sweep 68 s in runs ≈ 1 ms late), so the same note rendered at a different absolute time differs in phase but not in sound. Chunked rendering keeps context times under ~13 s. Seam and steady-state checks therefore compare 50 ms loudness envelopes, not samples. |
 | 2026-12-09 | **M6:** a slide says `exportable: false` to stay out of videos and images (only Who Said It; `interactive` couldn't be the test, since Top 5 is interactive and exportable). The Export screen shows lengths without building slides, from `videoDuration`, or `videoLength(stats)` where the data changes it (Top 3 vs Top 5); a test builds every slide and checks they agree. The custom list is shown in video order (Summary at the bottom). Image file names use the slide title (`Read Receipts 2026 Glow up.png`). |
 | 2026-12-09 | **M6 review (5 findings) fixed:** the user's own words can spell out a name, so `applyPrivacy` drops a signature phrase or smash containing a contact-name word the mode hides (any part in initials/hidden; all but first names in first-name mode). It can't catch nicknames or people outside the `people` table, so the checklist also warns. Presets never include `exportable: false` or `needsText` slides; each export's status and errors sit by its button; narrow windows get a thumbnail beside the image picker; a failed preview clears the old image. |
+| 2026-12-09 | **Real-data smoke test passed** (user, release build): nothing failed. |
+| 2026-12-09 | M7 added: `totals.people` ("texted N people"), 1:1 plus group chats where both sides spoke; shown on Year in Texts and the Summary card, no new slide. |
 | 2026-12-09 | M6 added: custom export (Highlight / Full show / Custom pick, image slide choice) after the real-data smoke test and before v0.1.0. It's cheap because every slide already has a video mode and the score fits any length. No other aspect ratios or reordering. |
 
 ## 10. Next steps
-**State (2026-12-09):** M1–M6 merged to `main`; M6 not pushed yet, so CI hasn't run on it. The user ran a security audit on M5 (passed). No `ultra` review: decided against it on cost.
+**State (2026-12-09):** M1–M6 merged to `main`. The real-data smoke test passed with nothing failing. The user ran a security audit on M5 (passed). No `ultra` review: decided against it on cost. **`main` has unpushed commits**: push before the release steps so CI runs on M6.
 
-1. **User: real-data smoke test** (`docs/REAL_DATA_SMOKE_TEST.md`) on a release build (`pnpm tauri build`) from `main`. It also covers the real Full Disk Access / Contacts prompts and the relaunch. Report only counts and what broke, never message content. Any fixes go in a **Sonnet, medium effort** thread on a `fix-…` branch (Opus, high if the same fix fails twice).
+1. **M7: People count** (§8) in a new **Sonnet, medium effort** thread: "Read CLAUDE.md and PLAN.md, then do milestone 7." It touches the engine, so `/code-review medium` in a new thread before merging. A smoke-test rerun isn't needed for this change alone; the planted facts cover it. The release `rc` install test below exercises it on real data anyway.
 2. **Release v0.1.0:**
    - Decide signed or unsigned. Signing needs an Apple Developer ID ($99/yr) and the secrets listed at the top of `.github/workflows/release.yml`. Unsigned works, but every user goes through the README's "Open Anyway" steps.
-   - Dry run: push tag `v0.1.0-rc.1`. The release workflow (never run yet) builds a universal DMG into a draft release.
-   - Install that DMG on another Mac or a fresh macOS user account; walk through first launch, Full Disk Access, Contacts and an export.
+   - Push `main`, then the dry run: push tag `v0.1.0-rc.1`. The release workflow (never run yet) builds a universal DMG into a draft release.
+   - Install that DMG on another Mac or a fresh macOS user account; walk through first launch, Full Disk Access, Contacts and an export, and check the new people count looks right.
    - Tag `v0.1.0` and publish the draft release (add release notes and the demo GIF). Delete the `rc` draft and tag.
 
 On a fresh clone or another machine: `pnpm install && pnpm synth` first (the fixtures are gitignored except `demo-stats.json`; tests generate their own copy, but `pnpm tauri dev` reads `fixtures/synthetic.db`).
@@ -425,6 +444,7 @@ On a fresh clone or another machine: `pnpm install && pnpm synth` first (the fix
 | M4 (remaining slides from the template; may be split into 2 threads) | Sonnet, medium |
 | M5 (onboarding, docs, CI, release) | Sonnet, medium |
 | M6 (custom export) | Sonnet, medium |
+| M7 (people count) | Sonnet, medium |
 | Fixes from the smoke test | Sonnet, medium (Opus, high if stuck) |
 | Stuck: the same fix failed twice | Opus, high: diagnose, update PLAN.md, hand back |
 | Change of direction (cut slides, new look) | Opus, medium, in a planning thread, not mid-build |
