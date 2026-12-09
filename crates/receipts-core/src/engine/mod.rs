@@ -10,7 +10,7 @@ pub mod ranking;
 pub mod text;
 pub mod text_stats;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use chrono::{DateTime, Datelike, NaiveDate, Utc};
 use chrono_tz::Tz;
@@ -197,9 +197,20 @@ fn totals(ds: &Dataset, ctx: &EngineContext) -> Totals {
     let mut received = 0;
     let mut words = 0;
     let mut chars = 0;
-    let mut days = std::collections::HashSet::new();
+    let mut days = HashSet::new();
+    let mut one_to_one = HashSet::new();
+    // Who spoke in each group, and which groups I spoke in.
+    let mut group_speakers = HashSet::new();
+    let mut my_groups = HashSet::new();
     for m in ds.msgs.iter().filter(|m| m.is_message()) {
         days.insert(m.local.date());
+        if !m.is_group {
+            one_to_one.extend(m.person);
+        } else if m.from_me {
+            my_groups.insert(m.chat);
+        } else if let Some(p) = m.person {
+            group_speakers.insert((m.chat, p));
+        }
         if m.from_me {
             sent += 1;
             // Links aren't typing: leave them out of words and characters.
@@ -211,6 +222,13 @@ fn totals(ds: &Dataset, ctx: &EngineContext) -> Totals {
         }
     }
     let total = f64::from(sent + received);
+    let mut people: HashSet<PersonIdx> = one_to_one;
+    people.extend(
+        group_speakers
+            .into_iter()
+            .filter(|(chat, _)| my_groups.contains(chat))
+            .map(|(_, p)| p),
+    );
     Totals {
         sent,
         received,
@@ -218,6 +236,7 @@ fn totals(ds: &Dataset, ctx: &EngineContext) -> Totals {
         chars,
         per_day: round1(total / f64::from(ctx.days_in_range())),
         active_days: days.len() as u32,
+        people: people.len() as u32,
     }
 }
 
@@ -466,6 +485,55 @@ mod tests {
         assert_eq!(s.people[0].display_name, "Person 2");
         assert_eq!(s.people[0].initials, "P");
         assert_eq!(s.people.len(), 2);
+    }
+
+    fn people_texted(b: &mut Builder) -> u32 {
+        compute(&b.build(), &ctx()).totals.people
+    }
+
+    #[test]
+    fn people_counts_one_to_ones_in_either_direction_once() {
+        let mut b = Builder::new(3);
+        b.dm(at(1, 1, 10, 0, 0), 0, true, "hi")
+            .dm(at(1, 1, 10, 1, 0), 0, false, "hey")
+            .dm(at(1, 2, 10, 0, 0), 1, true, "hi")
+            .dm(at(1, 3, 10, 0, 0), 2, false, "hi");
+        assert_eq!(people_texted(&mut b), 3);
+    }
+
+    #[test]
+    fn people_in_groups_count_only_when_both_of_us_spoke() {
+        let mut b = Builder::new(4);
+        let ours = b.group(&[0, 1], "ours");
+        let silent_me = b.group(&[2, 3], "never spoke");
+        b.gm(at(1, 1, 10, 0, 0), ours, None, "hi all")
+            .gm(at(1, 1, 10, 1, 0), ours, Some(0), "hi")
+            // Person 1 only lurks; I never speak in the other group.
+            .gm(at(1, 2, 10, 0, 0), silent_me, Some(2), "anyone?")
+            .gm(at(1, 2, 10, 1, 0), silent_me, Some(3), "hello?");
+        assert_eq!(people_texted(&mut b), 1);
+    }
+
+    #[test]
+    fn a_person_in_a_dm_and_a_group_counts_once() {
+        let mut b = Builder::new(2);
+        let g = b.group(&[0, 1], "g");
+        b.dm(at(1, 1, 10, 0, 0), 0, true, "hi")
+            .gm(at(1, 1, 11, 0, 0), g, None, "hi all")
+            .gm(at(1, 1, 11, 1, 0), g, Some(0), "hi");
+        assert_eq!(people_texted(&mut b), 1);
+    }
+
+    #[test]
+    fn tapbacks_do_not_make_someone_a_person_i_texted() {
+        let mut b = Builder::new(1);
+        b.tap(
+            at(1, 1, 10, 0, 0),
+            0,
+            false,
+            crate::norm::ReactionKind::Love,
+        );
+        assert_eq!(people_texted(&mut b), 0);
     }
 
     #[test]

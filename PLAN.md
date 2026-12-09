@@ -15,8 +15,8 @@ This file is the single source of truth: a fresh session should be able to conti
 | 4. Remaining slides + navigation | ✅ done (2026-12-09, merged to `main`). Look, copy and audio checks done by the user; reviewed + `/simplify` |
 | 5. Onboarding, privacy options, release polish | ✅ done (2026-12-09, merged to `main`). Two code reviews fixed; the user's security audit passed; the by-ear music and app checks done. CI green on `main` |
 | 6. Custom export (presets + pick slides) | ✅ done (2026-12-09, merged to `main`). Reviewed and findings fixed; the user approved the Export screen and played the full-show and custom exports |
-| 7. People count ("texted N people") | ⬜ next (§8 M7). Recommended: **Sonnet, medium effort** |
-| Release v0.1.0 | ⬜ after M7. Real-data smoke test **passed** (2026-12-09, nothing failed). Left: the signing decision and an `rc` dry run (§10) |
+| 7. People count ("texted N people") | 🟨 built on `m7-people-count` (2026-12-09). Left: the user approves the two slides, `/code-review medium`, merge |
+| Release v0.1.0 | ⬜ after M7. Real-data smoke test **passed** (2026-12-09, nothing failed). Left: the signing decision and an `rc` dry run (§10). Recommended for any release fixes: **Sonnet, medium effort** |
 
 ### Decisions
 - ~~D1: Name~~ **Decided 2026-12-08: "Read Receipts".** "iMessage" (Apple) and "Wrapped" (Spotify) are trademarks, so neither goes in the product name. They may appear only as plain description, e.g. "your year in iMessages", plus a non-affiliation disclaimer in the README. Use these identifiers everywhere:
@@ -123,6 +123,7 @@ repo/
 - **Phone region** comes from the first preferred locale that names a 2-letter region (`zh-Hans-CN` → CN). With no region, numbers without a `+` are kept as bare digits, never given a guessed country code.
 - **Personality** evidence uses only my messages (Night Owl = share of *my* messages sent 00:00–04:59). The 3 AM Club slide counts both sides.
 - **Words and characters** leave out links.
+- **People texted** (`totals.people`): distinct merged people with a counted message in a 1:1 (either direction), plus anyone who sent one in a group where I also sent one. Silent members, groups I never spoke in and tapbacks don't count.
 - **Contrast slides hide on ties:** no Most Reactive / Tough Crowd when the two rates are equal as shown (2 decimals), no Group MVP when the MVP and the quietest member have the same count.
 - Section thresholds (when a slide hides) are constants at the top of each `crates/receipts-core/src/engine/*.rs` module and match §4.
 - **Words:** Unicode word segmentation (`unicode-segmentation`). **Emoji:** grapheme clusters that are emoji (`emojis` crate), skin tones normalized.
@@ -134,7 +135,7 @@ WrappedStats {
   meta: { year, tz, generatedAt, isPartialYear, rangeStart, rangeEnd, includeText, demo: boolean, engineVersion }
   people: Person[]            // { id, displayName, firstName?, initials, matchedContact, colorIndex }
   groups: GroupChat[]         // { id, name, memberIds }
-  totals: { sent, received, words, chars, perDay, activeDays }          // always present
+  totals: { sent, received, words, chars, perDay, activeDays, people }  // always present
   // every section below is `| null` = hide its slide
   typing: { wordsSent, novels, novelRef, typingMinutes } | null
   busiestDay: { date, count, topPersonId, daily: number[] /*365/366*/ } | null
@@ -322,6 +323,8 @@ Onboarding (Welcome, FDA with relaunch, Contacts, year picker, "Who's this?" ren
 **Done when:** `pnpm verify` is green, the full-show and a custom export play in QuickTime with audio in sync, and the user approves the Export screen.
 
 ### M7: People count ("you texted N people")
+**Result (2026-12-09):** built as scoped. `totals.people` is computed in `totals()` in `engine/mod.rs`. The synthetic DB gained Nico (texted only in a new "Climbing" group, where Drew lurks) and an unanswered two-stranger group; it plants 25 people texted out of 26 in the people table. The Year in Texts line is `peopleLine` (with 0 people it falls back to "You texted on N different days."), and the Summary card has the People tile third, so on demo data Longest streak no longer makes the six. Both slides checked at their last frame in headless WebKit with 25 and with 1,284. `docs/demo.gif` was not regenerated. **Waiting on the user:** approval of the two slides.
+
 **Why:** the user asked for it after the smoke test. It's one number that makes the scale of the year feel personal, and it costs almost nothing: no new slide (the main show stays at 15).
 **Definition** (`totals.people: u32`, always present): the number of distinct **people** (after merging, so one person with several numbers or emails counts once) with at least one *counted* message in the year, either direction:
 - in a 1:1 chat, **or**
@@ -409,12 +412,13 @@ The same filters as everything else apply: businesses, short codes and spam chat
 | 2026-12-09 | **M6 review (5 findings) fixed:** the user's own words can spell out a name, so `applyPrivacy` drops a signature phrase or smash containing a contact-name word the mode hides (any part in initials/hidden; all but first names in first-name mode). It can't catch nicknames or people outside the `people` table, so the checklist also warns. Presets never include `exportable: false` or `needsText` slides; each export's status and errors sit by its button; narrow windows get a thumbnail beside the image picker; a failed preview clears the old image. |
 | 2026-12-09 | **Real-data smoke test passed** (user, release build): nothing failed. |
 | 2026-12-09 | M7 added: `totals.people` ("texted N people"), 1:1 plus group chats where both sides spoke; shown on Year in Texts and the Summary card, no new slide. |
+| 2026-12-09 | **M7:** the new planted group is appended after all random draws, so the rest of the synthetic year is unchanged. |
 | 2026-12-09 | M6 added: custom export (Highlight / Full show / Custom pick, image slide choice) after the real-data smoke test and before v0.1.0. It's cheap because every slide already has a video mode and the score fits any length. No other aspect ratios or reordering. |
 
 ## 10. Next steps
 **State (2026-12-09):** M1–M6 merged to `main`. The real-data smoke test passed with nothing failing. The user ran a security audit on M5 (passed). No `ultra` review: decided against it on cost. **`main` has unpushed commits**: push before the release steps so CI runs on M6.
 
-1. **M7: People count** (§8) in a new **Sonnet, medium effort** thread: "Read CLAUDE.md and PLAN.md, then do milestone 7." It touches the engine, so `/code-review medium` in a new thread before merging. A smoke-test rerun isn't needed for this change alone; the planted facts cover it. The release `rc` install test below exercises it on real data anyway.
+1. **Finish M7** (built on `m7-people-count`): the user looks at Year in Texts and the Summary card (`pnpm dev:web`, `?slide=year-in-texts&t=9`, `?slide=summary&t=8`), then `/code-review medium` in a new thread (it touches the engine), then merge. A smoke-test rerun isn't needed for this change alone; the planted facts cover it. The release `rc` install test below exercises it on real data anyway.
 2. **Release v0.1.0:**
    - Decide signed or unsigned. Signing needs an Apple Developer ID ($99/yr) and the secrets listed at the top of `.github/workflows/release.yml`. Unsigned works, but every user goes through the README's "Open Anyway" steps.
    - Push `main`, then the dry run: push tag `v0.1.0-rc.1`. The release workflow (never run yet) builds a universal DMG into a draft release.

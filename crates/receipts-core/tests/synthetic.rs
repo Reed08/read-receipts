@@ -81,6 +81,9 @@ fn planted_facts() {
     assert_eq!(s.totals.sent, e.sent);
     assert_eq!(s.totals.received, e.received);
     assert_eq!(s.people.len() as u32, e.people_count);
+    assert_eq!(s.totals.people, e.people_texted);
+    // Drew only lurks: in the people table, but not someone I texted.
+    assert_eq!(e.people_texted, e.people_count - 1);
     for key in &e.excluded_keys {
         assert!(
             s.people.iter().all(|p| &p.key != key),
@@ -285,6 +288,14 @@ fn excluded_people_disappear() {
         e.sent + e.received
     );
     assert_eq!(s.top_people.unwrap().ranked.len(), 5);
+    assert_eq!(s.totals.people, e.people_texted - 1);
+
+    // Someone I only know from a group chat is counted, and can be left out.
+    let nico_key = full.people[id(&full, &e.group_only_name) as usize]
+        .key
+        .clone();
+    let s = run_with(&options(false, vec![nico_key]), &contacts());
+    assert_eq!(s.totals.people, e.people_texted - 1);
 }
 
 #[test]
