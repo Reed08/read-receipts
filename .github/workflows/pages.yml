@@ -15,6 +15,9 @@ on:
       - 'fixtures/demo-stats.json'
       - 'package.json'
       - 'pnpm-lock.yaml'
+      - 'svelte.config.js'
+      - 'tsconfig.json'
+      - 'tsconfig.app.json'
       - '.github/workflows/pages.yml'
   release:
     types: [published]

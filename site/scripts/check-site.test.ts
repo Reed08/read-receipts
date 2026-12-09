@@ -37,6 +37,25 @@ describe('checkSite', () => {
     expect(found).toHaveLength(3)
   })
 
+  it('is not fooled by addresses that only start like the allowed ones', () => {
+    for (const url of [
+      'https://readreceipts.reed920.xyz.example.com/t',
+      'https://readreceipts.reed920.xyz@example.com/t',
+      'https://github.com/Reed08/read-receipts-other',
+    ]) {
+      expect(problems({ 'a.js': `fetch("${url}")` }), url).toHaveLength(1)
+    }
+    for (const url of [
+      'https://readreceipts.reed920.xyz',
+      'https://readreceipts.reed920.xyz/og.jpg',
+      'https://github.com/Reed08/read-receipts',
+      'https://github.com/Reed08/read-receipts/releases',
+      'https://github.com/Reed08/read-receipts#build-from-source',
+    ]) {
+      expect(problems({ 'a.js': `"${url}"` }), url).toEqual([])
+    }
+  })
+
   it('refuses anything loaded from another site', () => {
     for (const html of [
       '<script src="https://example.com/a.js"></script>',

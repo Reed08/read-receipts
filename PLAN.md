@@ -16,7 +16,7 @@ This file is the single source of truth: a fresh session should be able to conti
 | 5. Onboarding, privacy options, release polish | ✅ done (2026-12-09, merged to `main`). Two code reviews fixed; the user's security audit passed; the by-ear music and app checks done. CI green on `main` |
 | 6. Custom export (presets + pick slides) | ✅ done (2026-12-09, merged to `main`). Reviewed and findings fixed; the user approved the Export screen and played the full-show and custom exports |
 | 7. People count ("texted N people") | ✅ done (2026-12-09, merged to `main`). Reviewed and findings fixed; self-chats are ignored; the user approved the two slides |
-| 8. Project website (`readreceipts.reed920.xyz`) | ✅ built (2026-12-09, branch `m8-website`, **not merged**). The user approved the look. Waiting on: review, merge and the GitHub Pages + DNS steps (§10) |
+| 8. Project website (`readreceipts.reed920.xyz`) | ✅ built (2026-12-09, branch `m8-website`, **not merged**). The user approved the look. Reviewed, findings fixed. Waiting on: merge and the GitHub Pages + DNS steps (§10) |
 | Release v0.1.0 | ⬜ after M8 is merged and the site is live. Real-data smoke test **passed** (2026-12-09). **Unsigned** (ad-hoc signed) for v0.1.0. Left: the `rc` dry run (§10). Any release fixes: **Sonnet, medium effort** |
 
 ### Decisions
@@ -377,7 +377,7 @@ The same filters as everything else apply: businesses, short codes and spam chat
 - Also upload the DMG under a **fixed name** `Read-Receipts.dmg` (copy, then `gh release upload`) so the "latest" link never changes.
 - Publish a `SHA256SUMS.txt`.
 - **Ad-hoc sign the unsigned build** (found 2026-12-09, must fix before any release): set `APPLE_SIGNING_IDENTITY: '-'` on the unsigned build step. Without it the bundle's signature is invalid (`codesign --verify` on the local build fails with "code has no resources but signature indicates they must be present"), and a downloaded copy on Apple silicon would likely be called damaged, with no **Open Anyway**. Verify with `codesign --verify --deep --strict` locally and in the workflow.
-- Tags containing `-rc` are marked **prerelease**: `/releases/latest` skips prereleases and drafts, so the site's button only points at real releases.
+- Tags with a suffix (any tag containing `-`, e.g. `-rc.1`) are marked **prerelease**: `/releases/latest` skips prereleases and drafts, so the site's button only points at real releases.
 
 **Pages deploy** (`.github/workflows/pages.yml`): on pushes to `main` touching `site/**`, `src/**` or the lockfile, on `release: published`, and on `workflow_dispatch`. Steps: install → read the latest published release (version, DMG size) with `gh release view` (none → "Coming soon") → `pnpm build:site` → `actions/upload-pages-artifact` → `actions/deploy-pages`. Permissions `pages: write`, `id-token: write`. (Custom-workflow Pages ignores a `CNAME` file; the domain is set in repo settings.)
 
@@ -482,12 +482,13 @@ The same filters as everything else apply: businesses, short codes and spam chat
 | 2026-12-09 | **M8 (to checkpoint):** pages are plain HTML with a tiny build-time template (`site/build/html.ts`: `<!--@if released-->`, `{{version}}`); `SIGNED` and the URLs are in `site/build/config.ts`; release data comes from `SITE_VERSION` + `SITE_DMG_BYTES` (neither = "Coming soon"). Relative `base`, so the build also works under a subfolder. **No font preload** (planned, then dropped): WebKit and Chromium need opposite `crossorigin` settings for it, so one of them downloaded both fonts twice; `font-display: swap` with metric-matched Arial fallbacks covers the layout shift. The summary card replaced the personality slide among the stills (the personality frame is mostly empty). |
 | 2026-12-09 | **Copy is first person singular** ("I", not "we"): the user is a solo developer. |
 | 2026-12-09 | **M8:** the demo mounts the app's `Show` unchanged and resizes it with CSS to leave room for a top bar and a hint. `pnpm build:site` ends with `site/scripts/check-site.mjs` (links and anchors resolve; only plain GitHub links may point off-site; bundles hold no unexpected URL), so verify, CI and the Pages deploy all run it. A `release: published` run happens on the tag, which the `github-pages` environment normally refuses, so `pages.yml` just re-dispatches itself on `main`. A failed release lookup (other than 404) fails the deploy instead of showing "Coming soon". The release workflow copies the built DMG to `Read-Receipts.dmg`, writes `SHA256SUMS.txt` and checks the app's signature. |
+| 2026-12-09 | **M8 review (7 findings) fixed:** the demo's end card focuses an enabled control (not the disabled "coming soon"); any tag containing `-` is a prerelease, matching what the site build accepts; the demo has a sound button (touch screens have no `m` key), via a new `Show.toggleMute()` / `onMuted`; a show that fails to start leads to "The demo couldn't start", not the end card (`Show`'s `onFail`); the HTML fallback card is removed only after the demo mounts; the site check no longer accepts look-alike addresses; `pages.yml` also watches `svelte.config.js` and the root tsconfigs. |
 | 2026-12-09 | M8 website: `site/` (Vite multi-page; plain HTML for content pages, the app's real `Show` for the demo), GitHub Pages via Actions, custom domain `readreceipts.reed920.xyz` (Cloudflare DNS, DNS-only CNAME). Download via the fixed-name latest-release asset so lay users never see GitHub. No analytics or third-party requests on the site either. |
 
 ## 10. Next steps
 **State (2026-12-09):** M1–M7 merged to `main` and pushed. M8 is built on `m8-website`, not merged. The real-data smoke test passed (before M7). The user ran a security audit on M5 (passed). No `ultra` review (cost). v0.1.0 will be unsigned.
 
-1. **Review M8:** `/code-review medium m8-website` in a new thread (the workflows and the download link matter most). Open the demo in Firefox once (`pnpm build:site && pnpm exec vite preview --config site/vite.config.ts`, then `/demo/`).
+1. **M8 is reviewed** and the findings are fixed. Open the demo in Firefox once (`pnpm build:site && pnpm exec vite preview --config site/vite.config.ts`, then `/demo/`).
 2. **User, before merging:** GitHub repo → Settings → Pages → Source: **GitHub Actions**. Then merge `m8-website` into `main` and push; the "Website" workflow deploys it.
 3. **User, the domain:**
    - Cloudflare DNS for `reed920.xyz`: add `CNAME` `readreceipts` → `reed08.github.io`, **Proxy status: DNS only** (grey cloud), so GitHub can issue the certificate.

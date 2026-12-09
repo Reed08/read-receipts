@@ -2,8 +2,8 @@ name: Release
 
 # Pushing a tag like v0.1.0 builds a universal macOS DMG and attaches it to a
 # draft GitHub release, along with a copy named Read-Receipts.dmg (the
-# website's download link) and SHA256SUMS.txt. Tags containing -rc are marked
-# prerelease, so the website ignores them.
+# website's download link) and SHA256SUMS.txt. Tags with a suffix
+# (v0.1.0-rc.1, v0.2.0-beta.1) are marked prerelease, so the website ignores them.
 #
 # Signing and notarization are optional: without the secrets below the app is
 # only ad-hoc signed, and users have to allow it in System Settings (see
@@ -59,7 +59,7 @@ jobs:
           releaseName: Read Receipts ${{ github.ref_name }}
           releaseBody: 'Install steps: https://readreceipts.reed920.xyz/#install'
           releaseDraft: true
-          prerelease: ${{ contains(github.ref_name, '-rc') }}
+          prerelease: ${{ contains(github.ref_name, '-') }}
           args: --target universal-apple-darwin
       - name: Build (unsigned)
         if: env.HAS_SIGNING != 'true'
@@ -75,7 +75,7 @@ jobs:
           releaseName: Read Receipts ${{ github.ref_name }} (unsigned)
           releaseBody: 'Not notarized by Apple yet. How to open it: https://readreceipts.reed920.xyz/#install'
           releaseDraft: true
-          prerelease: ${{ contains(github.ref_name, '-rc') }}
+          prerelease: ${{ contains(github.ref_name, '-') }}
           args: --target universal-apple-darwin
       - name: Check the app's signature
         run: codesign --verify --deep --strict --verbose=2 "target/universal-apple-darwin/release/bundle/macos/Read Receipts.app"

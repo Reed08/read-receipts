@@ -11,9 +11,13 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const SITE = 'https://readreceipts.reed920.xyz/'
 const LINKABLE = 'https://github.com/'
-/** Strings in the bundles that are never fetched. Same list as the app's CI check, plus our own links. */
+/**
+ * Strings in the bundles that are never fetched. Same list as the app's CI
+ * check, plus the project's own repo and site. Each must end where the allowed
+ * part ends, so a look-alike (`…reed920.xyz.example.com`) doesn't pass.
+ */
 const TEXT_ONLY =
-  /^https?:\/\/(svelte\.dev\/e\/|www\.pixijs\.com\/|www\.w3\.org\/|aomediacodec\.github\.io\/|rolldown\.rs\/|www\.webmproject\.org\/|github\.com\/Reed08\/read-receipts|readreceipts\.reed920\.xyz)/
+  /^https?:\/\/(svelte\.dev\/e\/|www\.pixijs\.com\/|www\.w3\.org\/|aomediacodec\.github\.io\/|rolldown\.rs\/|www\.webmproject\.org\/|(github\.com\/Reed08\/read-receipts|readreceipts\.reed920\.xyz)(?=[/?#]|$))/
 
 const walk = (dir) =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) =>

@@ -2,8 +2,8 @@
 import { mount } from 'svelte'
 import '../styles.css'
 import Demo from './Demo.svelte'
+import { replaceFallback } from './mount'
 
 const target = document.getElementById('demo')!
 const download = target.dataset.download ?? null
-target.replaceChildren()
-mount(Demo, { target, props: { download } })
+replaceFallback(target, (host) => mount(Demo, { target: host, props: { download } }))

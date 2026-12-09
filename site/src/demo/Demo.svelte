@@ -7,6 +7,7 @@
   import { applyPrivacy } from '../../../src/lib/stats/privacy'
   import Show from '../../../src/screens/Show.svelte'
   import { isMac } from '../platform'
+  import { focusFirst } from './focus'
   import { hasWebGL } from './webgl'
 
   interface Props {
@@ -20,12 +21,19 @@
   const audio = new LiveAudio()
   const onMac = isMac(navigator.userAgent, navigator.maxTouchPoints)
 
-  type Screen = 'start' | 'show' | 'end' | 'unsupported'
+  type Screen = 'start' | 'show' | 'end' | 'failed' | 'unsupported'
   let screen = $state<Screen>(hasWebGL(() => document.createElement('canvas')) ? 'start' : 'unsupported')
   let copied = $state('')
+  let show = $state<ReturnType<typeof Show>>()
+  /** Follows the show, for the sound button: touch screens have no `m` key. */
+  let muted = $state(false)
+  /** The show never started, so leaving it mustn't act as if it was watched. */
+  let failed = false
 
   function play(sound: boolean) {
-    audio.setMuted(!sound)
+    muted = !sound
+    failed = false
+    audio.setMuted(muted)
     // Inside the click, so the browser lets sound start (even if muted for now).
     audio.unlock()
     screen = 'show'
@@ -40,23 +48,31 @@
       copied = url
     }
   }
-
-  /** The card that just appeared takes focus, so the keyboard carries on. */
-  function focusFirst(node: HTMLElement) {
-    node.querySelector<HTMLElement>('button, a')?.focus({ preventScroll: true })
-  }
 </script>
 
 {#if screen === 'show'}
   <div class="theatre">
     <div class="top">
       <a href="../">← Read Receipts</a>
-      <span class="tag">Demo · made-up data</span>
+      <button class="sound" type="button" onclick={() => show?.toggleMute()}>
+        {muted ? 'Sound on' : 'Sound off'}
+      </button>
     </div>
     <div class="stage">
-      <Show {stats} {slides} {audio} onExit={() => (screen = 'end')} />
+      <Show
+        bind:this={show}
+        {stats}
+        {slides}
+        {audio}
+        onMuted={(m) => (muted = m)}
+        onFail={() => (failed = true)}
+        onExit={() => (screen = failed ? 'failed' : 'end')}
+      />
     </div>
-    <p class="hint">Tap or use the arrow keys · hold to pause</p>
+    <p class="hint">
+      <span class="tag">Demo · made-up data</span>
+      <span>Tap or use the arrow keys · hold to pause</span>
+    </p>
   </div>
 {:else if screen === 'start'}
   <div class="demo-card" use:focusFirst>
@@ -90,6 +106,12 @@
     {/if}
     <p><a href="../">Back to the site</a></p>
   </div>
+{:else if screen === 'failed'}
+  <div class="demo-card" use:focusFirst>
+    <h1>The demo couldn’t start</h1>
+    <p>Something went wrong in this browser. Try reloading the page, or use a newer browser or another device.</p>
+    <p><a href="../">Watch the video instead</a></p>
+  </div>
 {:else}
   <div class="demo-card">
     <h1>This browser can’t draw the slides</h1>
@@ -112,8 +134,8 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 1rem;
-    padding: 0 1rem;
+    gap: 0.75rem;
+    padding: 0 0.75rem;
     min-height: 2.75rem;
     font-size: 0.85rem;
   }
@@ -122,6 +144,19 @@
     padding: 0.5rem 0;
     text-decoration: none;
     font-weight: 600;
+    white-space: nowrap;
+  }
+  .sound {
+    min-width: 5.75rem;
+    min-height: 2rem;
+    padding: 0.25rem 0.75rem;
+    border: 1px solid rgb(255 244 228 / 0.45);
+    border-radius: 999px;
+    background: rgb(255 244 228 / 0.08);
+    color: var(--c-cream);
+    font: 600 0.8rem var(--body);
+    white-space: nowrap;
+    cursor: pointer;
   }
   .stage {
     position: relative;
@@ -136,6 +171,10 @@
     height: min(100cqh, calc(100cqw * 16 / 9));
   }
   .hint {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0 1rem;
     margin: 0;
     padding: 0.5rem 1rem 0.6rem;
     text-align: center;

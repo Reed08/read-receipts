@@ -29,9 +29,14 @@
      */
     audio?: LiveAudio
     onExit?(): void
+    /** The show couldn't start. An error and a Back button (`onExit`) are on screen. */
+    onFail?(): void
+    /** The viewer muted or unmuted. */
+    onMuted?(muted: boolean): void
   }
 
-  let { stats, slides, loop = false, freezeAt, pick, mode, reducedMotion, audio, onExit }: Props = $props()
+  let { stats, slides, loop = false, freezeAt, pick, mode, reducedMotion, audio, onExit, onFail, onMuted }: Props =
+    $props()
 
   const HOLD_MS = 200
 
@@ -95,6 +100,7 @@
       }
     } catch (e) {
       error = `Couldn't start the show: ${String(e)}`
+      if (!destroyed) onFail?.()
     }
   })
 
@@ -135,8 +141,15 @@
     if (action.type === 'next') player.next()
     else if (action.type === 'prev') player.prev()
     else if (action.type === 'pause') player.togglePaused()
-    else if (action.type === 'mute') audio?.setMuted((muted = !muted))
+    else if (action.type === 'mute') toggleMute()
     else player.choose(action.index)
+  }
+
+  /** Mute or unmute: the `m` key, or a button outside the show. Call it from the click itself. */
+  export function toggleMute() {
+    audio?.unlock()
+    audio?.setMuted((muted = !muted))
+    onMuted?.(muted)
   }
 
   /**
