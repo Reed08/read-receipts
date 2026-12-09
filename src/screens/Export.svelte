@@ -176,7 +176,7 @@
                     {d.title}
                     {#if d.needsText}<small>Shows words from your messages</small>{/if}
                   </span>
-                  <span class="length">{clock(videoSeconds(d, stats))}</span>
+                  <span class="length">{+videoSeconds(d, stats).toFixed(1)} s</span>
                 </label>
               </li>
             {/each}
