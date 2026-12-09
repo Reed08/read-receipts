@@ -31,8 +31,7 @@ export function buildPoppedOff(ctx: SlideContext): SlideInstance {
   const py = (v: number) => CHART.baseY - (CHART.h * v) / max
 
   return buildSlide(ctx, themes.poppedOff, LENGTH, (k) => {
-    const { tl, live, rm } = k
-    const s = live ? 1 : 0.62
+    const { tl, rm, s } = k
     k.kicker('The day it popped off')
 
     const head = display('One day stood way above the rest.', { size: 90, wrap: 880 })

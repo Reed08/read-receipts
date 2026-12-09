@@ -92,7 +92,7 @@ describe('top-5', () => {
   it('takes one guess, by tap or by index, and ignores input in video', () => {
     const { inst } = build('live')
     expect(inst.gate?.isOpen()).toBe(true)
-    expect(inst.onInput?.({ type: 'tap', x: 10, y: 10 })).toBe(true) // not on a choice: swallowed
+    expect(inst.onInput?.({ type: 'tap', x: 10, y: 10 })).toBe(false) // not on a choice: unused (the player swallows it)
     expect(inst.gate?.isOpen()).toBe(true)
     expect(inst.onInput?.({ type: 'tap', x: 540, y: 1050 })).toBe(true) // middle choice
     expect(inst.gate?.isOpen()).toBe(false)

@@ -27,8 +27,7 @@ export function buildCarrying(ctx: SlideContext): SlideInstance {
   const c = ctx.stats.carrying as Carrying
   const shown = Math.round(c.startedPct)
   return buildSlide(ctx, themes.carrying, LENGTH, (k) => {
-    const { tl, live } = k
-    const s = live ? 1 : 0.62
+    const { tl, s } = k
     k.kicker('Carrying the convo')
     const head = display('Who starts the conversation?', { size: 92, wrap: 880 })
     head.position.set(CX, 440)

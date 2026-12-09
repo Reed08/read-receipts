@@ -19,8 +19,7 @@ const LANE = { x0: 150, x1: 930 }
 export function buildSpeedDemon(ctx: SlideContext): SlideInstance {
   const rs = ctx.stats.replySpeed as ReplySpeed
   return buildSlide(ctx, themes.speedDemon, LENGTH, (k) => {
-    const { tl, live } = k
-    const s = live ? 1 : 0.65
+    const { tl, s } = k
     k.kicker('Reply speed')
     const head = display('Who answers you fastest?', { size: 92, wrap: 880 })
     head.position.set(CX, 420)

@@ -18,8 +18,7 @@ const MAX_ROWS = 5
 export function buildSmash(ctx: SlideContext): SlideInstance {
   const smashes = (ctx.stats.smashes as Smash[]).slice(0, MAX_ROWS)
   return buildSlide(ctx, themes.smash, LENGTH, (k) => {
-    const { tl, live } = k
-    const s = live ? 1 : 0.7
+    const { tl, s } = k
     k.kicker('Keyboard smash hall of fame')
     const head = display('Your finest mashing.', { size: 96, wrap: 880 })
     head.position.set(CX, 440)

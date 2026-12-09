@@ -18,6 +18,11 @@ export interface Kit {
   live: boolean
   /** Reduced motion. */
   rm: boolean
+  /**
+   * Beat scale: 1 live, `video / live` in the export cut. Multiply the live-length
+   * beat times by it so the whole timeline compresses to fit the slide's video length.
+   */
+  s: number
   /** Add to the slide's root and return it. */
   add<T extends Container>(c: T): T
   /** The small accent line above a slide's headline. */
@@ -57,6 +62,7 @@ export function buildSlide(
     theme,
     live,
     rm,
+    s: duration / length.live,
     add: (c) => root.addChild(c),
     kicker(text) {
       const k = body(text.toUpperCase(), { size: 38, weight: '700', color: theme.accent, letterSpacing: 7 })

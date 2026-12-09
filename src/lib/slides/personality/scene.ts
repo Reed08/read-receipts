@@ -20,8 +20,7 @@ export function buildPersonality(ctx: SlideContext): SlideInstance {
   const p = ctx.stats.personality
   const main = archetypes[p.primary]
   return buildSlide(ctx, themes.personality, LENGTH, (k) => {
-    const { tl, live, rm } = k
-    const s = live ? 1 : 0.6
+    const { tl, rm, s } = k
     k.kicker('Your texting personality')
     const head = display('You are…', { size: 110 })
     head.position.set(CX, 520)

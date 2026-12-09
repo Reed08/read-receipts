@@ -38,8 +38,7 @@ export function crescent(R: number, r: number, d: number): Graphics {
 export function buildLateNight(ctx: SlideContext): SlideInstance {
   const ln = ctx.stats.lateNight as LateNight
   return buildSlide(ctx, themes.lateNight, LENGTH, (k) => {
-    const { tl, live, rm } = k
-    const s = live ? 1 : 0.55
+    const { tl, rm, s } = k
     const rng = ctx.rng('stars')
     k.kicker('The 3 AM Club')
 

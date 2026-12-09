@@ -138,7 +138,9 @@ time passes, and the exporter mixes them into the video's audio at the same time
 Top 5's guess is a **gate**: `{ opensAt, loopStart, loopEnd, prompt, choices, isOpen() }`. While it's open,
 the player loops `t` within `[loopStart, loopEnd]`. Make that stretch seamless (Top 5's bob is zero at
 both ends) and put no cues in it. Choices are accepted from `opensAt`. `onInput` receives taps in canvas
-coordinates, `choose` (keys 1–9 and the screen-reader buttons) and `skip`. Once the gate closes, the player
+coordinates, `choose` (keys 1–9 and the screen-reader buttons) and `skip`. Return true only when you used
+the input: while a gate is open the player swallows every tap, so a miss can't skip the guess or go back
+(→ / Space still skip). Once the gate closes, the player
 jumps to `loopEnd`. The answer is the only state besides `t` that frames may depend on.
 
 Two things keep the wait smooth, and Top 5's tests check both:

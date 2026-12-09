@@ -26,8 +26,7 @@ const BLOCK_W = 280
 export function buildEmojiPodium(ctx: SlideContext): SlideInstance {
   const e = ctx.stats.emoji as EmojiStats
   return buildSlide(ctx, themes.emojiPodium, LENGTH, (k) => {
-    const { tl, live, rm } = k
-    const s = live ? 1 : 0.6
+    const { tl, rm, s } = k
     const rng = ctx.rng('rain')
     k.kicker('The emoji podium')
     const head = display('Your most-used emoji', { size: 92, wrap: 880 })

@@ -21,8 +21,7 @@ export function timesMore(sp: SignaturePhrase): string {
 export function buildSignature(ctx: SlideContext): SlideInstance {
   const sp = ctx.stats.signaturePhrase as SignaturePhrase
   return buildSlide(ctx, themes.signature, LENGTH, (k) => {
-    const { tl, live, rm } = k
-    const s = live ? 1 : 0.7
+    const { tl, rm, s } = k
     k.kicker('Signature phrase')
     const head = display('You have a thing you say.', { size: 90, wrap: 880 })
     head.position.set(CX, 440)

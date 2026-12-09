@@ -147,12 +147,15 @@ describe('Player', () => {
     expect(slide.ambients.at(-1)).toBeCloseTo(8)
   })
 
-  it('routes taps: gate choices first, right side skips the guess, left goes back', () => {
+  it('routes taps: an open gate owns them (misses are ignored), otherwise left goes back, right goes on', () => {
     const { player, run, state } = setup([fakeSlide('x'), fakeSlide('g', true)])
     player.load(1)
     run(2.5)
-    player.tap(900, 1000) // right side, not a choice: skip the guess
+    player.tap(900, 1000) // right side, not a choice: ignored while the guess is open
+    player.tap(100, 1000) // so is the left third
     expect(state().index).toBe(1)
+    expect(state().t).toBeCloseTo(2.5)
+    player.next() // → / Space skip on purpose
     expect(state().t).toBe(3)
 
     player.load(1)

@@ -18,8 +18,7 @@ export function buildStreak(ctx: SlideContext): SlideInstance {
   const st = ctx.stats.streak as Streak
   const person = ctx.person(st.personId)
   return buildSlide(ctx, themes.streak, LENGTH, (k) => {
-    const { tl, live } = k
-    const s = live ? 1 : 0.7
+    const { tl, s } = k
     k.kicker('Longest streak')
     const av = avatar(person, 90, palette.ink)
     av.position.set(CX, 470)

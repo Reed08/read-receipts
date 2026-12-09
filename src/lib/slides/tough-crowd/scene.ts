@@ -15,8 +15,7 @@ export const LENGTH = { live: 9, video: 6 }
 export function buildToughCrowd(ctx: SlideContext): SlideInstance {
   const r = ctx.stats.reactions as Reactions
   return buildSlide(ctx, themes.toughCrowd, LENGTH, (k) => {
-    const { tl, live } = k
-    const s = live ? 1 : 0.65
+    const { tl, s } = k
     k.kicker('Tough crowd')
     const head = display('Who reacts to your texts?', { size: 100, wrap: 880 })
     head.position.set(CX, 440)

@@ -38,8 +38,7 @@ export function buildSummary(ctx: SlideContext): SlideInstance {
   const stats = ctx.stats
   const arch = archetypes[stats.personality.primary]
   return buildSlide(ctx, themes.summary, LENGTH, (k) => {
-    const { tl, live } = k
-    const s = live ? 1 : 0.7
+    const { tl, s } = k
     k.kicker('Read Receipts')
     const head = display(`My ${stats.meta.year} in texts`, { size: 120, wrap: CONTENT_W })
     head.position.set(CX, 390)

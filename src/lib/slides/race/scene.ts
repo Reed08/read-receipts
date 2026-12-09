@@ -44,8 +44,7 @@ export function buildRace(ctx: SlideContext): SlideInstance {
   const maxV = Math.max(...series.map((s) => s[n]), 1)
   const m0 = Number(ctx.stats.meta.rangeStart.slice(5, 7)) - 1
   return buildSlide(ctx, themes.race, LENGTH, (k) => {
-    const { tl, live } = k
-    const s = live ? 1 : 0.7
+    const { tl, s } = k
     k.kicker('Race to the top')
     const head = display('Your year, month by month', { size: 84, wrap: 880 })
     head.position.set(CX, 380)

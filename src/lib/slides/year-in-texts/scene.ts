@@ -21,8 +21,7 @@ export function buildYearInTexts(ctx: SlideContext): SlideInstance {
   const total = totals.sent + totals.received
   const days = daysInRange(meta.rangeStart, meta.rangeEnd)
   return buildSlide(ctx, themes.yearInTexts, LENGTH, (k) => {
-    const { tl, live } = k
-    const s = live ? 1 : 0.65
+    const { tl, s } = k
     k.kicker('Your year in texts')
 
     const big = display('0', { size: 300 })

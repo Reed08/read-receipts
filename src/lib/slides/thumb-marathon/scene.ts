@@ -32,8 +32,7 @@ export function booksLine(novels: number): string {
 export function buildThumbMarathon(ctx: SlideContext): SlideInstance {
   const typing = ctx.stats.typing as Typing
   return buildSlide(ctx, themes.thumbMarathon, LENGTH, (k) => {
-    const { tl, live } = k
-    const s = live ? 1 : 0.6
+    const { tl, s } = k
     const rng = ctx.rng('books')
     k.kicker('Thumb marathon')
 

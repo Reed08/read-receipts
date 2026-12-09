@@ -50,8 +50,7 @@ export function buildLaughReport(ctx: SlideContext): SlideInstance {
   const rows = laughRows(l)
   const max = Math.max(...rows.map((r) => r.count), 1)
   return buildSlide(ctx, themes.laughReport, LENGTH, (k) => {
-    const { tl, live, rm } = k
-    const s = live ? 1 : 0.65
+    const { tl, rm, s } = k
     k.kicker('The laugh report')
     const head = display('How do you laugh?', { size: 96, wrap: 880 })
     head.position.set(CX, 400)

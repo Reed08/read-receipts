@@ -379,10 +379,7 @@ export function buildTop5(ctx: SlideContext): SlideInstance {
     }
     if (e.type === 'choose') return choose(e.index)
     const hit = hitChoice(e.x, e.y)
-    if (hit >= 0) return choose(hit)
-    // A tap beside the choices is ignored while the guess is open, so it can't skip it
-    // or go back. → / Space skip on purpose.
-    return picked === null && !skipped
+    return hit >= 0 && choose(hit)
   }
 
   return {

@@ -23,8 +23,7 @@ export function quietLine(count: number): string {
 export function buildGroupMvp(ctx: SlideContext): SlideInstance {
   const g = ctx.stats.groupMvp as GroupMvp
   return buildSlide(ctx, themes.groupMvp, LENGTH, (k) => {
-    const { tl, live } = k
-    const s = live ? 1 : 0.65
+    const { tl, s } = k
     k.kicker('Group chat MVP')
     const name = display(groupTitle(ctx.stats, g), { size: 104, wrap: CONTENT_W })
     name.position.set(CX, 450)

@@ -125,10 +125,7 @@ export function buildWhoSaidIt(round: number) {
       const hit = CHOICE.ys.findIndex(
         (y, j) => Math.abs(e.x - choiceX(j)) <= CHOICE.w / 2 && Math.abs(e.y - y) <= CHOICE.h / 2,
       )
-      if (hit >= 0) return choose(hit)
-      // A tap beside the choices (reading the quote) is ignored while the guess is open,
-      // so it can't skip the round or leave the slide. → / Space skip on purpose.
-      return picked === null && !skipped
+      return hit >= 0 && choose(hit)
     }
 
     return {

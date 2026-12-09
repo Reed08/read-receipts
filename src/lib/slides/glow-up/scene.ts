@@ -35,8 +35,7 @@ export function buildGlowUp(ctx: SlideContext): SlideInstance {
   const max = Math.max(...g.monthly, 1)
   const slot = CHART.w / n
   return buildSlide(ctx, themes.glowUp, LENGTH, (k) => {
-    const { tl, live } = k
-    const s = live ? 1 : 0.65
+    const { tl, s } = k
     k.kicker('Glow up')
     const head = display('A new favorite appeared.', { size: 96, wrap: 880 })
     head.position.set(CX, 420)
