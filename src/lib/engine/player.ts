@@ -73,8 +73,10 @@ export class Player {
     this.ended = false
     this.t = t
     this.ambient = t
-    if (t === 0) this.fireCues(-1, 0)
+    // Draw (and report the new state) first: the live audio follows that
+    // state, so cues fired before it could be dropped as "still silent".
     this.draw()
+    if (t === 0) this.fireCues(-1, 0)
   }
 
   /** Advance the clock by `dt` seconds (when playing) and draw. */

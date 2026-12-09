@@ -5,8 +5,8 @@ import { demoStats } from '../stats/demo'
 import { Player, type PlayerState } from './player'
 import type { SfxCue } from './timeline'
 
-/** A fake slide: records seeks, has cues at 0.5 and 3, and optionally a gate at [2, 3]. */
-function fakeSlide(id: string, withGate = false): SlideDef & { seeks: number[]; ambients: number[] } {
+/** A fake slide: records seeks, has cues at `firstCue` (0.5) and 3, and optionally a gate at [2, 3]. */
+function fakeSlide(id: string, withGate = false, firstCue = 0.5): SlideDef & { seeks: number[]; ambients: number[] } {
   const seeks: number[] = []
   const ambients: number[] = []
   return {
@@ -27,7 +27,7 @@ function fakeSlide(id: string, withGate = false): SlideDef & { seeks: number[]; 
           ambients.push(ambient)
         },
         sfx: [
-          { at: 0.5, sound: 'tick' },
+          { at: firstCue, sound: 'tick' },
           { at: 3, sound: 'pop' },
         ],
         gate: withGate
@@ -85,6 +85,26 @@ describe('Player', () => {
     run(2)
     player.prev() // > 1.5 s in: restart b
     expect(starts).toEqual([0, 1, 1])
+  })
+
+  it('reports a slide’s state before firing its t = 0 cues', () => {
+    // The live audio is silent until the state says the show is playing (and
+    // after it ended), so a cue fired before that state would be dropped.
+    const log: string[] = []
+    const player = new Player(null, {
+      stats: demoStats(),
+      slides: [fakeSlide('a', false, 0), fakeSlide('b', false, 0)],
+      reducedMotion: false,
+      onState: (s) => log.push(`state ${s.index}${s.ended ? ' ended' : ''}`),
+      onCue: (c) => log.push(`cue ${c.sound}`),
+    })
+    player.load(0)
+    expect(log.slice(0, 2)).toEqual(['state 0', 'cue tick'])
+    for (let i = 0; i < 300; i++) player.tick(0.05) // to the end
+    expect(log.at(-1)).toBe('state 1 ended')
+    log.length = 0
+    player.prev() // ← on an ended show restarts the last slide
+    expect(log.slice(0, 2)).toEqual(['state 1', 'cue tick'])
   })
 
   it('caps a long frame so a slide is never skipped', () => {

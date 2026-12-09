@@ -352,9 +352,17 @@ export class LiveAudio {
     this.paused = true
     this.apply()
     this.musicOffset = 0
-    this.fadingMusic = null // the next visit starts from the top, not from this source
     const ctx = this.ctx
     if (!ctx || !this.out) return
+    const faded = this.fadingMusic
+    if (faded) {
+      // The next visit starts from the top, not from this source. Fade the
+      // source's own gain too: a new visit within the fade raises the show
+      // gain again, which would otherwise bring this one back.
+      this.fadingMusic = null
+      faded.gain.gain.cancelScheduledValues(ctx.currentTime)
+      faded.gain.gain.setTargetAtTime(0, ctx.currentTime, FADE_TC)
+    }
     this.sfxBus?.disconnect() // only ever set while live, so empty here
     this.sfxBus = null
     const pending = [...this.fading]

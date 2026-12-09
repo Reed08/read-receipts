@@ -60,12 +60,16 @@ class FakeNode {
     this.sources?.push(this)
   }
   stop(when = 0) {
+    if (restopThrows && this.stopAt !== undefined) throw new Error('InvalidStateError')
     this.playing = false
     this.stopAt = when
   }
 }
 
 const LOOP_SECONDS = 9.23
+
+/** Like older WebKit: a second stop() on a source throws InvalidStateError. */
+let restopThrows = false
 
 /**
  * Like WebKit's AudioContext: starts suspended, and `state` only changes once
@@ -152,8 +156,12 @@ const endFades = (ctx: FakeContext) => {
   for (const s of [...ctx.sources]) if (s.stopAt !== undefined) s.onended?.()
 }
 
+/** Music sources sounding now through a gain above 0. */
+const audibleMusic = (ctx: FakeContext) => sounding(ctx).filter((s) => (s.outputs[0]?.gain.value ?? 0) > 0)
+
 afterEach(() => {
   vi.unstubAllGlobals()
+  restopThrows = false
 })
 
 describe('LiveAudio', () => {
@@ -313,6 +321,38 @@ describe('LiveAudio', () => {
     audio.setPaused(false)
     expect(sounding(ctx)).toHaveLength(1)
     expect(music(ctx)?.startOffset).toBeCloseTo(2.03)
+  })
+
+  it('hands over cleanly even if a second stop() throws', async () => {
+    restopThrows = true
+    const { audio, ctx, finishRender } = setup({ music: true })
+    audio.unlock()
+    await flush()
+    audio.setPaused(false)
+    await finishRender()
+    ctx.currentTime = 2
+    audio.setPaused(true)
+    ctx.currentTime = 2.02
+    audio.setPaused(false) // the in-phase hand-over's stop(now) throws
+    const loops = ctx.sources.filter((s) => s.loop)
+    expect(loops.filter((s) => !s.disconnected)).toHaveLength(1)
+    expect(sounding(ctx)).toHaveLength(1)
+    expect(music(ctx)?.startOffset).toBeCloseTo(2.02)
+  })
+
+  it('re-entering right after leaving never brings the old music back', async () => {
+    const { audio, ctx, finishRender } = setup({ music: true })
+    audio.unlock()
+    await flush()
+    audio.setPaused(false)
+    await finishRender()
+    ctx.currentTime = 3
+    audio.stop() // Escape…
+    ctx.currentTime = 3.02
+    audio.unlock() // …and Play demo within the exit fade
+    audio.setPaused(false)
+    expect(audibleMusic(ctx)).toHaveLength(1)
+    expect(audibleMusic(ctx)[0].startOffset).toBe(0) // the new visit, from the top
   })
 
   it('leaving right after a pause still disconnects the faded music', async () => {
