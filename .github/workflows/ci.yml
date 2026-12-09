@@ -3,7 +3,14 @@ name: CI
 on:
   push:
     branches: [main]
+    paths-ignore: ['**.md', 'docs/**', 'assets/**']
   pull_request:
+    paths-ignore: ['**.md', 'docs/**', 'assets/**']
+
+# A newer push to the same branch makes the older run pointless.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   verify:
@@ -20,9 +27,8 @@ jobs:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
       - run: pnpm install --frozen-lockfile
-      # Only build the synthetic DB. `pnpm synth` would also rewrite the
-      # demo-stats.json and insta snapshot that the tests must compare against.
-      - run: cargo run -q --release -p synth-db -- fixtures
+      # No fixtures step: the Rust tests generate their own synthetic DB, and
+      # `fixtures/demo-stats.json` is committed (and checked by the tests).
       - run: pnpm verify
       - run: pnpm check:licenses
       - name: No network URLs in the built front end
@@ -33,7 +39,9 @@ jobs:
             | grep -vE '^https?://(svelte\.dev/e/|www\.pixijs\.com/|www\.w3\.org/|aomediacodec\.github\.io/|rolldown\.rs/|www\.webmproject\.org/)' | sort -u | grep .; then
             echo "Unexpected URLs in dist (see above)"; exit 1
           fi
-      - name: Dependency licenses (Rust)
-        run: |
-          cargo install cargo-deny --locked
-          cargo deny check licenses
+      # A prebuilt binary (cargo-deny-action is Docker-based, which macOS
+      # runners can't run, and `cargo install` compiles it every time).
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deny
+      - run: cargo deny check licenses
