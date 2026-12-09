@@ -56,7 +56,8 @@ describe('who-said-it', () => {
 
   it('takes a tap on a choice', () => {
     const { inst } = build('live')
-    expect(inst.onInput!({ type: 'tap', x: 540, y: 100 })).toBe(false)
+    expect(inst.onInput!({ type: 'tap', x: 540, y: 100 })).toBe(true) // swallowed, still open
+    expect(inst.gate!.isOpen()).toBe(true)
     expect(inst.onInput!({ type: 'tap', x: 540, y: 1390 })).toBe(true)
   })
 
@@ -66,5 +67,15 @@ describe('who-said-it', () => {
     expect(ids(s)).toEqual(['who-said-it-1', 'who-said-it-2', 'who-said-it-3'])
     expect(ids({ ...s, whoSaidIt: s.whoSaidIt!.slice(0, 2) })).toEqual(['who-said-it-1', 'who-said-it-2'])
     expect(ids({ ...s, meta: { ...s.meta, includeText: false }, whoSaidIt: null })).toEqual([])
+  })
+})
+
+describe('who-said-it taps', () => {
+  it('ignores a tap beside the choices while open, and hits the outer edge of a drawn bubble', () => {
+    const { inst } = build('live')
+    expect(inst.onInput!({ type: 'tap', x: 100, y: 1190 })).toBe(true) // empty space: swallowed
+    expect(inst.gate!.isOpen()).toBe(true)
+    expect(inst.onInput!({ type: 'tap', x: 540 - 24 - 395, y: 1190 })).toBe(true) // left edge of choice 0
+    expect(inst.gate!.isOpen()).toBe(false)
   })
 })

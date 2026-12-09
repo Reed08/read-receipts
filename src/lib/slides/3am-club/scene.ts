@@ -102,9 +102,10 @@ export function buildLateNight(ctx: SlideContext): SlideInstance {
         anchor: { x: 0, y: 0.5 },
       })
       label.x = 100
+      fitWidth(label, CONTENT_W - 162)
       row.addChild(av, label)
       // Centre the pair.
-      row.x = CX - (label.width + 100) / 2 + 62
+      row.x = CX - (label.width + 38) / 2 // the row spans -62 (avatar edge) to 100 + label.width
       k.add(row)
       popIn(tl, row, { at: rowAt, from: 0.6, dur: 0.6 })
       y += 140

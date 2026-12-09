@@ -46,7 +46,7 @@ export function buildPoppedOff(ctx: SlideContext): SlideInstance {
     const letters = 'JFMAMJJASOND'
     const starts: number[] = []
     for (let m = 0; m < 12; m++) {
-      starts.push(Math.round((Date.UTC(2001, m, 1) - Date.UTC(2001, 0, 1)) / 86_400_000))
+      starts.push(Math.round((Date.UTC(ctx.stats.meta.year, m, 1) - Date.UTC(ctx.stats.meta.year, 0, 1)) / 86_400_000))
     }
     letters.split('').forEach((ch, m) => {
       const mid = ((starts[m] + (starts[m + 1] ?? n)) / 2) * ((n - 1) / n)

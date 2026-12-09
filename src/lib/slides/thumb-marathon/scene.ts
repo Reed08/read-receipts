@@ -13,7 +13,8 @@ export const LENGTH = { live: 11, video: 6 }
 
 const BOOK_COLORS = [palette.coral, palette.sky, palette.mint, palette.pink, palette.sun, palette.violet, palette.lime]
 const MAX_BOOKS = 7
-const BOOK = { h: 96, gap: 10, baseY: 1290 }
+/** Books are at most `h` tall; the stack must fit in `room` px (between the caption and the baseline). */
+const BOOK = { h: 96, gap: 10, baseY: 1290, room: 500 }
 
 /** "about 21 hours" / "about 45 minutes". */
 export function thumbTime(minutes: number): string {
@@ -52,15 +53,16 @@ export function buildThumbMarathon(ctx: SlideContext): SlideInstance {
 
     // The stack: whole books, then a thinner one for the fraction.
     const count = Math.min(MAX_BOOKS, Math.max(1, Math.ceil(typing.novels)))
+    const bookH = Math.min(BOOK.h, BOOK.room / count - BOOK.gap)
     const dropAt = countAt + countDur + 0.3 * s
     for (let i = 0; i < count; i++) {
       const frac = i === count - 1 && typing.novels < count ? typing.novels - (count - 1) : 1
       const w = rng.range(440, 560) * (frac >= 1 ? 1 : Math.max(0.35, frac))
       const book = new Container()
       book.addChild(
-        new Graphics().roundRect(-w / 2, -BOOK.h / 2, w, BOOK.h, 14).fill({ color: BOOK_COLORS[i % BOOK_COLORS.length] }),
+        new Graphics().roundRect(-w / 2, -bookH / 2, w, bookH, Math.min(14, bookH / 4)).fill({ color: BOOK_COLORS[i % BOOK_COLORS.length] }),
       )
-      const y = BOOK.baseY - BOOK.h / 2 - i * (BOOK.h + BOOK.gap)
+      const y = BOOK.baseY - bookH / 2 - i * (bookH + BOOK.gap)
       book.position.set(CX + rng.range(-24, 24), y)
       k.add(book)
       const at = dropAt + i * 0.2 * s

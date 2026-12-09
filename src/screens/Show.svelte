@@ -165,6 +165,12 @@
     player?.choose(i)
   }
 
+  let moreEl = $state<HTMLElement | null>(null)
+  // The end prompt takes focus, so Space/Enter act on its button instead of doing nothing.
+  $effect(() => {
+    if (moreEl) moreEl.querySelector('button')?.focus()
+  })
+
   const alt = $derived(ps ? ps.slide.altText(stats) : '')
 </script>
 
@@ -203,7 +209,7 @@
   </div>
 
   {#if ps?.ended && freezeAt === undefined}
-    <div class="more" role="group" aria-label={ps.bonusPrompt ? 'Want more?' : 'The end'}>
+    <div class="more" role="group" bind:this={moreEl} aria-label={ps.bonusPrompt ? 'Want more?' : 'The end'}>
       {#if ps.bonusPrompt}
         <p>Want more?</p>
         <button onclick={moreYes}>Bonus round</button>
@@ -215,7 +221,13 @@
     </div>
   {/if}
 
-  <div class="sr-only" aria-live="polite">{ps?.slide.title}. {alt}</div>
+  <div class="sr-only" aria-live="polite">
+    {#if ps?.ended && freezeAt === undefined}
+      {ps.bonusPrompt ? 'Want more? Use the buttons: Bonus round, or That\'s enough.' : "That's a wrap. Use the Done button."}
+    {:else}
+      {ps?.slide.title}. {alt}
+    {/if}
+  </div>
   {#if ps?.gate}
     <div class="sr-only" role="group" aria-label={ps.gate.prompt}>
       {#each ps.gate.choices as choice, i (i)}

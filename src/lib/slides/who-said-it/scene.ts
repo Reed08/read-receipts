@@ -1,5 +1,5 @@
-// Who Said It? (text only, live only). One round per slide: a line you wrote
-// and three people to guess from. The guess is a gate, like Top 5's: the
+// Who Said It? (text only, live only). One round per slide: a line a friend
+// sent you and three people to guess from. The guess is a gate, like Top 5's: the
 // player holds the stretch [loopStart, loopEnd] until you choose or skip.
 // The video never includes it, but the export code builds every mode, so the
 // video cut just plays the reveal.
@@ -19,6 +19,8 @@ import type { SlideContext, SlideInput, SlideInstance } from '../types'
 export const LENGTH = { live: 8, video: 8 }
 
 const CHOICE = { w: 800, h: 160, ys: [1190, 1390, 1590] }
+/** Where each choice is drawn, so taps hit what the viewer sees. */
+const choiceX = (j: number) => CX + (j % 2 === 0 ? -24 : 24)
 const FIRST_CHOICE_AT = 2.0
 const LOOP_START = 3.1
 const LOOP_END = 3.7
@@ -60,7 +62,7 @@ export function buildWhoSaidIt(round: number) {
       const choices = q.choices.map((id, j) => {
         const person = ctx.person(id)
         const outer = new Container()
-        outer.position.set(CX + (j % 2 === 0 ? -24 : 24), CHOICE.ys[j])
+        outer.position.set(choiceX(j), CHOICE.ys[j])
         const inner = new Container() // driven by the hook below
         const tail: Tail = j % 2 === 0 ? 'left' : 'right'
         const base = bubble({ w: CHOICE.w, h: CHOICE.h, color: k.theme.fg, tail })
@@ -120,9 +122,13 @@ export function buildWhoSaidIt(round: number) {
         return true
       }
       if (e.type === 'choose') return choose(e.index)
-      return choose(
-        CHOICE.ys.findIndex((y) => Math.abs(e.x - CX) <= CHOICE.w / 2 && Math.abs(e.y - y) <= CHOICE.h / 2),
+      const hit = CHOICE.ys.findIndex(
+        (y, j) => Math.abs(e.x - choiceX(j)) <= CHOICE.w / 2 && Math.abs(e.y - y) <= CHOICE.h / 2,
       )
+      if (hit >= 0) return choose(hit)
+      // A tap beside the choices (reading the quote) is ignored while the guess is open,
+      // so it can't skip the round or leave the slide. → / Space skip on purpose.
+      return picked === null && !skipped
     }
 
     return {
