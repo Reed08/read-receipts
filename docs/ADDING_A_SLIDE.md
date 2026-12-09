@@ -15,8 +15,12 @@ The live show and the video export render the same slide. The exporter draws fra
   motion (`look/particles.ts`), never per-frame integration.
 - Everything visible is drawn in the Pixi canvas. HTML overlays don't make it into the video.
 
-`top-5.test.ts` enforces this: it snapshots the scene graph after `seek(t)` for many `t`, then seeks the
-same times in shuffled order and expects identical snapshots. Copy that test for every new slide.
+`src/lib/slides/slides.test.ts` enforces this for every slide in the registry: it snapshots the scene graph
+after `seek(t)` for many `t`, then seeks the same times in shuffled order and expects identical snapshots
+(live and video). It also checks lengths, cues, alt text, every privacy mode and reduced motion, so a
+new slide is covered the moment it is registered. Add a `SECTION` entry there for the stats field that hides
+it. Interactive slides (Top 5) keep their own test file for gates and input. A common slip: an `after` hook that
+returns early before it has reset everything it writes (the shake offset in `popped-off`).
 
 ## Checklist
 
@@ -25,10 +29,11 @@ same times in shuffled order and expects identical snapshots. Copy that test for
    at the top, run `pnpm gen:types`, plant a fact in `crates/synth-db` and assert it in
    `crates/receipts-core/tests/synthetic.rs`, then `pnpm synth` to refresh `fixtures/demo-stats.json`.
 2. **Folder.** `src/lib/slides/<slide-id>/` with:
-   - `beats.ts`: every beat time for `live` and `video`, in one place.
-   - `scene.ts`: `build(ctx)`, which creates the Pixi objects and the timeline.
+   - `scene.ts`: `build(ctx)`, which creates the Pixi objects and the timeline, and exports `LENGTH`
+     (`{ live, video }` seconds). A slide with many beats or two very different cuts (Top 5) puts them in a
+     separate `beats.ts`; simple slides scale their beats inline (`const s = live ? 1 : 0.6`).
    - `index.ts`: the `SlideDef` (id, title, availability, durations, alt text, `build`).
-   - `<slide-id>.test.ts`: determinism, availability and alt text.
+   - Simple slides build on `slides/kit.ts` (next section). Interactive ones (Top 5) build the timeline themselves.
 3. **Register it** in `src/lib/slides/registry.ts` (`mainShow` order is the show's energy curve; see
    PLAN.md §4). Set `highlight: true` if it belongs in the highlight video.
 4. **Check it** at the dev freeze-frame URLs (`pnpm dev:web`):
@@ -56,6 +61,15 @@ export const top5: SlideDef = {
 `altText` describes everything the slide shows, in the order it shows it (Top 5 counts down so #1 is
 still announced last). Set `needsText: true` for slides that use message text; they're dropped unless
 the user turned "Include words from messages" on.
+
+## The kit (`slides/kit.ts`)
+
+`buildSlide(ctx, theme, LENGTH, (k) => { … })` gives a slide the shared scaffolding: the backdrop, the entrance
+transition (`look/motion.ts` `transition`, a fade plus a settle from 5% larger; the next slide's entrance is the
+cut between slides, there is no exit), `tl.extend` to the right length and the instance object. `k` has the
+timeline (`k.tl`), `k.live`, `k.rm`, `k.add(obj)`, `k.kicker('Title')` (the accent line at the top),
+`k.countUp(text, { at, dur, to, format })` and `k.ticks(at, dur)`. Cold Open, Year in Texts, Popped Off and the
+rest of M4 are worked examples; Top 5 shows the lower-level version.
 
 ## The scene (`scene.ts`)
 

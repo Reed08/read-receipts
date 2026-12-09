@@ -11,7 +11,7 @@ import showSource from './Show.svelte?raw'
 
 const SCREENS: [file: string, source: string, gestureHandlers: string[]][] = [
   ['App.svelte', appSource, ['play']],
-  ['Show.svelte', showSource, ['down', 'key', 'chooseButton']],
+  ['Show.svelte', showSource, ['down', 'key', 'chooseButton', 'moreYes']],
 ]
 
 /** Split a .svelte file into its script and its markup. */

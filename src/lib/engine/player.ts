@@ -19,6 +19,10 @@ export interface PlayerState {
   /** The open gate, once its choices are on screen. */
   gate: Pick<SlideGate, 'prompt' | 'choices'> | null
   ended: boolean
+  /** The main show is over and the bonus round is waiting for a yes ("Want more?"). */
+  bonusPrompt: boolean
+  /** The slides in the current section (main or bonus), for the progress bars. */
+  section: { start: number; count: number }
 }
 
 export interface PlayerOptions {
@@ -27,6 +31,8 @@ export interface PlayerOptions {
   reducedMotion: boolean
   /** `video` previews the export cut (dev only). Default `live`. */
   mode?: SlideMode
+  /** Index of the first bonus slide: the show stops before it and asks. */
+  bonusFrom?: number
   /** Replay the current slide forever (dev `?slide=` URLs). */
   loop?: boolean
   onState?(s: PlayerState): void
@@ -46,6 +52,7 @@ export class Player {
   private paused = false
   private held = false
   private ended = false
+  private bonusPrompt = false
   private instance: SlideInstance | null = null
   private raf = 0
   private last = 0
@@ -71,6 +78,7 @@ export class Player {
     this.instance = def.build(ctx)
     this.o.onSlideStart?.(this.index)
     this.ended = false
+    this.bonusPrompt = false
     this.t = t
     this.ambient = t
     // Draw (and report the new state) first: the live audio follows that
@@ -99,9 +107,10 @@ export class Player {
       this.t = to
       if (this.t >= inst.duration) {
         if (this.o.loop) return this.load(this.index)
-        if (this.index < this.o.slides.length - 1) return this.load(this.index + 1)
+        if (this.index < this.o.slides.length - 1 && !this.atBonusBreak()) return this.load(this.index + 1)
         this.t = inst.duration
         this.ended = true
+        this.bonusPrompt = this.atBonusBreak()
       }
     }
     this.draw()
@@ -135,12 +144,31 @@ export class Player {
       this.answer({ type: 'skip' })
       return
     }
-    if (this.index < this.o.slides.length - 1) this.load(this.index + 1)
+    if (this.bonusPrompt) return // only the "Want more?" buttons go on
+    if (this.index < this.o.slides.length - 1 && !this.atBonusBreak()) this.load(this.index + 1)
     else {
       this.t = this.instance?.duration ?? 0
       this.ended = true
+      this.bonusPrompt = this.atBonusBreak()
       this.draw()
     }
+  }
+
+  /** "Want more?": yes. Continues into the bonus round. */
+  enterBonus(): void {
+    if (this.bonusPrompt && this.o.bonusFrom !== undefined) this.load(this.o.bonusFrom)
+  }
+
+  /** The last main slide, with a bonus round after it. */
+  private atBonusBreak(): boolean {
+    return this.o.bonusFrom !== undefined && this.index === this.o.bonusFrom - 1
+  }
+
+  private section(): { start: number; count: number } {
+    const { slides } = this.o
+    const kind = slides[this.index].section
+    const start = slides.findIndex((d) => d.section === kind)
+    return { start, count: slides.filter((d) => d.section === kind).length }
   }
 
   prev(): void {
@@ -223,6 +251,8 @@ export class Player {
       paused: this.paused || this.held,
       gate: gate && this.gateActive() ? { prompt: gate.prompt, choices: gate.choices } : null,
       ended: this.ended,
+      bonusPrompt: this.bonusPrompt,
+      section: this.section(),
     })
   }
 }

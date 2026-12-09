@@ -14,6 +14,8 @@
   interface Props {
     stats: WrappedStats
     slides: SlideDef[]
+    /** Index of the first bonus slide; the show asks "Want more?" before it. */
+    bonusFrom?: number
     /** Dev: replay one slide forever. */
     loop?: boolean
     /** Dev: freeze on this time (seconds) of the first slide. */
@@ -31,7 +33,7 @@
     onExit?(): void
   }
 
-  let { stats, slides, loop = false, freezeAt, pick, mode, reducedMotion, audio, onExit }: Props = $props()
+  let { stats, slides, bonusFrom, loop = false, freezeAt, pick, mode, reducedMotion, audio, onExit }: Props = $props()
 
   const HOLD_MS = 200
 
@@ -71,6 +73,7 @@
       player = new Player(stage, {
         stats,
         slides,
+        bonusFrom,
         loop,
         mode,
         reducedMotion: reducedMotion ?? prefersReduced,
@@ -150,6 +153,12 @@
     syncAudio()
   }
 
+  /** "Want more?" buttons: a gesture like any tap. */
+  function moreYes() {
+    audio?.unlock()
+    player?.enterBonus()
+  }
+
   /** A screen-reader guess button: a gesture like any tap. */
   function chooseButton(i: number) {
     audio?.unlock()
@@ -177,7 +186,8 @@
 
     {#if ps}
       <div class="bars" aria-hidden="true">
-        {#each { length: ps.count } as _, i (i)}
+        {#each { length: ps.section.count } as _, j (j)}
+          {@const i = ps.section.start + j}
           <div class="bar">
             <div
               class="fill"
@@ -191,6 +201,19 @@
       {/if}
     {/if}
   </div>
+
+  {#if ps?.ended && freezeAt === undefined}
+    <div class="more" role="group" aria-label={ps.bonusPrompt ? 'Want more?' : 'The end'}>
+      {#if ps.bonusPrompt}
+        <p>Want more?</p>
+        <button onclick={moreYes}>Bonus round</button>
+        <button class="quiet" onclick={() => onExit?.()}>That's enough</button>
+      {:else}
+        <p>That's a wrap.</p>
+        <button onclick={() => onExit?.()}>Done</button>
+      {/if}
+    </div>
+  {/if}
 
   <div class="sr-only" aria-live="polite">{ps?.slide.title}. {alt}</div>
   {#if ps?.gate}
@@ -259,6 +282,38 @@
     text-transform: uppercase;
     color: rgb(255 255 255 / 0.8);
     pointer-events: none;
+  }
+  .more {
+    position: absolute;
+    left: 50%;
+    bottom: 6%;
+    transform: translateX(-50%);
+    display: grid;
+    gap: 0.6rem;
+    justify-items: center;
+    width: min(20rem, 80vw);
+    z-index: 2;
+  }
+  .more p {
+    margin: 0 0 0.2rem;
+    font: 800 1.6rem/1.1 'Bricolage Grotesque', system-ui, sans-serif;
+    color: #fff;
+    text-shadow: 0 2px 12px rgb(0 0 0 / 0.5);
+  }
+  .more button {
+    width: 100%;
+    font: inherit;
+    font-weight: 700;
+    padding: 0.75rem 1.2rem;
+    border-radius: 999px;
+    border: 0;
+    background: #ffd23f;
+    color: #120c26;
+    cursor: pointer;
+  }
+  .more button.quiet {
+    background: rgb(255 255 255 / 0.16);
+    color: #fff;
   }
   .error {
     position: absolute;

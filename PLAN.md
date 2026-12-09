@@ -12,7 +12,7 @@ This file is the single source of truth: a fresh session should be able to conti
 | 1. Plan, risks, slide list, PLAN.md, CLAUDE.md | ✅ done (2026-12-08) |
 | 2. Scaffold, synthetic DB, stats engine + tests | ✅ done (2026-12-08, merged to `main`) |
 | 3. One polished slide + MP4 export (template) | ✅ done (2026-12-09, merged to `main`). The look is approved; the live-audio redesign passed two reviews. Manual checks still open for the user: see §10 |
-| 4. Remaining slides + navigation | ⏳ next, on branch `m4-slides`. Recommended: **Sonnet, medium effort**, in two threads (see §10) |
+| 4. Remaining slides + navigation | ⏳ in progress on branch `m4-slides`, in two threads. **(a) done 2026-12-09**: slides 1–8, transitions, show flow (bonus prompt, section progress bars, "not enough" screen). **(b) next**: slides 9–15, bonus round, highlight sequence, copy pass. Recommended for (b): **Sonnet, medium effort** (see §10) |
 | 5. Onboarding, privacy options, release polish | ⬜ |
 
 ### Decisions
@@ -293,6 +293,8 @@ Everything M4 copies is set here, so favor clean, small, well-named pieces over 
 ### M4: Remaining slides + navigation
 All main + bonus slides per §4, the show flow (Cold Open → … → Summary → Bonus prompt), navigation/hold/progress/reduced-motion, alt text, the highlight-video sequence ≤ 60 s, and a copy/tone pass. **Done when:** demo mode runs the whole show and the highlight export is ≤ 60 s.
 
+**M4 thread (a) result (2026-12-09):** slides 1–8 are built (`cold-open`, `year-in-texts`, `thumb-marathon`, `popped-off`, `3am-club`, `speed-demon`, `laugh-report`, `emoji-podium`), registered in `mainShow` ahead of Top 5. `pnpm verify` is green (158 TS tests). Checked in headless WebKit: every slide at several times, the whole show by arrow keys, and an MP4 export (45.8 s, H.264 1080×1920 + AAC, 6 s to render). The look is **not yet approved by the user**: this is the "look check after the first few slides" from §10. The highlight video has 7 slides so far (cold-open, year-in-texts, thumb-marathon, popped-off, 3am-club, emoji-podium, Top 5); the budget test (`slides.test.ts`, ≤ 60 s) stays in force as the rest are added.
+
 ### M5: Onboarding, privacy options, release polish
 Onboarding (Welcome, FDA with relaunch, Contacts, year picker, "Who's this?" rename screen, privacy toggles, exclude people), clear error screens, demo mode entry point, app icon, README (GIF made from demo data, install for non-programmers, a privacy explainer, a non-affiliation disclaimer), CONTRIBUTING, ADDING_A_SLIDE, GitHub Actions (CI on macOS; a release workflow with `tauri-action` producing a universal DMG on tags; documented signing/notarization secrets), and a manual real-data smoke test by the user.
 
@@ -343,10 +345,22 @@ Onboarding (Welcome, FDA with relaunch, Contacts, year picker, "Who's this?" ren
 | 2026-12-08 | **Second review of the audio commits (Sonnet, no serious findings; 2 minor bugs, 2 test gaps) fixed:** (1) leaving fades the old music source's own gain too, so Play within the ≈ 60 ms exit fade can't bring the old loop back under the new one; (2) `Player.load` reports the new state before firing t = 0 cues, so the live audio (which follows that state) no longer drops a slide's opening sound on the first slide or after ← on an ended show (no slide has a t = 0 cue yet; M4 slides may); (3) a test where a second `stop()` throws, as older WebKit may, covers the hand-over fallback; (4) the gesture test now tracks real scopes (named functions vs arrows, anonymous functions, effects, top level; comments and strings ignored) and has its own tests. Each new test fails when its fix is reverted. |
 | 2026-12-08 | Kept Tauri over Electron. Electron's Chromium would remove the WebCodecs/AAC risk (R2), but it adds ~150 MB and a Node runtime. The Mediabunny AAC fallback covers the gap. Revisit only if the M2 smoke test shows VideoEncoder is unusable in WKWebView. |
 
-## 10. Next steps
-**M3 is done (2026-12-09)** and merged into `main` (not pushed). The live-audio redesign passed a code review and a re-review (decision log), and `pnpm verify` is green.
+| 2026-12-09 | **M4 slide kit:** simple slides build on `slides/kit.ts` (`buildSlide` = backdrop + entrance transition + length + instance; `k.kicker`, `k.countUp`, `k.ticks`). Top 5 keeps its own timeline code but uses the shared `transition`. Slides without a gate keep their beats inline and scale by `const s = live ? 1 : 0.6`; `video` lengths are the highlight budget. |
+| 2026-12-09 | **Transitions:** one shared entrance (`look/motion.ts` `transition`: 0.3 s fade + a 0.55 s settle from 105%, fade only with reduced motion), inside each slide's own timeline so the export gets it. There is no exit tween: the next slide's entrance is the cut, and it keeps `exportStill`'s last frame intact. |
+| 2026-12-09 | **Show flow:** `Player` takes `bonusFrom` (index of the first bonus slide). Reaching it by the clock or by → stops on the last main slide with `bonusPrompt` set; taps and → do nothing then, and only the "Want more?" buttons (`enterBonus()`, or Done) go on. Progress bars show the current section only (`PlayerState.section`). A show with no bonus slides ends on a "That's a wrap" Done button. Fewer than 200 messages (`enoughToWrap`) shows `NotEnough.svelte` instead of the show. |
+| 2026-12-09 | **Shared slide tests:** `slides.test.ts` runs the same checks over `allSlides` (shuffled-seek determinism in both modes, lengths and cues, last frame readable under every name mode and with reduced motion, alt text, availability, highlight ≤ 60 s). It caught a real bug (`popped-off`'s shake offset stayed set when seeking back before the chart began). |
+| 2026-12-09 | Copy: "Ghost" is "Playing it cool" and the reply race is exaggerated for the joke (labelled by the real medians under it); the slide kicker is "Reply speed". Moon crescent is a two-arc outline (`cut()` made a broken shape in Pixi). |
 
-**M4:** start in a new thread: "Read CLAUDE.md and PLAN.md, then do milestone 4." Recommended **Sonnet, medium effort**, in two threads, one after the other (one writer at a time, §11), on branch `m4-slides` from `main`: (a) slides 1–8 of §4 plus show flow and transitions between slides, (b) slides 9–15, the bonus round, the highlight sequence ≤ 60 s and the copy pass. Every slide follows `docs/ADDING_A_SLIDE.md`; ask the user for a look check after the first two or three new slides. If the slides come out bland, switch to Opus for the rest. A slide that wants an opening sound can put an SFX cue at t = 0 (the player now reports state before firing it).
+## 10. Next steps
+**M4 thread (a) is done (2026-12-09)**, on branch `m4-slides` (not merged, not pushed). Slides 1–8, transitions and the show flow are in; see §8.
+
+**M4 thread (b):** start in a new thread: "Read CLAUDE.md and PLAN.md, then do milestone 4, thread (b)." Recommended **Sonnet, medium effort** (if the first look check says the slides are bland, switch to Opus for the rest). Stay on `m4-slides`. Scope:
+1. Slides 9–15 of §4: `tough-crowd`, `carrying`, `group-mvp`, `glow-up`, `personality` (archetype catalog with copy and evidence lines from `personality.evidence`), `summary` (Summary Card; then switch `STILL_SLIDE` in `Export.svelte` to it). Register them in `mainShow` in §4 order (Top 5 is #13, so slides 9–12 go before it and 14–15 after). Add each slide's theme to `themes` and its stats field to `SECTION` in `slides.test.ts`.
+2. The bonus round (`bonusRound` in `registry.ts`; the prompt and section bars already work): `race` (monthly bar race), `streak`, then the text slides with `needsText: true`: `signature`, `smash`, `who-said-it`. Who Said It is interactive and has one gate per slide, so build it as one slide per round (`who-said-it-1…3`, `section: 'bonus'`), never in the video. Check the demo data has `includeText: true` (it does) so the demo shows them.
+3. Highlight sequence: add `highlight: true` and a `videoDuration` to `personality` (7 s) and `summary` (6 s) so the total stays ≤ 60 s (now 45.8 s with seven slides; `slides.test.ts` enforces it).
+4. Copy and tone pass over all 20 slides (PLAN.md §4 tone notes, R9: no negative superlatives about the user), then `/code-review medium` is optional, `/simplify` after (§11).
+5. Update §0 and this section, run `pnpm verify`, commit, and recommend the model for M5.
+Look-check material for the user: freeze-frame URLs, e.g. `pnpm dev:web` then `?slide=popped-off&t=3.2`, or `?slide=3am-club&t=8`.
 
 **Still open for the user (manual, not recorded as done):** play the exported MP4 in QuickTime and Photos, try the save dialog (`pnpm tauri dev` → Export), and the by-ear audio check below. Claude couldn't click inside the native window (UI scripting isn't enabled). If an audio step fails, write up which one and take it to an Opus, high thread (§11 "Stuck"); don't patch it mid-M4.
 
@@ -368,7 +382,8 @@ On a fresh clone or another machine: `pnpm install && pnpm synth` first (the fix
 - The show plays `availableSlides(mainShow, stats)`; the video exports `highlightSlides(stats)` back to back. There are no transitions between slides yet: each slide fades its root in over 0.3 s. M4 decides the transition style and builds it as a shared helper in `look/motion.ts`, used inside each slide's own timeline so the export gets it too.
 - Per-slide colours live in `themes` in `src/lib/look/tokens.ts`; add one per slide.
 - `Export.svelte` saves Top 5's last frame as the image (`STILL_SLIDE`); switch it to the Summary Card slide when that exists.
-- The player sets `ended` after the last slide and stops the music; M4's end/bonus prompt hooks in there.
+- The player sets `ended` after the last slide and stops the music. The bonus prompt (`bonusPrompt`) and the end button are HTML in `Show.svelte`.
+- Screenshots for look checks: Playwright WebKit from the scratchpad (not a dependency); `shots.mjs`-style scripts open `?slide=<id>&t=<sec>` at 540×960.
 - Demo data: in December 2026 the fixture year shows as partial in the app (real "now"); demo stats use a fixed `now`, so they show the full year. The synthetic "me" is an Instant Replier with no secondary traits; Top 5 is Avery, Jordan, Taylor, Casey, Sam; busiest day 2026-07-04.
 
 ---

@@ -70,3 +70,27 @@ export function fmt(n: number): string {
 export function plural(n: number, one: string, many = `${one}s`): string {
   return `${fmt(n)} ${Math.round(n) === 1 ? one : many}`
 }
+
+/** `2026-07-04` → `July 4`. Fixed locale and zone, so frames don't vary by machine. */
+export function fmtDate(ymd: string): string {
+  return new Date(`${ymd}T00:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' })
+}
+
+/** A typical reply time: `24 sec`, `83 min`, `3.5 hours`. */
+export function fmtDuration(sec: number): string {
+  if (sec < 90) return `${Math.max(1, Math.round(sec))} sec`
+  if (sec < 5400) return `${Math.round(sec / 60)} min`
+  const h = Math.round((sec / 3600) * 10) / 10
+  return `${h} ${h === 1 ? 'hour' : 'hours'}`
+}
+
+/** `03:52` → `3:52 AM`. */
+export function fmtClock(hhmm: string): string {
+  const [h, m] = hhmm.split(':').map(Number)
+  return `${h % 12 === 0 ? 12 : h % 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`
+}
+
+/** Set `Text.text` only when it changes: each change re-rasterizes the text. */
+export function setText(t: Text, s: string): void {
+  if (t.text !== s) t.text = s
+}

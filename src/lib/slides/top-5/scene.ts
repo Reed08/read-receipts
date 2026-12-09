@@ -12,7 +12,7 @@ import { Container, Graphics, type Text } from 'pixi.js'
 import { easings } from '../../engine/easing'
 import { lerp, progress, timeline } from '../../engine/timeline'
 import { backdrop } from '../../look/backdrop'
-import { exitTo, popIn, riseIn, shake, swingIn } from '../../look/motion'
+import { exitTo, popIn, riseIn, shake, swingIn, transition } from '../../look/motion'
 import { burst } from '../../look/particles'
 import { avatar, bubble, crown, type Tail } from '../../look/shapes'
 import { body, display, fitWidth, fmt, plural } from '../../look/text'
@@ -71,7 +71,7 @@ export function buildTop5(ctx: SlideContext): SlideInstance {
   root.addChild(bd.view)
   // On the ambient clock, so it keeps drifting (not rewinding) while the guess waits.
   tl.after((_, ambient) => bd.update(ambient))
-  tl.to(root, { alpha: [0, 1] }, { at: 0, dur: 0.3, ease: 'linear' })
+  transition(tl, root, rm)
 
   // ── Title → header ───────────────────────────────────────────────────────
   const title = new Container()
