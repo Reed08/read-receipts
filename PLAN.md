@@ -14,8 +14,8 @@ This file is the single source of truth: a fresh session should be able to conti
 | 3. One polished slide + MP4 export (template) | ✅ done (2026-12-09, merged to `main`). The look is approved; the live-audio redesign passed two reviews. Manual checks still open for the user: see §10 |
 | 4. Remaining slides + navigation | ✅ done (2026-12-09, merged to `main`). Look, copy and audio checks done by the user; reviewed + `/simplify` |
 | 5. Onboarding, privacy options, release polish | ✅ done (2026-12-09, merged to `main`). Two code reviews fixed; the user's security audit passed; the by-ear music and app checks done. CI green on `main` |
-| 6. Custom export (presets + pick slides) | ✅ built (2026-12-09) on `m6-custom-export`, **not merged**. Reviewed, findings fixed. Open: the user's QuickTime check and Export screen approval (§10). Recommended: **Sonnet, medium effort** |
-| Release v0.1.0 | ⬜ after M6 is merged: the real-data smoke test, the signing decision, an `rc` dry run (§10) |
+| 6. Custom export (presets + pick slides) | ✅ done (2026-12-09, merged to `main`). Reviewed and findings fixed; the user approved the Export screen and played the full-show and custom exports |
+| Release v0.1.0 | ⬜ next: the real-data smoke test, the signing decision, an `rc` dry run (§10). Fixes: **Sonnet, medium effort** |
 
 ### Decisions
 - ~~D1: Name~~ **Decided 2026-12-08: "Read Receipts".** "iMessage" (Apple) and "Wrapped" (Spotify) are trademarks, so neither goes in the product name. They may appear only as plain description, e.g. "your year in iMessages", plus a non-affiliation disclaimer in the README. Use these identifiers everywhere:
@@ -393,11 +393,10 @@ Onboarding (Welcome, FDA with relaunch, Contacts, year picker, "Who's this?" ren
 | 2026-12-09 | M6 added: custom export (Highlight / Full show / Custom pick, image slide choice) after the real-data smoke test and before v0.1.0. It's cheap because every slide already has a video mode and the score fits any length. No other aspect ratios or reordering. |
 
 ## 10. Next steps
-**State (2026-12-09):** M1–M5 merged to `main` (pushed; CI green). M6 is built on `m6-custom-export` (not merged or pushed). The user ran a security audit on M5 (passed). No `ultra` review: decided against it on cost.
+**State (2026-12-09):** M1–M6 merged to `main`; M6 not pushed yet, so CI hasn't run on it. The user ran a security audit on M5 (passed). No `ultra` review: decided against it on cost.
 
-1. **User: check M6.** `pnpm tauri dev` → Try the demo → Export. Approve the screen; export the full show and a custom pick, and play both in QuickTime (audio in sync). The code review is done and its findings are fixed, so merge once you're happy.
-2. **User: real-data smoke test** (`docs/REAL_DATA_SMOKE_TEST.md`) on a release build (`pnpm tauri build`) from `main` once M6 is merged. It also covers the real Full Disk Access / Contacts prompts and the relaunch. Report only counts and what broke, never message content. Any fixes go in a Sonnet thread on a `fix-…` branch (Opus, high if the same fix fails twice).
-3. **Release v0.1.0:**
+1. **User: real-data smoke test** (`docs/REAL_DATA_SMOKE_TEST.md`) on a release build (`pnpm tauri build`) from `main`. It also covers the real Full Disk Access / Contacts prompts and the relaunch. Report only counts and what broke, never message content. Any fixes go in a **Sonnet, medium effort** thread on a `fix-…` branch (Opus, high if the same fix fails twice).
+2. **Release v0.1.0:**
    - Decide signed or unsigned. Signing needs an Apple Developer ID ($99/yr) and the secrets listed at the top of `.github/workflows/release.yml`. Unsigned works, but every user goes through the README's "Open Anyway" steps.
    - Dry run: push tag `v0.1.0-rc.1`. The release workflow (never run yet) builds a universal DMG into a draft release.
    - Install that DMG on another Mac or a fresh macOS user account; walk through first launch, Full Disk Access, Contacts and an export.
