@@ -18,7 +18,7 @@ import type { SlideContext, SlideInput, SlideInstance } from '../types'
 
 export const LENGTH = { live: 8, video: 8 }
 
-const CHOICE = { w: 800, h: 160, ys: [1190, 1390, 1590] }
+const CHOICE = { w: 800, h: 150, ys: [1260, 1450, 1640] }
 /** Where each choice is drawn, so taps hit what the viewer sees. */
 const choiceX = (j: number) => CX + (j % 2 === 0 ? -24 : 24)
 const FIRST_CHOICE_AT = 2.0
@@ -100,7 +100,7 @@ export function buildWhoSaidIt(round: number) {
       tl.cue(LOOP_END, 'pop').cue(LOOP_END + 0.1, 'chime', { gain: 0.5 })
 
       verdict = display(`That was ${answerName}.`, { size: 76, color: k.theme.accent, wrap: CONTENT_W })
-      verdict.position.set(CX, 1800)
+      verdict.position.set(CX, 1840)
       fitWidth(verdict, CONTENT_W)
       k.add(verdict)
       riseIn(tl, verdict, { at: LOOP_END + 0.3 })
