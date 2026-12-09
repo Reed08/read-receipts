@@ -205,20 +205,22 @@
         <div class="paused" aria-hidden="true">{ps.paused ? 'Paused' : 'Muted'}</div>
       {/if}
     {/if}
+    {#if ps?.ended && freezeAt === undefined}
+      <div class="more" role="group" bind:this={moreEl} aria-label={ps.bonusPrompt ? 'Want more?' : 'The end'}>
+        {#if ps.bonusPrompt}
+          <h2>Want more?</h2>
+          <p>A few extra slides, just for fun.</p>
+          <button onclick={moreYes}>Bonus round</button>
+          <button class="quiet" onclick={() => onExit?.()}>That's enough</button>
+        {:else}
+          <h2>That's a wrap.</h2>
+          <p>Thanks for watching.</p>
+          <button onclick={() => onExit?.()}>Done</button>
+        {/if}
+      </div>
+    {/if}
   </div>
 
-  {#if ps?.ended && freezeAt === undefined}
-    <div class="more" role="group" bind:this={moreEl} aria-label={ps.bonusPrompt ? 'Want more?' : 'The end'}>
-      {#if ps.bonusPrompt}
-        <p>Want more?</p>
-        <button onclick={moreYes}>Bonus round</button>
-        <button class="quiet" onclick={() => onExit?.()}>That's enough</button>
-      {:else}
-        <p>That's a wrap.</p>
-        <button onclick={() => onExit?.()}>Done</button>
-      {/if}
-    </div>
-  {/if}
 
   <div class="sr-only" aria-live="polite">
     {#if ps?.ended && freezeAt === undefined}
@@ -256,6 +258,7 @@
     position: relative;
     height: min(100dvh, calc(100vw * 16 / 9));
     aspect-ratio: 9 / 16;
+    container-type: inline-size;
   }
   canvas {
     display: block;
@@ -294,37 +297,59 @@
     color: rgb(255 255 255 / 0.8);
     pointer-events: none;
   }
+  /* The end-of-show prompt: the last slide dims and blurs behind a centred card. */
   .more {
     position: absolute;
-    left: 50%;
-    bottom: 6%;
-    transform: translateX(-50%);
-    display: grid;
-    gap: 0.6rem;
-    justify-items: center;
-    width: min(20rem, 80vw);
+    inset: 0;
     z-index: 2;
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    gap: 3.2cqw;
+    padding: 0 12cqw;
+    text-align: center;
+    background: radial-gradient(ellipse at center, rgb(18 12 38 / 0.88), rgb(7 5 15 / 0.96));
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    animation: more-in 0.5s ease-out;
+  }
+  .more h2 {
+    margin: 0;
+    font: 800 11cqw/1.05 'Bricolage Grotesque', system-ui, sans-serif;
+    color: #fff;
   }
   .more p {
-    margin: 0 0 0.2rem;
-    font: 800 1.6rem/1.1 'Bricolage Grotesque', system-ui, sans-serif;
-    color: #fff;
-    text-shadow: 0 2px 12px rgb(0 0 0 / 0.5);
+    margin: 0 0 3cqw;
+    font: 500 4.2cqw/1.3 Inter, system-ui, sans-serif;
+    color: rgb(255 255 255 / 0.7);
   }
   .more button {
     width: 100%;
-    font: inherit;
-    font-weight: 700;
-    padding: 0.75rem 1.2rem;
+    font: 700 4.4cqw/1 Inter, system-ui, sans-serif;
+    padding: 4.2cqw 6cqw;
     border-radius: 999px;
     border: 0;
     background: #ffd23f;
     color: #120c26;
     cursor: pointer;
   }
+  .more button:focus-visible {
+    outline: 3px solid #fff;
+    outline-offset: 3px;
+  }
   .more button.quiet {
-    background: rgb(255 255 255 / 0.16);
+    background: rgb(255 255 255 / 0.14);
     color: #fff;
+  }
+  @keyframes more-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .more {
+      animation: none;
+    }
   }
   .error {
     position: absolute;
