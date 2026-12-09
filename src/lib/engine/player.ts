@@ -31,6 +31,8 @@ export interface PlayerOptions {
   loop?: boolean
   onState?(s: PlayerState): void
   onCue?(cue: SfxCue): void
+  /** A slide (re)started: cut sounds still scheduled for the previous one. */
+  onSlideStart?(index: number): void
 }
 
 /** Longest frame step we accept, so a backgrounded tab doesn't skip a slide. */
@@ -67,6 +69,7 @@ export class Player {
     const ctx = slideContext(def, this.o.stats, { mode: this.o.mode ?? 'live', reducedMotion: this.o.reducedMotion })
     this.stage?.root.addChild(ctx.root)
     this.instance = def.build(ctx)
+    this.o.onSlideStart?.(this.index)
     this.ended = false
     this.t = t
     this.ambient = t

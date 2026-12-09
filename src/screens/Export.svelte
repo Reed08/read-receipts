@@ -29,13 +29,19 @@
 
   const shown = $derived(applyPrivacy(stats, { names }))
   const year = $derived(stats.meta.year)
+  /** What there is to export with this data (both can be empty for a quiet year). */
+  const videoSlides = $derived(highlightSlides(shown))
+  const stillSlide = $derived.by(() => {
+    const slide = slideById(STILL_SLIDE)
+    return slide?.isAvailable(shown) ? slide : undefined
+  })
 
   // Re-render the preview whenever the name choice changes.
   let previewToken = 0
   $effect(() => {
     const s = shown
-    const slide = slideById(STILL_SLIDE)
-    if (!slide?.isAvailable(s)) return
+    const slide = stillSlide
+    if (!slide) return
     const token = ++previewToken
     exportStill({ stats: s, slide })
       .then((blob) => {
@@ -47,6 +53,7 @@
   })
 
   onDestroy(() => {
+    previewToken++ // drop a preview still rendering, so its URL is never created
     abort?.abort()
     if (preview) URL.revokeObjectURL(preview)
   })
@@ -59,7 +66,7 @@
     try {
       const blob = await exportVideo({
         stats: shown,
-        slides: highlightSlides(shown),
+        slides: videoSlides,
         onProgress: (p) => (progress = p),
         signal: abort.signal,
       })
@@ -74,7 +81,7 @@
   }
 
   async function saveImage() {
-    const slide = slideById(STILL_SLIDE)
+    const slide = stillSlide
     if (!slide) return
     busy = 'image'
     error = message = ''
@@ -110,9 +117,15 @@
       </fieldset>
 
       <div class="actions">
-        <button onclick={saveVideo} disabled={busy !== null}>Export video</button>
-        <button class="secondary" onclick={saveImage} disabled={busy !== null}>Save image</button>
+        <button onclick={saveVideo} disabled={busy !== null || videoSlides.length === 0}>Export video</button>
+        <button class="secondary" onclick={saveImage} disabled={busy !== null || !stillSlide}>Save image</button>
       </div>
+      {#if videoSlides.length === 0 || !stillSlide}
+        <p class="muted">
+          There isn't enough in this year's texts to make
+          {videoSlides.length === 0 && !stillSlide ? 'a video or an image' : videoSlides.length === 0 ? 'a video' : 'an image'}.
+        </p>
+      {/if}
 
       {#if busy === 'video'}
         <div class="progress">

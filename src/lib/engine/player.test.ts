@@ -48,6 +48,7 @@ function fakeSlide(id: string, withGate = false): SlideDef & { seeks: number[]; 
 
 function setup(slides: SlideDef[]) {
   const cues: SfxCue[] = []
+  const starts: number[] = []
   let state: PlayerState | null = null
   const player = new Player(null, {
     stats: demoStats(),
@@ -55,12 +56,13 @@ function setup(slides: SlideDef[]) {
     reducedMotion: false,
     onState: (s) => (state = s),
     onCue: (c) => cues.push(c),
+    onSlideStart: (i) => starts.push(i),
   })
   player.load(0)
   const run = (seconds: number) => {
     for (let i = 0; i < Math.round(seconds / 0.05); i++) player.tick(0.05)
   }
-  return { player, cues, run, state: () => state! }
+  return { player, cues, starts, run, state: () => state! }
 }
 
 describe('Player', () => {
@@ -75,6 +77,14 @@ describe('Player', () => {
     expect(state().ended).toBe(true)
     expect(state().t).toBe(5)
     expect(cues.map((c) => c.sound)).toEqual(['tick', 'pop', 'tick', 'pop'])
+  })
+
+  it('reports every slide start, including restarts', () => {
+    const { player, starts, run } = setup([fakeSlide('a'), fakeSlide('b')])
+    run(5.5) // a → b
+    run(2)
+    player.prev() // > 1.5 s in: restart b
+    expect(starts).toEqual([0, 1, 1])
   })
 
   it('caps a long frame so a slide is never skipped', () => {

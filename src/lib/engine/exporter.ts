@@ -26,7 +26,10 @@ const AUDIO_BITRATE = 192_000
 
 export class ExportError extends Error {}
 
-/** Use WebKit's AAC encoder when it has one, else the bundled WASM one (older macOS). */
+/**
+ * Use WebKit's AAC encoder when it has one, else the bundled WASM one (older
+ * macOS). A failed attempt isn't cached, so the next export tries again.
+ */
 let aacReady: Promise<void> | null = null
 function ensureAac(): Promise<void> {
   aacReady ??= (async () => {
@@ -38,7 +41,10 @@ function ensureAac(): Promise<void> {
     ])
     ;(globalThis as Record<symbol, unknown>)[Symbol.for('@mediabunny/aac-encoder:workerUrl')] = workerUrl
     registerAacEncoder()
-  })()
+  })().catch((e: unknown) => {
+    aacReady = null
+    throw e
+  })
   return aacReady
 }
 
@@ -90,6 +96,9 @@ export interface VideoExportOptions {
 
 /** Render and encode the video cut. Resolves to an MP4 blob. */
 export async function exportVideo(o: VideoExportOptions): Promise<Blob> {
+  if (o.slides.length === 0) {
+    throw new ExportError("There's nothing to put in the video yet: none of its slides have enough data.")
+  }
   if (typeof VideoEncoder === 'undefined' || !(await canEncodeVideo('avc', { width: W, height: H }))) {
     throw new ExportError("This Mac's WebKit can't encode H.264 video. Update macOS or Safari and try again.")
   }

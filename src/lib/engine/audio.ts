@@ -221,38 +221,72 @@ function masterChain(ctx: BaseAudioContext): AudioNode {
 
 // ── Live audio ───────────────────────────────────────────────────────────────
 
+export interface LiveAudioOptions {
+  /** Tests pass a fake; defaults to a real AudioContext when there is one. */
+  createContext?: () => AudioContext
+  /** Play the music loop (default true). */
+  music?: boolean
+}
+
 /**
  * The live show's sound: SFX as cues fire, plus the music loop. The
  * AudioContext is created on the first user gesture (autoplay rules).
+ *
+ * `paused` is the show's state (paused, held or ended) and always wins:
+ * gestures and unmuting never resume sound while the show is paused.
  */
 export class LiveAudio {
   private ctx: AudioContext | null = null
   private master: AudioNode | null = null
+  /** The current slide's SFX; replaced (faded out) when the slide changes. */
+  private sfxBus: GainNode | null = null
   private music: AudioBufferSourceNode | null = null
   private loop: AudioBuffer | null = null
+  private paused = false
   muted = false
+
+  constructor(private o: LiveAudioOptions = {}) {}
 
   /** Call from a user gesture (click, key). Safe to call repeatedly. */
   async unlock(): Promise<void> {
-    if (typeof AudioContext === 'undefined') return
-    if (!this.ctx) {
-      this.ctx = new AudioContext({ latencyHint: 'interactive' })
-      this.master = masterChain(this.ctx)
+    const ctx = this.context()
+    if (!ctx) return
+    if (this.paused) {
+      if (ctx.state === 'running') await ctx.suspend()
+      return
     }
-    if (this.ctx.state === 'suspended') await this.ctx.resume()
-    if (!this.music && !this.muted) await this.startMusic()
+    if (ctx.state === 'suspended') await ctx.resume()
+    if (!this.music && !this.muted && (this.o.music ?? true)) await this.startMusic()
   }
 
   play(cue: SfxCue): void {
-    if (!this.ctx || !this.master || this.muted || this.ctx.state !== 'running') return
-    playSfx(this.ctx, this.master, this.ctx.currentTime + 0.01, cue)
+    const ctx = this.ctx
+    if (!ctx || !this.sfxBus || this.muted || this.paused || ctx.state !== 'running') return
+    playSfx(ctx, this.sfxBus, ctx.currentTime + 0.01, cue)
   }
 
-  /** Pause/resume everything (hold to pause, the pause key). */
+  /**
+   * A new slide started (or the slide restarted): fade out sounds still
+   * scheduled for the old one, such as the rest of a drumroll.
+   */
+  cutSfx(): void {
+    const ctx = this.ctx
+    const old = this.sfxBus
+    if (!ctx || !old || !this.master) return
+    const now = ctx.currentTime
+    old.gain.setValueAtTime(old.gain.value, now)
+    old.gain.linearRampToValueAtTime(0, now + 0.12)
+    setTimeout(() => old.disconnect(), 200)
+    this.sfxBus = this.newBus(ctx, this.master)
+  }
+
+  /** Follow the show: paused, held or ended means silent. */
   async setPaused(paused: boolean): Promise<void> {
-    if (!this.ctx) return
-    if (paused && this.ctx.state === 'running') await this.ctx.suspend()
-    if (!paused && this.ctx.state === 'suspended') await this.ctx.resume()
+    this.paused = paused
+    const ctx = this.ctx
+    if (!ctx) return
+    if (paused && ctx.state === 'running') await ctx.suspend()
+    if (!paused && ctx.state === 'suspended') await ctx.resume()
   }
 
   setMuted(muted: boolean): void {
@@ -268,6 +302,24 @@ export class LiveAudio {
     this.music = null
     await this.ctx?.close()
     this.ctx = null
+  }
+
+  private context(): AudioContext | null {
+    if (this.ctx) return this.ctx
+    const create =
+      this.o.createContext ??
+      (typeof AudioContext === 'undefined' ? null : () => new AudioContext({ latencyHint: 'interactive' }))
+    if (!create) return null
+    this.ctx = create()
+    this.master = masterChain(this.ctx)
+    this.sfxBus = this.newBus(this.ctx, this.master)
+    return this.ctx
+  }
+
+  private newBus(ctx: BaseAudioContext, dest: AudioNode): GainNode {
+    const g = ctx.createGain()
+    g.connect(dest)
+    return g
   }
 
   private async startMusic(): Promise<void> {

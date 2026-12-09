@@ -3,6 +3,7 @@
   // progress bars, tap / hold / keyboard input, and screen-reader text.
   import { onDestroy, onMount } from 'svelte'
   import type { LiveAudio } from '../lib/engine/audio'
+  import { keyAction, Presses } from '../lib/engine/input'
   import { Player, type PlayerState } from '../lib/engine/player'
   import { createStage, type Stage } from '../lib/engine/stage'
   import { loadFonts } from '../lib/look/fonts'
@@ -36,17 +37,22 @@
   let player: Player | null = null
   let ps = $state<PlayerState | null>(null)
   let error = $state('')
-  let holdTimer = 0
-  let holding = false
   let muted = $state(false)
+  /** Set when the screen goes away, so an in-flight start-up stops itself. */
+  let destroyed = false
 
   const prefersReduced =
     typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
   onMount(async () => {
+    // The audio object outlives this screen; show its real mute state.
+    muted = audio?.muted ?? false
     try {
       await loadFonts()
-      stage = await createStage({ canvas })
+      if (destroyed) return
+      const created = await createStage({ canvas })
+      if (destroyed) return created.destroy()
+      stage = created
       player = new Player(stage, {
         stats,
         slides,
@@ -59,6 +65,7 @@
           ps = s
         },
         onCue: (cue) => audio?.play(cue),
+        onSlideStart: () => audio?.cutSfx(),
       })
       player.load(0)
       if (freezeAt !== undefined) {
@@ -77,55 +84,41 @@
   })
 
   onDestroy(() => {
+    destroyed = true
+    presses.cancel()
     void audio?.setPaused(true)
     player?.destroy()
     stage?.destroy()
   })
 
-  function toCanvas(e: PointerEvent) {
-    const r = canvas.getBoundingClientRect()
-    return { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * H }
-  }
+  const presses = new Presses({
+    holdMs: HOLD_MS,
+    onHold: (held) => player?.setHeld(held),
+    onTap: (e) => {
+      // Screen position → canvas coordinates (0–1080, 0–1920).
+      const r = canvas.getBoundingClientRect()
+      player?.tap(((e.clientX - r.left) / r.width) * W, ((e.clientY - r.top) / r.height) * H)
+    },
+  })
 
   function down(e: PointerEvent) {
-    if (e.button !== 0) return
-    void audio?.unlock()
-    holding = false
-    clearTimeout(holdTimer)
-    holdTimer = window.setTimeout(() => {
-      holding = true
-      player?.setHeld(true)
-    }, HOLD_MS)
-  }
-
-  function up(e: PointerEvent) {
-    clearTimeout(holdTimer)
-    if (holding) {
-      holding = false
-      player?.setHeld(false)
-      return
-    }
-    const { x, y } = toCanvas(e)
-    player?.tap(x, y)
-  }
-
-  function cancel() {
-    clearTimeout(holdTimer)
-    if (holding) player?.setHeld(false)
-    holding = false
+    if (e.button === 0) void audio?.unlock()
+    presses.down(e)
   }
 
   function key(e: KeyboardEvent) {
-    if (!player || e.metaKey || e.ctrlKey || e.altKey) return
-    void audio?.unlock()
-    if (e.key === 'ArrowRight' || e.key === ' ') player.next()
-    else if (e.key === 'ArrowLeft') player.prev()
-    else if (e.key === 'Escape') onExit?.()
-    else if (e.key === 'p' || e.key === 'k') player.togglePaused()
-    else if (e.key === 'm') audio?.setMuted((muted = !muted))
-    else if (/^[1-9]$/.test(e.key)) player.choose(Number(e.key) - 1)
-    else return
+    const action = keyAction(e)
+    if (!action) return
     e.preventDefault()
+    // Escape works even if the show never started.
+    if (action.type === 'exit') return onExit?.()
+    if (!player) return
+    void audio?.unlock()
+    if (action.type === 'next') player.next()
+    else if (action.type === 'prev') player.prev()
+    else if (action.type === 'pause') player.togglePaused()
+    else if (action.type === 'mute') audio?.setMuted((muted = !muted))
+    else player.choose(action.index)
   }
 
   const alt = $derived(ps ? ps.slide.altText(stats) : '')
@@ -141,9 +134,9 @@
       height={H}
       aria-hidden="true"
       onpointerdown={down}
-      onpointerup={up}
-      onpointercancel={cancel}
-      onpointerleave={cancel}
+      onpointerup={(e) => presses.up(e)}
+      onpointercancel={() => presses.cancel()}
+      onpointerleave={() => presses.cancel()}
     ></canvas>
 
     {#if ps}
@@ -171,7 +164,12 @@
       {/each}
     </div>
   {/if}
-  {#if error}<p class="error" role="alert">{error}</p>{/if}
+  {#if error}
+    <div class="error" role="alert">
+      <p>{error}</p>
+      {#if onExit}<button onclick={onExit}>Back</button>{/if}
+    </div>
+  {/if}
 </div>
 
 <style>
@@ -229,7 +227,20 @@
   .error {
     position: absolute;
     bottom: 1rem;
+    left: 1rem;
+    right: 1rem;
+    text-align: center;
     color: #ff8a80;
+  }
+  .error button {
+    font: inherit;
+    font-weight: 600;
+    padding: 0.55rem 1.2rem;
+    border-radius: 999px;
+    border: 1px solid #ff8a80;
+    background: transparent;
+    color: #fff;
+    cursor: pointer;
   }
   .sr-only {
     position: absolute;
