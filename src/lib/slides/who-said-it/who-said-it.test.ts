@@ -58,7 +58,7 @@ describe('who-said-it', () => {
     const { inst } = build('live')
     expect(inst.onInput!({ type: 'tap', x: 540, y: 100 })).toBe(false) // a miss: unused, still open
     expect(inst.gate!.isOpen()).toBe(true)
-    expect(inst.onInput!({ type: 'tap', x: 540, y: 1390 })).toBe(true)
+    expect(inst.onInput!({ type: 'tap', x: 540, y: 1450 })).toBe(true)
   })
 
   it('shows one slide per round that has data, and only with text on', () => {
@@ -73,9 +73,9 @@ describe('who-said-it', () => {
 describe('who-said-it taps', () => {
   it('ignores a tap beside the choices while open, and hits the outer edge of a drawn bubble', () => {
     const { inst } = build('live')
-    expect(inst.onInput!({ type: 'tap', x: 100, y: 1190 })).toBe(false) // empty space: unused, still open
+    expect(inst.onInput!({ type: 'tap', x: 100, y: 1260 })).toBe(false) // empty space: unused, still open
     expect(inst.gate!.isOpen()).toBe(true)
-    expect(inst.onInput!({ type: 'tap', x: 540 - 24 - 395, y: 1190 })).toBe(true) // left edge of choice 0
+    expect(inst.onInput!({ type: 'tap', x: 540 - 24 - 395, y: 1260 })).toBe(true) // left edge of choice 0
     expect(inst.gate!.isOpen()).toBe(false)
   })
 })
