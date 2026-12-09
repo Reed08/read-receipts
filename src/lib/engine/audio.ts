@@ -234,6 +234,8 @@ export interface LiveAudioOptions {
  *
  * `paused` is the show's state (paused, held or ended) and always wins:
  * gestures and unmuting never resume sound while the show is paused.
+ * `ctx.state` lags behind pending suspend()/resume() calls, so every change
+ * goes through `sync()`, which works from the wanted state instead.
  */
 export class LiveAudio {
   private ctx: AudioContext | null = null
@@ -243,20 +245,16 @@ export class LiveAudio {
   private music: AudioBufferSourceNode | null = null
   private loop: AudioBuffer | null = null
   private paused = false
+  /** The sync in progress (or the last one); later syncs queue behind it. */
+  private syncing: Promise<void> | null = null
   muted = false
 
   constructor(private o: LiveAudioOptions = {}) {}
 
   /** Call from a user gesture (click, key). Safe to call repeatedly. */
-  async unlock(): Promise<void> {
-    const ctx = this.context()
-    if (!ctx) return
-    if (this.paused) {
-      if (ctx.state === 'running') await ctx.suspend()
-      return
-    }
-    if (ctx.state === 'suspended') await ctx.resume()
-    if (!this.music && !this.muted && (this.o.music ?? true)) await this.startMusic()
+  unlock(): Promise<void> {
+    if (!this.context()) return Promise.resolve()
+    return this.sync()
   }
 
   play(cue: SfxCue): void {
@@ -273,20 +271,30 @@ export class LiveAudio {
     const ctx = this.ctx
     const old = this.sfxBus
     if (!ctx || !old || !this.master) return
+    const FADE = 0.12
     const now = ctx.currentTime
     old.gain.setValueAtTime(old.gain.value, now)
-    old.gain.linearRampToValueAtTime(0, now + 0.12)
-    setTimeout(() => old.disconnect(), 200)
+    old.gain.linearRampToValueAtTime(0, now + FADE)
+    // Disconnect on the audio clock, after the fade has actually played: a
+    // wall-clock timer would fire early while the context is suspended.
+    const timer = ctx.createOscillator()
+    const silent = ctx.createGain()
+    silent.gain.value = 0
+    timer.connect(silent).connect(old)
+    timer.onended = () => {
+      timer.disconnect()
+      silent.disconnect()
+      old.disconnect()
+    }
+    timer.start(now)
+    timer.stop(now + FADE + 0.03)
     this.sfxBus = this.newBus(ctx, this.master)
   }
 
   /** Follow the show: paused, held or ended means silent. */
-  async setPaused(paused: boolean): Promise<void> {
+  setPaused(paused: boolean): Promise<void> {
     this.paused = paused
-    const ctx = this.ctx
-    if (!ctx) return
-    if (paused && ctx.state === 'running') await ctx.suspend()
-    if (!paused && ctx.state === 'suspended') await ctx.resume()
+    return this.sync()
   }
 
   setMuted(muted: boolean): void {
@@ -294,7 +302,7 @@ export class LiveAudio {
     if (muted) {
       this.music?.stop()
       this.music = null
-    } else void this.unlock()
+    } else void this.sync()
   }
 
   async close(): Promise<void> {
@@ -302,6 +310,36 @@ export class LiveAudio {
     this.music = null
     await this.ctx?.close()
     this.ctx = null
+  }
+
+  /**
+   * Bring the context to the wanted state (suspended when paused, else
+   * running), re-checking after each await so back-to-back calls converge on
+   * the latest one, then make sure the music is playing. Starts at once when
+   * idle, so resume() runs inside the user's gesture as WebKit requires.
+   */
+  private sync(): Promise<void> {
+    const run = async () => {
+      const ctx = this.ctx
+      if (!ctx) return
+      // Bounded: a context WebKit has interrupted may never report the state we ask for.
+      for (let i = 0; i < 4; i++) {
+        if (ctx.state === 'closed') return
+        const want = this.paused ? 'suspended' : 'running'
+        if (ctx.state === want) break
+        await (want === 'running' ? ctx.resume() : ctx.suspend())
+      }
+      if (!this.paused && ctx.state === 'running' && !this.music && !this.muted && (this.o.music ?? true)) {
+        await this.startMusic()
+      }
+    }
+    const next: Promise<void> = (this.syncing ? this.syncing.then(run) : run())
+      .catch(() => {}) // sound is optional: a failed resume just stays quiet
+      .finally(() => {
+        if (this.syncing === next) this.syncing = null
+      })
+    this.syncing = next
+    return next
   }
 
   private context(): AudioContext | null {
@@ -330,7 +368,7 @@ export class LiveAudio {
       playMusicLoop(off)
       this.loop = await off.startRendering()
     }
-    if (this.music || this.muted) return
+    if (this.music || this.muted || this.paused) return
     const src = this.ctx.createBufferSource()
     src.buffer = this.loop
     src.loop = true

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { keyAction, Presses, type KeyLike, type PointerLike } from './input'
+import { INTERACTIVE, keyAction, Presses, type KeyLike, type PointerLike } from './input'
 
 const press = (key: string, target: EventTarget | null = null, mods: Partial<KeyLike> = {}): KeyLike => ({
   key,
@@ -33,6 +33,17 @@ describe('keyAction', () => {
     expect(keyAction(press('ArrowRight', element(true)))).toEqual({ type: 'next' })
   })
 
+  it('treats ARIA widgets, editable text and tab stops as controls too', () => {
+    for (const sel of [
+      'summary',
+      '[role="button"]',
+      '[contenteditable]:not([contenteditable="false"])',
+      '[tabindex]:not([tabindex="-1"])',
+    ]) {
+      expect(INTERACTIVE).toContain(sel)
+    }
+  })
+
   it('always allows Escape, and ignores shortcuts with modifiers', () => {
     expect(keyAction(press('Escape', element(true)))).toEqual({ type: 'exit' })
     expect(keyAction(press('ArrowRight', null, { metaKey: true }))).toBeNull()
@@ -44,7 +55,7 @@ describe('Presses', () => {
   beforeEach(() => vi.useFakeTimers())
   afterEach(() => vi.useRealTimers())
 
-  const ptr = (button = 0): PointerLike => ({ button, clientX: 10, clientY: 20 })
+  const ptr = (button = 0, pointerId = 1): PointerLike => ({ button, clientX: 10, clientY: 20, pointerId })
 
   function setup() {
     const events: string[] = []
@@ -83,6 +94,29 @@ describe('Presses', () => {
     p.up(ptr(0)) // a release with no press on the canvas
     vi.advanceTimersByTime(500)
     expect(events).toEqual([])
+  })
+
+  it('follows only the first finger: a second one neither ends a hold nor taps', () => {
+    const { p, events } = setup()
+    p.down(ptr(0, 1)) // finger A holds
+    vi.advanceTimersByTime(250)
+    p.down(ptr(0, 2)) // finger B touches
+    p.up(ptr(0, 2))
+    p.cancel({ pointerId: 2 })
+    expect(events).toEqual(['hold'])
+    p.up(ptr(0, 1)) // finger A lifts: the hold ends, no tap
+    expect(events).toEqual(['hold', 'release'])
+    p.down(ptr(0, 2)) // a fresh press with another finger works again
+    p.up(ptr(0, 2))
+    expect(events).toEqual(['hold', 'release', 'tap'])
+  })
+
+  it('recovers when a release was missed (the same pointer presses again)', () => {
+    const { p, events } = setup()
+    p.down(ptr(0, 1)) // its pointerup never arrives
+    p.down(ptr(0, 1))
+    p.up(ptr(0, 1))
+    expect(events).toEqual(['tap'])
   })
 
   it('cancels without a tap when the pointer leaves', () => {

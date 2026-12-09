@@ -60,6 +60,7 @@
         mode,
         reducedMotion: reducedMotion ?? prefersReduced,
         onState: (s) => {
+          if (destroyed) return
           const silent = s.paused || s.ended
           if (!ps || silent !== (ps.paused || ps.ended)) void audio?.setPaused(silent)
           ps = s
@@ -85,9 +86,11 @@
 
   onDestroy(() => {
     destroyed = true
-    presses.cancel()
+    // Silence first, then stop the player, then drop any hold: releasing a
+    // hold on a live player would report "unpaused" after the screen is gone.
     void audio?.setPaused(true)
     player?.destroy()
+    presses.cancel()
     stage?.destroy()
   })
 
@@ -135,8 +138,8 @@
       aria-hidden="true"
       onpointerdown={down}
       onpointerup={(e) => presses.up(e)}
-      onpointercancel={() => presses.cancel()}
-      onpointerleave={() => presses.cancel()}
+      onpointercancel={(e) => presses.cancel(e)}
+      onpointerleave={(e) => presses.cancel(e)}
     ></canvas>
 
     {#if ps}

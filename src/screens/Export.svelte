@@ -49,7 +49,10 @@
         if (preview) URL.revokeObjectURL(preview)
         preview = URL.createObjectURL(blob)
       })
-      .catch((e) => (error = `Couldn't draw the preview: ${String(e)}`))
+      .catch((e) => {
+        // A superseded or abandoned preview mustn't overwrite the current message.
+        if (token === previewToken) error = `Couldn't draw the preview: ${String(e)}`
+      })
   })
 
   onDestroy(() => {

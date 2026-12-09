@@ -17,7 +17,25 @@ export interface KeyLike {
   target: EventTarget | null
 }
 
-const INTERACTIVE = 'button, a[href], input, select, textarea, [contenteditable="true"]'
+/** Focusable things that handle their own keys: controls, ARIA widgets, editable text, tab stops. */
+export const INTERACTIVE = [
+  'button',
+  'a[href]',
+  'input',
+  'select',
+  'textarea',
+  'summary',
+  '[contenteditable]:not([contenteditable="false"])',
+  '[role="button"]',
+  '[role="link"]',
+  '[role="checkbox"]',
+  '[role="radio"]',
+  '[role="switch"]',
+  '[role="tab"]',
+  '[role="menuitem"]',
+  '[role="option"]',
+  '[tabindex]:not([tabindex="-1"])',
+].join(', ')
 
 /** Is the event's target a control that handles its own keys (a focused button, a field)? */
 function isInteractive(target: EventTarget | null): boolean {
@@ -54,14 +72,18 @@ export interface PointerLike {
   button: number
   clientX: number
   clientY: number
+  pointerId: number
 }
 
 /**
  * Tap vs hold for the primary button. A release only counts if a primary
- * press started on the canvas, so right/middle clicks never navigate.
+ * press started on the canvas, so right/middle clicks never navigate. Only
+ * the first pointer down is followed: a second finger can't end a hold or
+ * turn its release into a tap.
  */
 export class Presses {
   private pressed = false
+  private pointerId = -1
   private holding = false
   private timer = 0
   private setTimer: (fn: () => void, ms: number) => number
@@ -74,8 +96,11 @@ export class Presses {
 
   down(e: PointerLike): void {
     if (e.button !== 0) return
+    if (this.pressed && e.pointerId !== this.pointerId) return // a second finger
+    // The same pointer pressing again means we missed its release: start over.
     this.cancel()
     this.pressed = true
+    this.pointerId = e.pointerId
     this.timer = this.setTimer(() => {
       this.holding = true
       this.o.onHold(true)
@@ -83,14 +108,18 @@ export class Presses {
   }
 
   up(e: PointerLike): void {
-    if (e.button !== 0 || !this.pressed) return
+    if (e.button !== 0 || !this.pressed || e.pointerId !== this.pointerId) return
     const wasHolding = this.holding
     this.cancel()
     if (!wasHolding) this.o.onTap(e)
   }
 
-  /** Pointer left or was cancelled: end any hold, no tap. */
-  cancel(): void {
+  /**
+   * The followed pointer left or was cancelled (or, with no argument, the
+   * screen is going away): end any hold, no tap.
+   */
+  cancel(e?: Pick<PointerLike, 'pointerId'>): void {
+    if (e && e.pointerId !== this.pointerId) return
     this.clearTimer(this.timer)
     if (this.holding) this.o.onHold(false)
     this.holding = false
