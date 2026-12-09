@@ -7,7 +7,8 @@ use std::sync::OnceLock;
 use std::time::{Instant, SystemTime};
 
 use chrono::{DateTime, Timelike, Utc};
-use receipts_core::contacts::{ContactsProvider, FakeContacts, NoContacts};
+use imessage_database::rusqlite::{Connection, params};
+use receipts_core::contacts::{ContactCard, ContactsProvider, FakeContacts, NoContacts};
 use receipts_core::stats::{ArchetypeId, LaughKind, StatsOptions, WrappedStats};
 use receipts_core::{RunContext, compute_stats, source};
 use synth_db::Expected;
@@ -81,6 +82,9 @@ fn planted_facts() {
     assert_eq!(s.totals.sent, e.sent);
     assert_eq!(s.totals.received, e.received);
     assert_eq!(s.people.len() as u32, e.people_count);
+    assert_eq!(s.totals.people, e.people_texted);
+    // Drew only lurks: in the people table, but not someone I texted.
+    assert_eq!(e.people_texted, e.people_count - 1);
     for key in &e.excluded_keys {
         assert!(
             s.people.iter().all(|p| &p.key != key),
@@ -285,6 +289,106 @@ fn excluded_people_disappear() {
         e.sent + e.received
     );
     assert_eq!(s.top_people.unwrap().ranked.len(), 5);
+    assert_eq!(s.totals.people, e.people_texted - 1);
+
+    // Someone I only know from a group chat is counted, and can be left out.
+    let nico_key = full.people[id(&full, &e.group_only_name) as usize]
+        .key
+        .clone();
+    let s = run_with(&options(false, vec![nico_key]), &contacts());
+    assert_eq!(s.totals.people, e.people_texted - 1);
+}
+
+const MY_NUMBER: &str = "+12015550190";
+const MY_EMAIL: &str = "me@example.com";
+
+/// A copy of the fixture with one more 1:1: me texting `handle`. Like a real
+/// chat with yourself, each note is there twice, as sent and as received.
+fn db_with_self_chat(file: &str, handle: &str) -> (PathBuf, Connection) {
+    let path = fixture().dir.join(file);
+    std::fs::copy(db(), &path).unwrap();
+    let conn = Connection::open(&path).unwrap();
+    conn.execute(
+        "INSERT INTO handle (id, service) VALUES (?1, 'iMessage')",
+        [handle],
+    )
+    .unwrap();
+    let handle_id = conn.last_insert_rowid();
+    conn.execute(
+        "INSERT INTO chat (guid, style, chat_identifier, service_name)
+         VALUES (?1, 45, ?2, 'iMessage')",
+        params![format!("iMessage;-;{handle}"), handle],
+    )
+    .unwrap();
+    let chat_id = conn.last_insert_rowid();
+    conn.execute(
+        "INSERT INTO chat_handle_join (chat_id, handle_id) VALUES (?1, ?2)",
+        params![chat_id, handle_id],
+    )
+    .unwrap();
+    let date = source::raw_timestamp("2026-05-05T16:00:00Z".parse().unwrap());
+    for from_me in [true, false] {
+        conn.execute(
+            "INSERT INTO message (guid, text, handle_id, date, is_from_me)
+             VALUES (?1, 'buy oat milk', ?2, ?3, ?4)",
+            params![format!("self-{from_me}"), handle_id, date, from_me],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO chat_message_join (chat_id, message_id, message_date)
+             VALUES (?1, ?2, ?3)",
+            params![chat_id, conn.last_insert_rowid(), date],
+        )
+        .unwrap();
+    }
+    (path, conn)
+}
+
+fn stats_of(path: &Path, contacts: &dyn ContactsProvider) -> WrappedStats {
+    let run = RunContext {
+        region: Some(&fixture().expected.region),
+        now: now(),
+        demo: true,
+    };
+    compute_stats(path, &options(true, vec![]), contacts, &run, &mut |_| {}).unwrap()
+}
+
+#[test]
+fn a_chat_with_myself_is_ignored() {
+    let without = run(true);
+
+    // My number is on the messages themselves.
+    let (path, conn) = db_with_self_chat("self-caller-id.db", MY_NUMBER);
+    // Control: with nothing saying the number is mine, it's someone else.
+    let s = stats_of(&path, &contacts());
+    assert_eq!(s.totals.people, without.totals.people + 1);
+    assert_eq!(s.totals.sent, without.totals.sent + 1);
+    assert_eq!(s.totals.received, without.totals.received + 1);
+    conn.execute("UPDATE message SET destination_caller_id = ?1", [MY_NUMBER])
+        .unwrap();
+    assert!(stats_of(&path, &contacts()) == without);
+
+    // Only the chat's account says so.
+    let (path, conn) = db_with_self_chat("self-account.db", MY_EMAIL);
+    conn.execute(
+        "UPDATE chat SET account_login = ?1",
+        [format!("E:{MY_EMAIL}")],
+    )
+    .unwrap();
+    assert!(stats_of(&path, &contacts()) == without);
+
+    // I text my email, the database knows my number, my card links the two.
+    let (path, conn) = db_with_self_chat("self-card.db", MY_EMAIL);
+    conn.execute("UPDATE message SET destination_caller_id = ?1", [MY_NUMBER])
+        .unwrap();
+    let mut cards = contacts().load().unwrap();
+    cards.push(ContactCard {
+        given_name: Some("Robin".into()),
+        phones: vec!["(201) 555-0190".into()],
+        emails: vec![MY_EMAIL.into()],
+        ..Default::default()
+    });
+    assert!(stats_of(&path, &FakeContacts::new(cards)) == without);
 }
 
 #[test]

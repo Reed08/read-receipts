@@ -80,6 +80,7 @@ const KAI: usize = 13;
 const NOOR: usize = 14;
 const ELI: usize = 15;
 const LEO: usize = 17;
+const NICO: usize = 25;
 
 fn cast() -> Vec<Persona> {
     let p = |given, family, pattern, runs, reply_median, hours, tap_rate| Persona {
@@ -313,6 +314,8 @@ fn cast() -> Vec<Persona> {
             (12, 19),
             0.07,
         ),
+        // Only ever in a group chat with me.
+        p("Nico", "Vega", Pattern::None, (2, 3), 600.0, (12, 18), 0.0),
     ];
     // Planted personalities.
     v[JAMIE].starter = Starter::Them(0.85);
@@ -1383,6 +1386,20 @@ impl Story {
         }
     }
 
+    /// A group message with set text: no random draws, no tapbacks.
+    fn group_message_fixed(
+        &mut self,
+        g: usize,
+        t: DateTime<Utc>,
+        sender: Option<usize>,
+        text: &str,
+    ) {
+        let handle = sender.map_or(0, |p| self.primary[p]);
+        let body = self.text_body(text.to_owned());
+        self.push(t, self.groups[g], handle, sender.is_none(), body);
+        self.count(t, sender.is_none(), sender, Some(g));
+    }
+
     // ---------------------------------------------------------------- noise
 
     fn noise(&mut self) {
@@ -1436,6 +1453,29 @@ impl Story {
             let t = self.at(YEAR, 1 + i % 12, 9, 15, i);
             let b = self.text_body("You have won a prize click here".into());
             self.push(t, spam_chat, spam, false, b);
+        }
+
+        // Nico has no 1:1 chat but we both talk in a small group, so they are
+        // someone I texted. Drew is in it too and never says anything.
+        let members = vec![self.primary[NICO], self.primary[DREW]];
+        let climbing = self.add_chat("chat100004", "iMessage", Some("Climbing"), members);
+        let group = self.groups.len();
+        self.groups.push(climbing);
+        self.group_members.push(vec![NICO, DREW]);
+        for i in 0..3u32 {
+            let t = self.at(YEAR, 4 + i, 14, 17, 0);
+            self.group_message_fixed(group, t, None, "who's climbing today");
+            self.group_message_fixed(group, t + Duration::minutes(3), Some(NICO), "me");
+        }
+
+        // A group of strangers I never spoke in: nobody in it counts.
+        let a = self.add_handle("+12015550150", "SMS");
+        let b = self.add_handle("+12015550151", "SMS");
+        let strangers = self.add_chat("chat100005", "SMS", None, vec![a, b]);
+        for i in 0..8u32 {
+            let t = self.at(YEAR, 1 + i, 17, 13, 0);
+            let body = self.text_body("limited time offer for you all".into());
+            self.push(t, strangers, if i % 2 == 0 { a } else { b }, false, body);
         }
 
         // Rows that never count: empty bodies and kept audio messages.
@@ -1525,6 +1565,18 @@ impl Story {
                 people.extend(members.iter().copied());
             }
         }
+
+        // People I texted: every 1:1, plus whoever spoke in a group I spoke in.
+        let spoke_in: BTreeSet<usize> = counted
+            .iter()
+            .filter(|c| c.from_me)
+            .filter_map(|c| c.group)
+            .collect();
+        let texted: BTreeSet<usize> = counted
+            .iter()
+            .filter(|c| c.group.is_none_or(|g| spoke_in.contains(&g)))
+            .filter_map(|c| c.persona)
+            .collect();
 
         // Busiest day.
         let mut by_day: BTreeMap<NaiveDate, u32> = BTreeMap::new();
@@ -1652,11 +1704,15 @@ impl Story {
             sent,
             received,
             people_count: people.len() as u32,
+            people_texted: texted.len() as u32,
+            group_only_name: self.name(NICO),
             excluded_keys: vec![
                 "262966".into(),
                 "urn:biz:3f2a9c1e-fake-airline".into(),
                 "no-reply@shop.example.com".into(),
                 "+12015550199".into(),
+                "+12015550150".into(),
+                "+12015550151".into(),
             ],
             merged: MergedFact {
                 display_name: self.name(JORDAN),

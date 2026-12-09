@@ -17,6 +17,15 @@ export function perDayLine(perDay: number): string {
   return perDay >= 1.5 ? `That's about ${fmt(perDay)} a day.` : `That's about ${fmt(perDay * 7)} a week.`
 }
 
+/** The closing line: how many people the year was with, and on how many days. */
+export function peopleLine(people: number, activeDays: number, days: number): string {
+  const everyDay = activeDays >= days
+  const when = everyDay ? 'every single day' : `on ${fmt(activeDays)} different days`
+  // Nobody to count: a year of messages into group chats that never answered.
+  if (people === 0) return `You texted ${when}.`
+  return `With ${fmt(people)} ${people === 1 ? 'person' : 'people'}, ${when}.`
+}
+
 export function buildYearInTexts(ctx: SlideContext): SlideInstance {
   const { totals, meta } = ctx.stats
   const total = totals.sent + totals.received
@@ -82,10 +91,7 @@ export function buildYearInTexts(ctx: SlideContext): SlideInstance {
     perDay.position.set(CX, 1560)
     k.add(perDay)
     popIn(tl, perDay, { at: barAt + 1.2 * s, from: 0.7, dur: 0.6 })
-    const active = body(
-      totals.activeDays >= days ? 'You texted every single day.' : `You texted on ${fmt(totals.activeDays)} different days.`,
-      { size: 38, color: k.theme.muted, wrap: 860 },
-    )
+    const active = body(peopleLine(totals.people, totals.activeDays, days), { size: 38, color: k.theme.muted, wrap: 860 })
     active.position.set(CX, 1660)
     k.add(active)
     riseIn(tl, active, { at: barAt + 1.6 * s })

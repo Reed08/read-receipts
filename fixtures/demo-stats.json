@@ -229,12 +229,21 @@
     },
     {
       "id": 24,
+      "key": "+12015550125",
+      "displayName": "Nico Vega",
+      "firstName": "Nico",
+      "initials": "NV",
+      "matchedContact": true,
+      "colorIndex": 0
+    },
+    {
+      "id": 25,
       "key": "+12015550109",
       "displayName": "Drew Kim",
       "firstName": "Drew",
       "initials": "DK",
       "matchedContact": true,
-      "colorIndex": 0
+      "colorIndex": 1
     }
   ],
   "groups": [
@@ -245,7 +254,7 @@
         2,
         3,
         5,
-        24
+        25
       ]
     },
     {
@@ -264,25 +273,34 @@
         11,
         7
       ]
+    },
+    {
+      "id": 3,
+      "name": "Climbing",
+      "memberIds": [
+        25,
+        24
+      ]
     }
   ],
   "totals": {
-    "sent": 14732,
-    "received": 16209,
-    "words": 46200,
-    "chars": 217788,
+    "sent": 14735,
+    "received": 16212,
+    "words": 46209,
+    "chars": 217848,
     "perDay": 84.8,
-    "activeDays": 365
+    "activeDays": 365,
+    "people": 25
   },
   "typing": {
-    "wordsSent": 46200,
+    "wordsSent": 46209,
     "novels": 1.8,
     "novelRef": {
       "title": "Alice's Adventures in Wonderland",
       "author": "Lewis Carroll",
       "words": 26000
     },
-    "typingMinutes": 1283
+    "typingMinutes": 1284
   },
   "busiestDay": {
     "date": "2026-07-04",
@@ -392,7 +410,7 @@
       78,
       63,
       86,
-      116,
+      118,
       122,
       79,
       76,
@@ -422,7 +440,7 @@
       79,
       77,
       109,
-      37,
+      39,
       119,
       80,
       101,
@@ -453,7 +471,7 @@
       68,
       92,
       83,
-      127,
+      129,
       100,
       107,
       86,
@@ -1142,7 +1160,7 @@
       "count": 947
     },
     "quietest": {
-      "personId": 24,
+      "personId": 25,
       "count": 0
     },
     "meRank": 2,

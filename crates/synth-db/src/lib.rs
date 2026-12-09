@@ -84,6 +84,10 @@ pub struct Expected {
     pub sent: u32,
     pub received: u32,
     pub people_count: u32,
+    /// Distinct people with a 1:1 message, or who spoke in a group I spoke in.
+    pub people_texted: u32,
+    /// Texted only in a group (no 1:1 chat).
+    pub group_only_name: String,
     /// Handles that must never become people.
     pub excluded_keys: Vec<String>,
     pub merged: MergedFact,

@@ -98,6 +98,9 @@ pub struct Totals {
     pub per_day: f64,
     /// Days with at least one message.
     pub active_days: u32,
+    /// Distinct people I texted with: anyone in a 1:1 chat with a message
+    /// either way, plus anyone who spoke in a group where I spoke too.
+    pub people: u32,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]

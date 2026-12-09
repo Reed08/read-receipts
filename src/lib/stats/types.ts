@@ -57,7 +57,12 @@ perDay: number,
 /**
  * Days with at least one message.
  */
-activeDays: number, };
+activeDays: number, 
+/**
+ * Distinct people I texted with: anyone in a 1:1 chat with a message
+ * either way, plus anyone who spoke in a group where I spoke too.
+ */
+people: number, };
 
 export type Typing = { wordsSent: number, 
 /**
