@@ -16,7 +16,8 @@ This file is the single source of truth: a fresh session should be able to conti
 | 5. Onboarding, privacy options, release polish | ✅ done (2026-12-09, merged to `main`). Two code reviews fixed; the user's security audit passed; the by-ear music and app checks done. CI green on `main` |
 | 6. Custom export (presets + pick slides) | ✅ done (2026-12-09, merged to `main`). Reviewed and findings fixed; the user approved the Export screen and played the full-show and custom exports |
 | 7. People count ("texted N people") | ✅ done (2026-12-09, merged to `main`). Reviewed and findings fixed; self-chats are ignored; the user approved the two slides |
-| Release v0.1.0 | ⬜ next. Real-data smoke test **passed** (2026-12-09, nothing failed). Left: the signing decision and an `rc` dry run (§10). Recommended for any release fixes: **Sonnet, medium effort** |
+| 8. Project website (`readreceipts.reed920.xyz`) | ⬜ next (§8 M8). Recommended: **Sonnet, high effort**, with a look checkpoint |
+| Release v0.1.0 | ⬜ after M8. Real-data smoke test **passed** (2026-12-09). **Unsigned** for v0.1.0 (decided 2026-12-09; sign later). Left: the `rc` dry run (§10). Any release fixes: **Sonnet, medium effort** |
 
 ### Decisions
 - ~~D1: Name~~ **Decided 2026-12-08: "Read Receipts".** "iMessage" (Apple) and "Wrapped" (Spotify) are trademarks, so neither goes in the product name. They may appear only as plain description, e.g. "your year in iMessages", plus a non-affiliation disclaimer in the README. Use these identifiers everywhere:
@@ -341,6 +342,64 @@ The same filters as everything else apply: businesses, short codes and spam chat
 **Tests:** Rust unit tests for each rule above with hand-built `NormMsg`s, the planted fact, a TS test for the tile order and the singular/plural line, and the existing determinism tests for both slides. Re-check both slides at their last frame in headless WebKit (`?slide=year-in-texts&t=…`, `?slide=summary&t=…`): the line and tile must fit at 1080×1920 with a large count (e.g. 1,284).
 **Done when:** `pnpm verify` is green, the planted facts pass, and the user approves the two slides.
 
+### M8: Project website (GitHub Pages, `https://readreceipts.reed920.xyz`)
+**Goal:** the place people land from a shared video. A **lay audience** must be able to understand what it is, try it, download it, install it and get through the permissions **without ever seeing GitHub**. A separate technical page serves people who want the details.
+**Decisions (user, 2026-12-09):** v0.1.0 is **unsigned** (the site explains "Open Anyway"; switching to signed later is one setting); a **playable demo** in the browser; the custom domain **`readreceipts.reed920.xyz`** (DNS on Cloudflare); built by Sonnet from this plan.
+
+**Stack and layout:** `site/` in this repo. Vite multi-page, sharing the app's toolchain (no new framework):
+- `site/index.html`: the lay page, as plain semantic HTML + CSS, so it reads fine with JS off and loads fast. Small TS sprinkles only: Mac detection, copy-link/share, FAQ anchors.
+- `site/demo/index.html`: the playable demo, a Svelte entry that mounts the app's own `Show` with `demoStats()`, so the slides are the real ones.
+- `site/tech/index.html`: the technical page (plain HTML).
+- Scripts: `pnpm dev:site`, `pnpm build:site` (→ `site/dist`). Add `pnpm build:site` to `pnpm verify`. Add the commands to CLAUDE.md.
+
+**Look:** the app's style, not a generic landing page. Generate CSS custom properties from `src/lib/look/tokens.ts` at build time (a tiny script or Vite plugin; no hand-copied hex values), and use the bundled Bricolage Grotesque + Inter from `src/assets/fonts/`. Huge type, bold per-section colours from the slide themes, chat-bubble motifs, a little motion (CSS only, off under `prefers-reduced-motion`). Phone-first and responsive: many visitors arrive on a phone from a shared video. WCAG AA contrast, keyboard friendly, real `<button>`s and links. An original identity: no Apple UI imitation and no Spotify-like branding; the non-affiliation line is in the footer.
+
+**Lay page (`/`): sections in order** (plain words, short sentences, ~grade 7 reading level, the app's playful tone):
+1. **Hero:** name, tagline ("Your year in texts, wrapped up."), one line on what it does, the demo video (autoplay muted, loop, `playsinline`, poster), **Download for Mac** and **Try the demo**.
+2. **What you get:** 4–6 slide stills (from demo data) with one-line captions.
+3. **Private by design:** "Nothing leaves your Mac." Three plain promises (no internet, no account, read-only) and "this website has no analytics or cookies either".
+4. **Install in 3 steps** (the main event): numbered steps with simple drawn illustrations (SVG; simplified, not pixel copies of macOS). (1) Download and open the file, drag Read Receipts to Applications. (2) **First open (unsigned):** double-click, see the warning, click Done; then System Settings → Privacy & Security → scroll down → **Open Anyway** → confirm. Explain kindly why ("we haven't paid Apple to sign it yet; the app is open source"). (3) The app asks for **Full Disk Access** (why: that's where Messages keeps its history; it's read only) and, optionally, Contacts (for names; say no and it still works). The unsigned step lives in one block switched by one build constant (`SIGNED = false`), so going signed later removes it.
+5. **Sharing:** video, image, hide names, words off by default.
+6. **FAQ** (`<details>`, deep-linkable): Is it safe? Does it upload my messages? Why Full Disk Access? Why Contacts, and what if I say no? Will it change or delete anything? Why the "Apple could not verify" warning? Is it free? Does it work on my Mac (macOS 14 Sonoma or newer; Apple silicon and Intel)? I don't have a Mac / I'm on my phone. My iPhone texts aren't showing (turn on Messages in iCloud on the Mac and let it sync). Why are some slides missing? How do I hide names? How long does it take? Are the numbers exact (typing time is an estimate)? How do I uninstall and remove its permissions? Is it made by Apple or Spotify (no)? Who made it, and where do I report a problem?
+7. **Footer:** version, links to the technical page, GitHub, license (GPL-3.0), non-affiliation notice.
+**Download button:** a direct file link, `https://github.com/Reed08/read-receipts/releases/latest/download/Read-Receipts.dmg` (the browser just downloads; no GitHub page). Show "Version X · NN MB · macOS 14+" from build-time data (below). On non-Macs (UA/platform check, never blocking): "Read Receipts runs on Macs", with **Copy link** / **Share** (`navigator.share`) so phone visitors can send it to their Mac. Before the first release exists, the button reads "Coming soon" (build-time flag).
+
+**Demo page (`/demo/`):** the real show on demo data, full-viewport 9:16 stage, with a short "Tap or use the arrow keys · hold to pause" hint, sound behind a tap (autoplay rules), and a clear "This is fake data, made up for the demo" label. The demo must not import anything Tauri-only: check that `Show` and its imports run without `@tauri-apps/api` (stub or split if needed). The video export is **out of scope** on the site (Firefox lacks an AAC encoder, and it's a download-the-app feature). End card: Download for Mac. Test it in Safari, Chrome and Firefox, desktop and phone sizes. A slow or old device gets a clear message instead of a blank canvas (WebGL check).
+
+**Technical page (`/tech/`):** how it works (diagram: chat.db → Rust engine → one stats object → slides; Tauri, Svelte, PixiJS, WebCodecs + Mediabunny); the privacy guarantees and **how each is enforced** (read-only open, CSP with no remote hosts, no network plugins, no logs with content, text only when opted in, the dev-build real-data guard) and how to verify them yourself (build from source, watch with a network monitor); how the stats are defined (from §3: what counts as a message, conversations, reply time, double texts, people merging, the people count, time zones); bypassing Gatekeeper from the terminal (`xattr -dr com.apple.quarantine "/Applications/Read Receipts.app"`) and the SHA-256 checksum; build from source (link README); uninstall fully (delete the app; `tccutil reset SystemPolicyAllFiles io.github.reed08.readreceipts` and `tccutil reset AddressBook io.github.reed08.readreceipts`); contributing, license, credits (fonts OFL, imessage-database GPL); honest note that GitHub Pages (GitHub's servers) sees visitors' IP addresses like any web host, and that the site itself adds no tracking.
+
+**Assets:** `site/public/demo.mp4` (the demo highlight, H.264 1080×1920, ≤ 8 MB, plus a poster JPG) and slide stills, generated from demo data with the existing headless-WebKit approach (scratchpad scripts, not a dependency); add a `pnpm site:assets` script or document the steps in `site/README.md` so they can be regenerated. An Open Graph image (1200×630) and favicon from `assets/icon.svg`. No real data ever.
+
+**Site privacy rules:** no analytics, cookies, third-party scripts, fonts or embeds; no runtime network requests at all (the only off-site things are plain links and the download link). CI's URL grep runs on `site/dist` too, with GitHub links allowed. A CSP `<meta>` (`default-src 'self'`, `media-src 'self'`, `img-src 'self' data:`), checked against the demo (Pixi needs the `unsafe-eval` import the app uses; see the Decision log).
+
+**Release workflow changes** (`.github/workflows/release.yml`):
+- Also upload the DMG under a **fixed name** `Read-Receipts.dmg` (copy, then `gh release upload`) so the "latest" link never changes.
+- Publish a `SHA256SUMS.txt`.
+- Tags containing `-rc` are marked **prerelease**: `/releases/latest` skips prereleases and drafts, so the site's button only points at real releases.
+
+**Pages deploy** (`.github/workflows/pages.yml`): on pushes to `main` touching `site/**`, `src/**` or the lockfile, on `release: published`, and on `workflow_dispatch`. Steps: install → read the latest published release (version, DMG size) with `gh release view` (none → "Coming soon") → `pnpm build:site` → `actions/upload-pages-artifact` → `actions/deploy-pages`. Permissions `pages: write`, `id-token: write`. (Custom-workflow Pages ignores a `CNAME` file; the domain is set in repo settings.)
+
+**User steps (Claude can't do these; list them in §10 when done):**
+1. Repo → Settings → Pages → Source: **GitHub Actions**.
+2. Cloudflare DNS for `reed920.xyz`: add `CNAME` `readreceipts` → `reed08.github.io`, **Proxy status: DNS only** (grey cloud), so GitHub can issue the HTTPS certificate.
+3. GitHub → your profile Settings → Pages → **Add a verified domain** `reed920.xyz`, then add the TXT record it shows in Cloudflare (prevents domain takeover).
+4. Repo → Settings → Pages → Custom domain `readreceipts.reed920.xyz` → wait for the check → tick **Enforce HTTPS**.
+5. Repo → About → Website: `https://readreceipts.reed920.xyz`. README gets a link at the top (M8 does that).
+
+**Steps:**
+1. Scaffolding, scripts and the token-to-CSS generation.
+2. The hero, "What you get" and the install section at phone and desktop sizes.
+3. **Look checkpoint: stop and show the user** screenshots (phone + desktop).
+4. The rest of the lay page and the FAQ.
+5. The demo page.
+6. The technical page.
+7. Assets.
+8. The release and Pages workflows.
+9. Copy pass (plain words; check every claim against the code and §6).
+10. `pnpm verify`.
+**Tests/checks:** `pnpm build:site` in verify; a link check over `site/dist` (internal links and anchors resolve); the URL grep; the demo mounts without Tauri (a vitest or headless-WebKit smoke check); headless screenshots at 390×844 and 1440×900 in WebKit and Chromium; Lighthouse-style basics by hand (no layout shift from fonts: preload + `font-display: swap` with metric-matched fallback).
+**Done when:** `pnpm verify` is green, the user approves the look, the site builds in CI, and (after the user's steps) `https://readreceipts.reed920.xyz` serves it over HTTPS with the button showing "Coming soon" until v0.1.0 is published.
+
 ---
 
 ## 9. Decision log
@@ -417,15 +476,18 @@ The same filters as everything else apply: businesses, short codes and spam chat
 | 2026-12-09 | **M7 review (3 findings) fixed:** texting yourself no longer adds a person; the Summary card drops the People tile at 0; the debug screen's other count is "People in table". |
 | 2026-12-09 | **Self-chats are dropped at load** (the user asked): my own handles are removed from the handle→person map, so they're in no stat, ranking or total. Not yet checked on real data: in the release install test, confirm nobody is missing and no "you" appears. |
 | 2026-12-09 | M6 added: custom export (Highlight / Full show / Custom pick, image slide choice) after the real-data smoke test and before v0.1.0. It's cheap because every slide already has a video mode and the score fits any length. No other aspect ratios or reordering. |
+| 2026-12-09 | v0.1.0 ships **unsigned** (sign later). The website explains "Open Anyway"; one build constant removes that step once signed. |
+| 2026-12-09 | M8 website: `site/` (Vite multi-page; plain HTML for content pages, the app's real `Show` for the demo), GitHub Pages via Actions, custom domain `readreceipts.reed920.xyz` (Cloudflare DNS, DNS-only CNAME). Download via the fixed-name latest-release asset so lay users never see GitHub. No analytics or third-party requests on the site either. |
 
 ## 10. Next steps
-**State (2026-12-09):** M1–M7 merged to `main`. The real-data smoke test passed with nothing failing (before M7). The user ran a security audit on M5 (passed). No `ultra` review: decided against it on cost. **`main` has unpushed commits**: push before the release steps so CI runs on M6 and M7.
+**State (2026-12-09):** M1–M7 merged to `main` and pushed. The real-data smoke test passed (before M7). The user ran a security audit on M5 (passed). No `ultra` review (cost). v0.1.0 will be unsigned.
 
-1. **Release v0.1.0** (any fixes it turns up: **Sonnet, medium effort**):
-   - Decide signed or unsigned. Signing needs an Apple Developer ID ($99/yr) and the secrets listed at the top of `.github/workflows/release.yml`. Unsigned works, but every user goes through the README's "Open Anyway" steps.
-   - Push `main`, then the dry run: push tag `v0.1.0-rc.1`. The release workflow (never run yet) builds a universal DMG into a draft release.
-   - Install that DMG on another Mac or a fresh macOS user account; walk through first launch, Full Disk Access, Contacts and an export, and check the new people count looks right, you don't appear as a person, and nobody you expect is missing.
-   - Tag `v0.1.0` and publish the draft release (add release notes and the demo GIF). Delete the `rc` draft and tag.
+1. **M8: Project website** (§8) in a new **Sonnet, high effort** thread: "Read CLAUDE.md and PLAN.md, then do milestone 8." It stops at the look checkpoint for the user. Then `/code-review medium` in a new thread (the workflows and the download link matter most).
+2. **User: the M8 GitHub Pages and Cloudflare steps** (listed in §8 M8), then check `https://readreceipts.reed920.xyz` loads over HTTPS with "Coming soon".
+3. **Release v0.1.0** (any fixes it turns up: **Sonnet, medium effort**):
+   - Dry run: push tag `v0.1.0-rc.1` (marked prerelease). Check the draft has the versioned DMG, `Read-Receipts.dmg` and `SHA256SUMS.txt`.
+   - Install that DMG on another Mac or a fresh macOS user account, **following only the website's install steps** (that tests both). Walk through first launch, Open Anyway, Full Disk Access, Contacts and an export; check the people count looks right, you don't appear as a person, and nobody you expect is missing.
+   - Tag `v0.1.0` and publish the release (notes, the demo GIF, a link to the website). Publishing redeploys the site, so the button switches from "Coming soon" to the download; click it once to confirm. Delete the `rc` draft and tag.
 
 On a fresh clone or another machine: `pnpm install && pnpm synth` first (the fixtures are gitignored except `demo-stats.json`; tests generate their own copy, but `pnpm tauri dev` reads `fixtures/synthetic.db`).
 
@@ -451,6 +513,7 @@ On a fresh clone or another machine: `pnpm install && pnpm synth` first (the fix
 | M5 (onboarding, docs, CI, release) | Sonnet, medium |
 | M6 (custom export) | Sonnet, medium |
 | M7 (people count) | Sonnet, medium |
+| M8 (website) | Sonnet, high (look checkpoint with the user) |
 | Fixes from the smoke test | Sonnet, medium (Opus, high if stuck) |
 | Stuck: the same fix failed twice | Opus, high: diagnose, update PLAN.md, hand back |
 | Change of direction (cut slides, new look) | Opus, medium, in a planning thread, not mid-build |
