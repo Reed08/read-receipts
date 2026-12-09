@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { openFdaSettings, relaunch } from '../lib/api'
+  import { openPrivacySettings, relaunch } from '../lib/api'
   import type { FriendlyError } from '../lib/flow/errors'
 
   interface Props {
@@ -26,7 +26,7 @@
   <p role="alert">{error.body}</p>
   <div class="row">
     {#if error.kind === 'permission'}
-      <button class="btn" onclick={() => attempt(openFdaSettings)}>Open System Settings</button>
+      <button class="btn" onclick={() => attempt(() => openPrivacySettings('fullDiskAccess'))}>Open System Settings</button>
       <button class="btn secondary" onclick={() => attempt(relaunch)}>Relaunch</button>
     {:else if error.kind !== 'unsupported' && error.kind !== 'missing'}
       <button class="btn" onclick={onRetry}>Try again</button>

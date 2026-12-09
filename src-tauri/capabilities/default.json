@@ -10,7 +10,7 @@
     "allow-available-years",
     "allow-compute-stats",
     "allow-save-file",
-    "allow-open-fda-settings",
+    "allow-open-privacy-settings",
     "allow-relaunch",
     "allow-log-smoke"
   ]

@@ -1,7 +1,7 @@
 <script lang="ts">
   // Step 2 (optional): Contacts, so people show up as names, not numbers.
   import { onMount } from 'svelte'
-  import { accessStatus, requestContacts } from '../lib/api'
+  import { accessStatus, openPrivacySettings, relaunch, requestContacts } from '../lib/api'
   import type { ContactsStatus } from '../lib/stats/types'
 
   interface Props {
@@ -10,23 +10,34 @@
   }
   let { onNext, onBack }: Props = $props()
 
-  let status = $state<ContactsStatus | null>(null)
+  /** `unknown`: we couldn't find out (not the same as the user saying no). */
+  let status = $state<ContactsStatus | 'unknown' | null>(null)
   let asking = $state(false)
+  let openError = $state(false)
 
   onMount(async () => {
     try {
       status = (await accessStatus()).contacts
     } catch {
-      status = 'denied'
+      status = 'unknown'
     }
   })
+
+  async function openSettings() {
+    openError = false
+    try {
+      await openPrivacySettings('contacts')
+    } catch {
+      openError = true
+    }
+  }
 
   async function allow() {
     asking = true
     try {
       status = await requestContacts()
     } catch {
-      status = 'denied'
+      status = 'unknown'
     } finally {
       asking = false
     }
@@ -43,8 +54,17 @@
     <div class="card" role="status"><strong>Contacts connected.</strong></div>
   {:else if status === 'denied'}
     <div class="card" role="status">
-      Contacts access is off, so people will show as numbers. You can rename your top few on a later step, or turn it on
-      in System Settings → Privacy &amp; Security → Contacts and relaunch.
+      Contacts access is off, so people will show as numbers. You can rename your top few on a later step. To change
+      your mind, turn Read Receipts on in System Settings, then relaunch.
+    </div>
+    <div class="row">
+      <button class="btn secondary" onclick={openSettings}>Open System Settings</button>
+      <button class="btn secondary" onclick={() => relaunch().catch(() => (openError = true))}>Relaunch</button>
+    </div>
+    {#if openError}<p class="muted" role="alert">That didn’t work. Open Privacy &amp; Security → Contacts yourself.</p>{/if}
+  {:else if status === 'unknown'}
+    <div class="card" role="status">
+      Couldn’t check Contacts access just now. You can continue; people will show as numbers if it’s off.
     </div>
   {/if}
   <div class="row">

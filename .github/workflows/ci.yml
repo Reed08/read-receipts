@@ -20,8 +20,9 @@ jobs:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
       - run: pnpm install --frozen-lockfile
-      # Fixtures are generated, never committed (except demo-stats.json).
-      - run: pnpm synth
+      # Only build the synthetic DB. `pnpm synth` would also rewrite the
+      # demo-stats.json and insta snapshot that the tests must compare against.
+      - run: cargo run -q --release -p synth-db -- fixtures
       - run: pnpm verify
       - run: pnpm check:licenses
       - name: No network URLs in the built front end

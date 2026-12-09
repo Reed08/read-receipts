@@ -155,9 +155,10 @@ function voice(ctx: BaseAudioContext, out: AudioNode, n: MusicNote, t: number): 
   const end = t + n.dur
   const v = n.vel
   const f = n.midi === undefined ? 0 : midiHz(n.midi)
-  // Noise offsets come from the note's place in the score, not the context's
-  // clock, so the same note sounds the same wherever it is scheduled.
-  const offset = (n.at * 7.31) % 1.3
+  // Noise offsets come from the note's place in the whole score, not the
+  // context's clock or the chunk it was rendered in, so the same note sounds
+  // the same wherever it is scheduled.
+  const offset = ((n.place ?? n.at) * 7.31) % 1.3
   switch (n.part) {
     case 'kick':
       tone(ctx, out, t, { freq: 150, to: 45, peak: v, attack: 0.002, decay: 0.32 })
@@ -361,7 +362,7 @@ export async function renderScore(
     edges.slice(0, n).map((from, k) => {
       const lo = from / sampleRate
       const hi = k === n - 1 ? Infinity : edges[k + 1] / sampleRate
-      const mine = notes.filter((x) => x.at >= lo && x.at < hi).map((x) => ({ ...x, at: x.at - lo }))
+      const mine = notes.filter((x) => x.at >= lo && x.at < hi).map((x) => ({ ...x, at: x.at - lo, place: x.place ?? x.at }))
       if (mine.length === 0) return null
       const off = new OfflineAudioContext(2, edges[k + 1] - from + tail, sampleRate)
       playScore(off, off.destination, mine, bpm)

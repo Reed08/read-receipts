@@ -47,6 +47,12 @@ export interface MusicNote {
   /** 0–1. */
   vel: number
   midi?: number
+  /**
+   * The note's time in the whole score. Set by `renderScore` when it splits
+   * the score into chunks (and rewrites `at`), so a note's noise grain
+   * doesn't depend on where the chunks fall.
+   */
+  place?: number
 }
 
 /** A note in beats from the start of its bar. */

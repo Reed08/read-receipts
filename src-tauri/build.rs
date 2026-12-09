@@ -4,7 +4,7 @@ const COMMANDS: &[&str] = &[
     "available_years",
     "compute_stats",
     "save_file",
-    "open_fda_settings",
+    "open_privacy_settings",
     "relaunch",
     "log_smoke",
 ];

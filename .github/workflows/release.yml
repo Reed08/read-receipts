@@ -20,6 +20,9 @@ permissions:
 jobs:
   release:
     runs-on: macos-latest
+    env:
+      # True only when a signing certificate is configured.
+      HAS_SIGNING: ${{ secrets.APPLE_CERTIFICATE != '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -32,7 +35,12 @@ jobs:
           targets: aarch64-apple-darwin,x86_64-apple-darwin
       - uses: Swatinem/rust-cache@v2
       - run: pnpm install --frozen-lockfile
-      - uses: tauri-apps/tauri-action@v0
+      # Signed and unsigned are separate steps: an undefined secret still
+      # expands to an empty variable, which the bundler could mistake for a
+      # real (and broken) signing identity.
+      - name: Build, sign and notarize
+        if: env.HAS_SIGNING == 'true'
+        uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
@@ -45,5 +53,16 @@ jobs:
           tagName: ${{ github.ref_name }}
           releaseName: Read Receipts ${{ github.ref_name }}
           releaseBody: See the README for install steps, including unsigned builds.
+          releaseDraft: true
+          args: --target universal-apple-darwin
+      - name: Build (unsigned)
+        if: env.HAS_SIGNING != 'true'
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: Read Receipts ${{ github.ref_name }} (unsigned)
+          releaseBody: Unsigned build. See the README's "Unsigned builds" for how to open it.
           releaseDraft: true
           args: --target universal-apple-darwin

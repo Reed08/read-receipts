@@ -75,7 +75,14 @@
     screen = 'error'
   }
 
+  /** Forget the last request, so "try again" can never replay an old run. */
+  function resetRun() {
+    lastRun = null
+    lastPeople = null
+  }
+
   function demo() {
+    resetRun()
     raw = demoStats()
     screen = 'home'
   }
@@ -113,6 +120,7 @@
       raw = out
     }
     raw = renamePeople(raw, r.names)
+    resetRun()
     screen = 'home'
   }
 
@@ -125,6 +133,7 @@
 
   function cancel() {
     runId++
+    resetRun()
     screen = 'setup'
   }
 
@@ -156,7 +165,13 @@
 {:else if screen === 'access'}
   <Access onNext={() => (screen = 'contacts')} onBack={() => (screen = 'welcome')} />
 {:else if screen === 'contacts'}
-  <Contacts onNext={() => (screen = 'setup')} onBack={() => (screen = 'access')} />
+  <Contacts
+    onNext={() => {
+      resetRun()
+      screen = 'setup'
+    }}
+    onBack={() => (screen = 'access')}
+  />
 {:else if screen === 'setup'}
   <Setup busy={inFlight > 0} onStart={start} onBack={() => (screen = 'contacts')} onFail={fail} />
 {:else if screen === 'crunching'}
@@ -168,7 +183,10 @@
     {error}
     onRetry={retry}
     onDemo={demo}
-    onBack={() => (screen = 'welcome')}
+    onBack={() => {
+      resetRun()
+      screen = 'welcome'
+    }}
   />
 {:else if screen === 'home'}
   <Home
@@ -176,7 +194,10 @@
     demo={raw.meta.demo}
     onPlay={play}
     onExport={() => (screen = 'export')}
-    onStartOver={() => (screen = 'welcome')}
+    onStartOver={() => {
+      resetRun()
+      screen = 'welcome'
+    }}
   />
 {:else}
   <Welcome

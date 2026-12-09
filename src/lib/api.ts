@@ -16,7 +16,9 @@ export function computeStats(opts: StatsOptions, onProgress: (p: Progress) => vo
   return invoke<WrappedStats>('compute_stats', { opts, progress })
 }
 
-export const openFdaSettings = () => invoke<void>('open_fda_settings')
+export type SettingsPane = 'fullDiskAccess' | 'contacts'
+
+export const openPrivacySettings = (pane: SettingsPane) => invoke<void>('open_privacy_settings', { pane })
 
 /** Restart the app (a Full Disk Access grant applies to a new process). */
 export const relaunch = () => invoke<void>('relaunch')

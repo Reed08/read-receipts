@@ -167,17 +167,31 @@ async fn save_file(app: tauri::AppHandle, request: Request<'_>) -> Result<bool, 
     .map_err(|e| e.to_string())?
 }
 
+/// The System Settings panes the app can open. A fixed list, never a URL the
+/// front end supplies.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+enum Pane {
+    FullDiskAccess,
+    Contacts,
+}
+
 #[tauri::command]
-fn open_fda_settings() -> Result<(), String> {
+fn open_privacy_settings(pane: Pane) -> Result<(), String> {
     #[cfg(target_os = "macos")]
     {
-        // The one system URL the app opens: the Full Disk Access pane of
-        // System Settings (a local URL scheme, not a network request).
-        const URL: &str =
-            "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles";
+        // Local URL scheme, not a network request.
+        let url = match pane {
+            Pane::FullDiskAccess => {
+                "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles"
+            }
+            Pane::Contacts => {
+                "x-apple.systempreferences:com.apple.preference.security?Privacy_Contacts"
+            }
+        };
         // `status` waits for `open` to exit, so no zombie is left behind.
         std::process::Command::new("open")
-            .arg(URL)
+            .arg(url)
             .status()
             .map_err(|e| format!("couldn't open System Settings: {e}"))
             .and_then(|s| {
@@ -187,7 +201,10 @@ fn open_fda_settings() -> Result<(), String> {
             })
     }
     #[cfg(not(target_os = "macos"))]
-    Err("System Settings is only available on macOS".into())
+    {
+        let _ = pane;
+        Err("System Settings is only available on macOS".into())
+    }
 }
 
 /// Restart the app. A Full Disk Access grant only applies to a new process.
@@ -230,7 +247,7 @@ pub fn run() {
             available_years,
             compute_stats,
             save_file,
-            open_fda_settings,
+            open_privacy_settings,
             relaunch,
             log_smoke
         ])
