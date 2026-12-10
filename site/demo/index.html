@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Demo · Read Receipts</title>
+    <meta name="description" content="Play a sample Read Receipts recap in your browser. Everyone in it is made up." />
+    <meta name="theme-color" content="#07050f" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Try the Read Receipts demo" />
+    <meta property="og:description" content="Play a sample recap in your browser. Everyone in it is made up." />
+    <meta property="og:url" content="{{siteUrl}}/demo/" />
+    <meta property="og:image" content="{{siteUrl}}/og.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="canonical" href="{{siteUrl}}/demo/" />
+    <link rel="icon" type="image/svg+xml" href="../../assets/icon.svg" />
+    <script type="module" src="../src/demo/main.ts"></script>
+  </head>
+  <body class="demo-page">
+    <!--@if released-->
+    <main id="demo" data-download="{{downloadUrl}}">
+    <!--@else-->
+    <main id="demo">
+    <!--@end-->
+      <!-- Replaced once the demo starts. It stays put if the browser can't run it. -->
+      <div class="demo-card">
+        <h1>Read Receipts demo</h1>
+        <p>Loading… If nothing happens, this browser can’t run the demo.</p>
+        <p><a href="../">Watch the video instead</a></p>
+        <noscript><p><strong>The demo needs JavaScript.</strong></p></noscript>
+      </div>
+    </main>
+  </body>
+</html>

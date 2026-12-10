@@ -1,8 +1,13 @@
 name: Release
 
 # Pushing a tag like v0.1.0 builds a universal macOS DMG and attaches it to a
-# draft GitHub release. Signing and notarization are optional: without the
-# secrets below the DMG is unsigned (see README "Unsigned builds").
+# draft GitHub release, along with a copy named Read-Receipts.dmg (the
+# website's download link) and SHA256SUMS.txt. Tags with a suffix
+# (v0.1.0-rc.1, v0.2.0-beta.1) are marked prerelease, so the website ignores them.
+#
+# Signing and notarization are optional: without the secrets below the app is
+# only ad-hoc signed, and users have to allow it in System Settings (see
+# README "Unsigned builds").
 #
 # Secrets (Settings → Secrets and variables → Actions):
 #   APPLE_CERTIFICATE            base64 of your "Developer ID Application" .p12
@@ -52,17 +57,41 @@ jobs:
         with:
           tagName: ${{ github.ref_name }}
           releaseName: Read Receipts ${{ github.ref_name }}
-          releaseBody: See the README for install steps, including unsigned builds.
+          releaseBody: 'Install steps: https://readreceipts.reed920.xyz/#install'
           releaseDraft: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
           args: --target universal-apple-darwin
       - name: Build (unsigned)
         if: env.HAS_SIGNING != 'true'
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Ad-hoc signature. Without it the bundle's signature is invalid, and
+          # a downloaded copy on Apple silicon is reported as "damaged" with no
+          # way to open it.
+          APPLE_SIGNING_IDENTITY: '-'
         with:
           tagName: ${{ github.ref_name }}
           releaseName: Read Receipts ${{ github.ref_name }} (unsigned)
-          releaseBody: Unsigned build. See the README's "Unsigned builds" for how to open it.
+          releaseBody: 'Not notarized by Apple yet. How to open it: https://readreceipts.reed920.xyz/#install'
           releaseDraft: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
           args: --target universal-apple-darwin
+      - name: Check the app's signature
+        run: codesign --verify --deep --strict --verbose=2 "target/universal-apple-darwin/release/bundle/macos/Read Receipts.app"
+      # The website links to releases/latest/download/Read-Receipts.dmg, so
+      # every release needs the DMG under that fixed name too.
+      - name: Add Read-Receipts.dmg and checksums
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          dmg=(target/universal-apple-darwin/release/bundle/dmg/*.dmg)
+          mkdir release-assets
+          cp "${dmg[0]}" release-assets/Read-Receipts.dmg
+          # GitHub turns the spaces in the uploaded file's name into dots.
+          cp "${dmg[0]}" "release-assets/$(basename "${dmg[0]}" | tr ' ' '.')"
+          (cd release-assets && shasum -a 256 *.dmg > SHA256SUMS.txt)
+          cat release-assets/SHA256SUMS.txt
+          gh release upload "$TAG" release-assets/Read-Receipts.dmg release-assets/SHA256SUMS.txt --clobber

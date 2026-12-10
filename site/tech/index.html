@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Technical details · Read Receipts</title>
+    <meta name="description" content="How Read Receipts works, how its privacy promises are enforced, how every number is defined, and how to build it yourself." />
+    <meta name="theme-color" content="#141b5c" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Read Receipts: technical details" />
+    <meta property="og:description" content="How it works, how the privacy promises are enforced, and what every number means." />
+    <meta property="og:url" content="{{siteUrl}}/tech/" />
+    <meta property="og:image" content="{{siteUrl}}/og.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="canonical" href="{{siteUrl}}/tech/" />
+    <link rel="icon" type="image/svg+xml" href="../../assets/icon.svg" />
+    <link rel="stylesheet" href="../src/styles.css" />
+  </head>
+  <body class="doc-page">
+    <a class="skip" href="#main">Skip to the content</a>
+    <header class="doc-head theme-late-night">
+      <div class="wrap narrow">
+        <p><a href="../">← Read Receipts</a></p>
+        <h1>Technical details</h1>
+        <p>How it works, how the privacy promises are enforced, and what every number means.</p>
+        <nav aria-label="On this page">
+          <ul>
+            <li><a href="#how">How it works</a></li>
+            <li><a href="#privacy">Privacy</a></li>
+            <li><a href="#numbers">The numbers</a></li>
+            <li><a href="#install">Checking a download</a></li>
+            <li><a href="#build">Build it yourself</a></li>
+            <li><a href="#uninstall">Uninstall</a></li>
+            <li><a href="#credits">License and credits</a></li>
+            <li><a href="#website">This website</a></li>
+          </ul>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main" class="doc wrap narrow">
+      <section id="how" aria-labelledby="how-title">
+        <h2 id="how-title">How it works</h2>
+        <ol class="flow">
+          <li><strong><code>chat.db</code></strong><span>The Messages database on your Mac, opened read-only.</span></li>
+          <li><strong>Rust engine</strong><span>Reads one year with <code>imessage-database</code> and does all the counting.</span></li>
+          <li><strong>One stats object</strong><span>Counts, dates and names. It lives in memory only.</span></li>
+          <li><strong>Slides</strong><span>Svelte and PixiJS draw them on a canvas.</span></li>
+          <li><strong>Your export</strong><span>WebCodecs and Mediabunny turn frames into an MP4, or one frame into a PNG.</span></li>
+        </ol>
+        <p>The app is built with <strong>Tauri 2</strong>. Each slide’s picture depends only on the time within it, so the live show and the exported video are drawn by the same code, frame by frame.</p>
+      </section>
+
+      <section id="privacy" aria-labelledby="privacy-title">
+        <h2 id="privacy-title">Privacy, and how it’s enforced</h2>
+
+        <h3>Your messages are never changed</h3>
+        <p>The database is opened read-only (<a href="{{repoUrl}}/blob/main/crates/receipts-core/src/source.rs"><code>source.rs</code></a>), and no copy of it is ever made. A test checks that the file is byte-for-byte unchanged after a run.</p>
+
+        <h3>Nothing is sent over the network</h3>
+        <p>The app’s Content Security Policy lets its web view load only the app’s own files and talk only to the app itself:</p>
+        <pre tabindex="0"><code>default-src 'self'; script-src 'self' 'wasm-unsafe-eval';
+img-src 'self' data: blob:; media-src 'self' blob:;
+connect-src ipc: http://ipc.localhost</code></pre>
+        <p>(<code>ipc.localhost</code> is the app’s internal channel, not a server.) There’s no HTTP plugin, updater, analytics or crash reporter. Fonts, sounds and music are inside the app. The automated checks fail if the built front end contains an unexpected web address.</p>
+
+        <h3>Message text is off unless you turn it on</h3>
+        <p>With <em>Include words from my messages</em> off, the engine leaves every text field empty, so the screens never receive any. Words, emoji and laughs are still counted, but only the counts come out.</p>
+
+        <h3>Nothing is stored, and logs hold no content</h3>
+        <p>Your stats are gone when you quit. The only file the app writes for you is the export, to the place you pick in the save dialog. Logs contain counts and timings, never message text, names or numbers.</p>
+
+        <h3>Development never touches real data</h3>
+        <p>Debug builds refuse to open the real Messages database or address book (<a href="{{repoUrl}}/blob/main/crates/receipts-core/src/guard.rs"><code>guard.rs</code></a>) and use a made-up one instead.</p>
+
+        <h3>Check it yourself</h3>
+        <p>You can read the code, <a href="#build">build it yourself</a>, and watch it with a network monitor such as LuLu or Little Snitch, or run it with Wi-Fi off. (macOS itself may contact Apple when you first open a downloaded app.)</p>
+      </section>
+
+      <section id="numbers" aria-labelledby="numbers-title">
+        <h2 id="numbers-title">What the numbers mean</h2>
+        <dl>
+          <dt>A message</dt>
+          <dd>Text, an attachment, a sticker or an app message. Reactions, group events (renames, joins), unsent and recently deleted messages don’t count. An edited message counts once.</dd>
+          <dt>What’s ignored</dt>
+          <dd>Short codes (six digits or fewer), business chats, no-reply addresses, any chat you never wrote in, and notes to yourself.</dd>
+          <dt>One person</dt>
+          <dd>All the phone numbers and emails on one contact card are merged, as are handles that Messages already links.</dd>
+          <dt>People you texted</dt>
+          <dd>Anyone with a message either way in a one-to-one chat, plus anyone who wrote in a group where you also wrote.</dd>
+          <dt>Groups</dt>
+          <dd>A chat with more than one other person. Per-person numbers use one-to-one chats unless a slide says otherwise.</dd>
+          <dt>A conversation</dt>
+          <dd>Messages with no gap longer than 3 hours. Whoever sent the first one started it.</dd>
+          <dt>Reply time</dt>
+          <dd>In one-to-one chats, from their message to your next one in the same conversation. Reply speeds are medians, from at least 10 replies.</dd>
+          <dt>A double text</dt>
+          <dd>You write again 20 minutes or more after your own last message, with no reply in between, in the same conversation.</dd>
+          <dt>A streak</dt>
+          <dd>Days in a row with messages both ways with one person. Shown from 7 days.</dd>
+          <dt>Typing time</dt>
+          <dd>An estimate at 36 words per minute. Links aren’t counted as words.</dd>
+          <dt>Dates and times</dt>
+          <dd>Your Mac’s current time zone. Messages sent while travelling are counted in that zone too.</dd>
+          <dt>Missing slides</dt>
+          <dd>Each slide needs a minimum amount of data, and hides otherwise.</dd>
+        </dl>
+      </section>
+
+      <section id="install" aria-labelledby="install-title">
+        <h2 id="install-title">Checking a download</h2>
+        <p>Every release lists its SHA-256 checksums. To check yours, run this in Terminal:</p>
+        <pre tabindex="0"><code>shasum -a 256 ~/Downloads/Read-Receipts.dmg</code></pre>
+        <!--@if released-->
+        <p>It should match the line for <code>Read-Receipts.dmg</code> in <a href="{{repoUrl}}/releases/latest/download/SHA256SUMS.txt">SHA256SUMS.txt</a>.</p>
+        <!--@else-->
+        <p>It should match the line for <code>Read-Receipts.dmg</code> in the release’s <code>SHA256SUMS.txt</code>. There’s no release yet.</p>
+        <!--@end-->
+        <!--@if !signed-->
+        <p>The app isn’t notarized yet, so macOS blocks it the first time. The <a href="../#install">install guide</a> shows the System Settings way. If you prefer Terminal, this removes the download quarantine flag (only do this for a download you trust):</p>
+        <pre tabindex="0"><code>xattr -dr com.apple.quarantine "/Applications/Read Receipts.app"</code></pre>
+        <!--@end-->
+      </section>
+
+      <section id="build" aria-labelledby="build-title">
+        <h2 id="build-title">Build it yourself</h2>
+        <p>You need Rust, Node 22 or newer, and pnpm.</p>
+        <pre tabindex="0"><code>git clone {{repoUrl}}.git
+cd read-receipts
+pnpm install
+pnpm tauri build</code></pre>
+        <p>The <a href="{{repoUrl}}#build-from-source">README</a> has the development commands, and <a href="{{repoUrl}}/blob/main/CONTRIBUTING.md">CONTRIBUTING</a> explains how to add a slide. Bug reports and pull requests are welcome.</p>
+      </section>
+
+      <section id="uninstall" aria-labelledby="uninstall-title">
+        <h2 id="uninstall-title">Uninstall completely</h2>
+        <p>Move Read Receipts from Applications to the Trash, then remove its permissions in Terminal:</p>
+        <pre tabindex="0"><code>tccutil reset SystemPolicyAllFiles io.github.reed08.readreceipts
+tccutil reset AddressBook io.github.reed08.readreceipts</code></pre>
+      </section>
+
+      <section id="credits" aria-labelledby="credits-title">
+        <h2 id="credits-title">License and credits</h2>
+        <p>Read Receipts is free software under the <a href="{{repoUrl}}/blob/main/LICENSE">GNU GPL, version 3 or later</a>.</p>
+        <ul>
+          <li><a href="https://github.com/ReagentX/imessage-exporter"><code>imessage-database</code></a> reads the Messages format (GPL-3.0-or-later).</li>
+          <li>Tauri, Svelte and PixiJS (MIT or Apache-2.0).</li>
+          <li>Mediabunny writes the video (MPL-2.0). Its fallback audio encoder is built from FFmpeg (LGPL).</li>
+          <li>Bricolage Grotesque and Inter, the fonts (SIL Open Font License).</li>
+        </ul>
+      </section>
+
+      <section id="website" aria-labelledby="website-title">
+        <h2 id="website-title">This website</h2>
+        <p>No analytics, cookies, ads or third-party scripts, and the pages load nothing from other sites. It’s hosted on GitHub Pages, so GitHub’s servers see your IP address, as any web host would.</p>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="wrap narrow">
+        <p class="footer-name">Read Receipts</p>
+        <ul>
+          <li><a href="../">Home</a></li>
+          <li><a href="../demo/">Try the demo</a></li>
+          <li><a href="{{repoUrl}}">GitHub</a></li>
+        </ul>
+        <p class="legal">Not affiliated with or endorsed by Apple or Spotify. “iMessage” and “Messages” are trademarks of Apple Inc. “Wrapped” is a trademark of Spotify.</p>
+      </div>
+    </footer>
+  </body>
+</html>

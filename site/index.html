@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Read Receipts: your year in texts, wrapped up</title>
+    <meta name="description" content="A free Mac app that turns a year of your messages into a short animated show you can share. Nothing leaves your Mac." />
+    <meta name="theme-color" content="#3a1c8c" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Read Receipts: your year in texts, wrapped up" />
+    <meta property="og:description" content="A free Mac app that turns a year of your messages into a short animated show you can share. Nothing leaves your Mac." />
+    <meta property="og:url" content="{{siteUrl}}/" />
+    <meta property="og:image" content="{{siteUrl}}/og.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="canonical" href="{{siteUrl}}/" />
+    <link rel="icon" type="image/svg+xml" href="../assets/icon.svg" />
+    <link rel="stylesheet" href="./src/styles.css" />
+    <script type="module" src="./src/main.ts"></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to the content</a>
+    <main id="main">
+      <!-- ─── Hero ─────────────────────────────────────────────────────── -->
+      <header class="hero theme-cold-open">
+        <div class="bubbles" aria-hidden="true">
+          <span class="bubble b1"></span><span class="bubble b2"></span><span class="bubble b3"></span>
+          <span class="bubble b4"></span><span class="bubble b5"></span><span class="bubble b6"></span>
+        </div>
+        <div class="wrap hero-grid">
+          <div class="hero-copy">
+            <img class="app-icon" src="../assets/icon.svg" alt="" width="72" height="72" />
+            <h1>Read <br />Receipts</h1>
+            <p class="tagline">Your year in texts, wrapped up.</p>
+            <p class="lede">
+              A free Mac app that turns your year of messages into a short animated show you can share.
+            </p>
+
+            <div class="actions">
+              <!--@if released-->
+              <a class="btn btn-primary" href="{{downloadUrl}}">Download for Mac</a>
+              <!--@else-->
+              <button class="btn btn-soon" type="button" disabled>Coming soon</button>
+              <!--@end-->
+              <a class="btn btn-ghost" href="./demo/">Try the demo</a>
+            </div>
+            <!--@if released-->
+            <p class="fine">Free · Version {{version}} · {{size}} · macOS 14 or newer</p>
+            <!--@else-->
+            <p class="fine">Free · For Macs with macOS 14 or newer. The demo works right now.</p>
+            <!--@end-->
+
+            <div class="send" data-send hidden>
+              <p><strong>Read Receipts runs on Macs.</strong> Send this page to yours:</p>
+              <div class="send-buttons">
+                <button class="btn btn-small" type="button" data-share hidden>Share</button>
+                <button class="btn btn-small" type="button" data-copy>Copy link</button>
+              </div>
+            </div>
+          </div>
+
+          <figure class="player">
+            <div class="screen">
+              <video data-demo-video autoplay muted loop playsinline controls preload="metadata" width="540" height="960" poster="/poster.jpg" aria-label="A sample recap made from pretend data: slides showing a year of texting">
+                <source src="/demo.mp4" type="video/mp4" />
+              </video>
+            </div>
+            <figcaption>
+              <span>A sample recap. Everyone in it is made up.</span>
+              <span class="video-buttons" hidden>
+                <button class="chip" type="button" data-video-play>Pause</button>
+                <button class="chip" type="button" data-video-sound>Sound on</button>
+              </span>
+            </figcaption>
+          </figure>
+        </div>
+      </header>
+
+      <!-- ─── What you get ─────────────────────────────────────────────── -->
+      <section class="get" aria-labelledby="get-title">
+        <div class="wrap">
+          <h2 id="get-title">Your year, one slide at a time</h2>
+          <p class="section-lede">Tap through it like a story. Here are a few of the slides.</p>
+          <ul class="stills">
+            <li>
+              <img src="/stills/year-in-texts.jpg" alt="Slide: 30,947 messages this year, split into sent and received" width="540" height="960" loading="lazy" />
+              <p><strong>The big number.</strong> Every text you sent and got.</p>
+            </li>
+            <li>
+              <img src="/stills/popped-off.jpg" alt="Slide: a chart of the year with one giant spike on the busiest day" width="540" height="960" loading="lazy" />
+              <p><strong>The day it popped off.</strong> Your busiest day, and who caused it.</p>
+            </li>
+            <li>
+              <img src="/stills/laugh-report.jpg" alt="Slide: a bar chart of ways to laugh, with the laughing-crying emoji just ahead of lol" width="540" height="960" loading="lazy" />
+              <p><strong>Laugh report.</strong> Are you more “lol” or 💀?</p>
+            </li>
+            <li>
+              <img src="/stills/emoji-podium.jpg" alt="Slide: your three most used emoji standing on a podium" width="540" height="960" loading="lazy" />
+              <p><strong>Emoji podium.</strong> Your top three take the stage.</p>
+            </li>
+            <li>
+              <img src="/stills/top-5.jpg" alt="Slide: the number one person you texted, Avery, wearing a crown" width="540" height="960" loading="lazy" />
+              <p><strong>Your top 5.</strong> A countdown. Can you guess number one?</p>
+            </li>
+            <li>
+              <img src="/stills/summary.jpg" alt="Slide: a summary card with total messages, words typed, people, number one, busiest day, top emoji and texting personality" width="540" height="960" loading="lazy" />
+              <p><strong>The summary card.</strong> Your whole year in one picture.</p>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- ─── Install ──────────────────────────────────────────────────── -->
+      <section class="install theme-year-in-texts" id="install" aria-labelledby="install-title">
+        <div class="wrap">
+          <h2 id="install-title">Install it in {{steps}} steps</h2>
+          <p class="section-lede">It takes about two minutes, and you only do it once.</p>
+
+          <ol class="steps">
+            <li class="step">
+              <div class="step-text">
+                <h3>Download it</h3>
+                <ol>
+                  <li>Click <strong>Download for Mac</strong>.</li>
+                  <li>Open the file that lands in your Downloads folder.</li>
+                  <li>Drag <strong>Read Receipts</strong> onto the <strong>Applications</strong> folder.</li>
+                </ol>
+              </div>
+              <svg class="art" viewBox="0 0 400 280" role="img" aria-label="Drag the Read Receipts icon onto the Applications folder">
+                <rect class="a-card" x="10" y="20" width="380" height="240" rx="28" />
+                <g transform="translate(46 82)">
+                  <rect class="a-violet" width="92" height="92" rx="22" />
+                  <path class="a-white" d="M46 20c17 0 30 11 30 24S63 69 46 69c-3 0-5 0-8-1-5 4-11 6-17 6 4-3 6-7 7-11-8-4-14-11-14-19 0-13 15-24 32-24z" />
+                  <path class="a-check" d="M30 45l8 8 12-14M43 45l8 8 14-16" />
+                </g>
+                <text class="a-label" x="92" y="206" text-anchor="middle">Read Receipts</text>
+                <path class="a-arrow" d="M162 128h66m-18-18 20 18-20 18" />
+                <g transform="translate(262 88)">
+                  <path class="a-sky" d="M0 12c0-7 5-12 12-12h22l12 14h38c7 0 12 5 12 12v46c0 7-5 12-12 12H12C5 84 0 79 0 72z" />
+                </g>
+                <text class="a-label" x="310" y="206" text-anchor="middle">Applications</text>
+              </svg>
+            </li>
+
+            <!--@if !signed-->
+            <li class="step">
+              <div class="step-text">
+                <h3>Open it the first time</h3>
+                <p>Your Mac will stop you once. That’s expected. Here’s how to say yes:</p>
+                <ol>
+                  <li>Open <strong>Read Receipts</strong> from Applications. A warning says Apple couldn’t check it. Click <strong>Done</strong> (not “Move to Trash”).</li>
+                  <li>Open <strong>System Settings</strong>, then <strong>Privacy &amp; Security</strong>.</li>
+                  <li>Scroll down to the note about Read Receipts and click <strong>Open Anyway</strong>.</li>
+                  <li>Click <strong>Open Anyway</strong> once more, and type your Mac password if it asks.</li>
+                </ol>
+                <p class="aside">
+                  <strong>Why the warning?</strong> Apple charges a yearly fee to vouch for apps, and I haven’t paid it
+                  yet. Read Receipts is open source, so anyone can check exactly what it does.
+                </p>
+              </div>
+              <svg class="art art-tall" viewBox="0 0 400 420" role="img" aria-label="First click Done on the warning. Then in Privacy and Security settings, click Open Anyway.">
+                <rect class="a-card" x="40" y="10" width="320" height="176" rx="24" />
+                <path class="a-sun" d="M200 34l30 52h-60z" />
+                <path class="a-bang" d="M200 52v16m0 9v1" />
+                <text class="a-title" x="200" y="116" text-anchor="middle">“Read Receipts” Not Opened</text>
+                <rect class="a-dim" x="64" y="134" width="128" height="34" rx="17" />
+                <text class="a-small" x="128" y="156" text-anchor="middle">Move to Trash</text>
+                <rect class="a-violet" x="208" y="134" width="128" height="34" rx="17" />
+                <text class="a-button" x="272" y="156" text-anchor="middle">Done</text>
+                <circle class="a-ring" cx="336" cy="134" r="18" />
+                <text class="a-badge" x="336" y="140" text-anchor="middle">1</text>
+
+                <path class="a-arrow" d="M200 202v34m-14-14 14 16 14-16" />
+
+                <rect class="a-card" x="10" y="256" width="380" height="152" rx="24" />
+                <text class="a-title" x="34" y="294">Privacy &amp; Security</text>
+                <rect class="a-line" x="34" y="310" width="332" height="2" rx="1" />
+                <text class="a-small" x="34" y="342">“Read Receipts” was blocked.</text>
+                <rect class="a-violet" x="212" y="358" width="154" height="34" rx="17" />
+                <text class="a-button" x="289" y="380" text-anchor="middle">Open Anyway</text>
+                <circle class="a-ring" cx="366" cy="358" r="18" />
+                <text class="a-badge" x="366" y="364" text-anchor="middle">2</text>
+              </svg>
+            </li>
+            <!--@end-->
+
+            <li class="step">
+              <div class="step-text">
+                <h3>Let it read your messages</h3>
+                <p>Your Mac keeps your message history locked, so you have to unlock it for the app. It can only read. It never changes or deletes anything.</p>
+                <ol>
+                  <li>In the app, click <strong>Wrap my year</strong>, then <strong>Open System Settings</strong>.</li>
+                  <li>Under <strong>Full Disk Access</strong>, switch on <strong>Read Receipts</strong>. (Not in the list? Click <strong>+</strong> and pick it from Applications.)</li>
+                  <li>Go back to the app and click <strong>Relaunch</strong>.</li>
+                </ol>
+                <p class="aside">
+                  <strong>Contacts are optional.</strong> Say yes and your recap shows names. Say no and it shows phone
+                  numbers, which you can rename. Everything else works the same.
+                </p>
+              </div>
+              <svg class="art" viewBox="0 0 400 280" role="img" aria-label="In Full Disk Access settings, switch Read Receipts on">
+                <rect class="a-card" x="10" y="20" width="380" height="240" rx="28" />
+                <text class="a-title" x="38" y="66">Full Disk Access</text>
+                <rect class="a-line" x="38" y="84" width="324" height="2" rx="1" />
+
+                <rect class="a-dim" x="38" y="104" width="34" height="34" rx="9" />
+                <rect class="a-dim" x="86" y="115" width="108" height="12" rx="6" />
+                <rect class="a-dim" x="308" y="108" width="54" height="28" rx="14" />
+                <circle class="a-white" cx="322" cy="122" r="10" />
+
+                <rect class="a-highlight" x="26" y="152" width="348" height="54" rx="16" />
+                <rect class="a-violet" x="38" y="162" width="34" height="34" rx="9" />
+                <text class="a-row" x="86" y="186">Read Receipts</text>
+                <rect class="a-on" x="308" y="165" width="54" height="28" rx="14" />
+                <circle class="a-white" cx="348" cy="179" r="10" />
+
+                <rect class="a-dim" x="38" y="218" width="34" height="26" rx="9" />
+                <rect class="a-dim" x="86" y="225" width="82" height="12" rx="6" />
+              </svg>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <!-- ─── Private by design ────────────────────────────────────────── -->
+      <section class="private theme-late-night" id="privacy" aria-labelledby="privacy-title">
+        <div class="wrap">
+          <h2 id="privacy-title">Nothing leaves your Mac</h2>
+          <p class="section-lede">Your texts are personal. Read Receipts is built so they stay that way.</p>
+          <ul class="promises">
+            <li>
+              <h3>No internet</h3>
+              <p>The app never connects to anything. It works with your Wi-Fi turned off.</p>
+            </li>
+            <li>
+              <h3>No account</h3>
+              <p>Nothing to sign up for. No email, no password, no ads.</p>
+            </li>
+            <li>
+              <h3>Read only</h3>
+              <p>It looks at your messages to count them. It never changes or deletes them.</p>
+            </li>
+          </ul>
+          <p class="private-note">
+            This website has no analytics or cookies either.
+            <a href="./tech/#privacy">See how to check all this</a>
+          </p>
+        </div>
+      </section>
+
+      <!-- ─── Sharing ──────────────────────────────────────────────────── -->
+      <section class="sharing theme-carrying" id="sharing" aria-labelledby="sharing-title">
+        <div class="wrap sharing-grid">
+          <div>
+            <h2 id="sharing-title">Share the good parts</h2>
+            <p class="section-lede">Only if you want to. You choose what goes out.</p>
+            <dl class="share-list">
+              <dt>Save a video</dt>
+              <dd>Tall, with music, made for stories. Take the one-minute highlights, the whole show, or just your favorite slides.</dd>
+              <dt>Save a picture</dt>
+              <dd>Pick a slide and save it as an image. The summary card is a good one.</dd>
+              <dt>Hide names</dt>
+              <dd>Your friends didn’t ask to be in your video. Shorten their names or hide them, and check the preview before you save.</dd>
+              <dt>Your words stay yours</dt>
+              <dd>No message text appears unless you switch it on. Your friends’ words never go in a video or picture.</dd>
+            </dl>
+          </div>
+          <figure class="names">
+            <ul>
+              <li><span class="who">As in Contacts</span><span class="said">Avery Quinn</span></li>
+              <li><span class="who">First names only</span><span class="said">Avery</span></li>
+              <li><span class="who">Initials</span><span class="said">AQ</span></li>
+              <li><span class="who">Hidden</span><span class="said">Friend 1</span></li>
+            </ul>
+            <figcaption>Four ways to show a name. “First names only” is the starting choice.</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <!-- ─── FAQ ──────────────────────────────────────────────────────── -->
+      <section class="faq" id="faq" aria-labelledby="faq-title">
+        <div class="wrap narrow">
+          <h2 id="faq-title">Questions</h2>
+
+          <details id="faq-safe">
+            <summary>Is it safe?</summary>
+            <p>Yes. It runs only on your Mac, never connects to the internet, and only reads your messages. All of its code is public, so anyone can check what it does.</p>
+          </details>
+          <details id="faq-upload">
+            <summary>Does it upload my messages?</summary>
+            <p>No. Nothing is sent anywhere, to me or to anyone else. The only things that ever leave your Mac are videos or pictures you share yourself.</p>
+          </details>
+          <details id="faq-full-disk-access">
+            <summary>Why does it need Full Disk Access?</summary>
+            <p>Your Mac keeps your message history in a protected place, and Full Disk Access is the switch that lets an app open it.</p>
+            <p>The name sounds big, because that switch also unlocks other private files. Read Receipts only opens your Messages history. You can turn the switch off again when you’re done.</p>
+          </details>
+          <details id="faq-contacts">
+            <summary>Why does it ask for Contacts? What if I say no?</summary>
+            <p>So your recap can say “Avery” instead of a phone number. If you say no, everything still works. People show up as numbers, and you can type in names for the ones you text most.</p>
+          </details>
+          <details id="faq-changes">
+            <summary>Will it change or delete anything?</summary>
+            <p>No. It opens your messages as “read only”, so it can’t edit or delete them. The only files it makes are the videos and pictures you choose to save.</p>
+          </details>
+          <!--@if !signed-->
+          <details id="faq-warning">
+            <summary>Why does my Mac say Apple couldn’t verify it?</summary>
+            <p>Apple charges a yearly fee to check apps, and I haven’t paid it yet. The warning means Apple hasn’t looked at this app. It doesn’t mean Apple found something wrong.</p>
+            <p><a href="#install">See how to open it the first time.</a></p>
+          </details>
+          <!--@end-->
+          <details id="faq-free">
+            <summary>Is it free?</summary>
+            <p>Yes. No price, no ads, no paid extras. It’s open source.</p>
+          </details>
+          <details id="faq-my-mac">
+            <summary>Will it work on my Mac?</summary>
+            <p>It needs macOS 14 (Sonoma) or newer, and works on both Apple silicon and Intel Macs. To check yours, click the Apple menu in the top-left corner, then <strong>About This Mac</strong>.</p>
+          </details>
+          <details id="faq-no-mac">
+            <summary>I don’t have a Mac. Or I’m on my phone.</summary>
+            <p>The app only runs on a Mac, because that’s where it can reach your message history. On any phone or computer you can still <a href="./demo/">try the demo</a>.</p>
+          </details>
+          <details id="faq-iphone">
+            <summary>My iPhone texts aren’t showing up.</summary>
+            <p>Your Mac can only count messages that are saved on it. Turn on <strong>Messages in iCloud</strong> on your iPhone and on your Mac. On the Mac, open Messages, go to Settings, then iMessage.</p>
+            <p>Then give it a while to download your history, and run Read Receipts again.</p>
+          </details>
+          <details id="faq-missing-slides">
+            <summary>Why are some slides missing?</summary>
+            <p>A slide only shows up when there’s enough to say. The group chat slide needs a busy group chat, for example. A year with fewer than 200 messages is too quiet for a show.</p>
+            <p>Slides that use your words only appear if you tick <strong>Include words from my messages</strong>.</p>
+          </details>
+          <details id="faq-hide-names">
+            <summary>How do I hide names?</summary>
+            <p>When you save a video or picture, pick how names look: as in your Contacts, first names only, initials, or hidden (“Friend 1”).</p>
+            <p>You can also leave someone out of the whole recap, just before the show starts.</p>
+          </details>
+          <details id="faq-how-long">
+            <summary>How long does it take?</summary>
+            <p>Setting up takes about two minutes, and you only do it once. After that, counting a year of messages usually takes well under a minute.</p>
+          </details>
+          <details id="faq-exact">
+            <summary>Are the numbers exact?</summary>
+            <p>They’re counted from the messages saved on your Mac. Reactions don’t count as messages, and deleted messages and automatic code texts are left out.</p>
+            <p>Typing time is an estimate, based on an average typing speed.</p>
+          </details>
+          <details id="faq-uninstall">
+            <summary>How do I uninstall it?</summary>
+            <ol>
+              <li>Quit Read Receipts, then drag it from Applications to the Trash.</li>
+              <li>Open <strong>System Settings</strong>, then <strong>Privacy &amp; Security</strong>, then <strong>Full Disk Access</strong>. Select Read Receipts and click <strong>−</strong>.</li>
+              <li>If you allowed Contacts, go back and switch it off under <strong>Contacts</strong>.</li>
+            </ol>
+          </details>
+          <details id="faq-official">
+            <summary>Is it made by Apple or Spotify?</summary>
+            <p>No. It’s an independent project, not connected to or endorsed by either company.</p>
+          </details>
+          <details id="faq-who">
+            <summary>Who made it? Where do I report a problem?</summary>
+            <p>I’m a solo developer. If something is broken or confusing, <a href="{{repoUrl}}/issues">tell me on GitHub</a> (you’ll need a free account). Please leave out your messages and anyone’s name or number.</p>
+          </details>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="wrap">
+        <p class="footer-name">Read Receipts</p>
+        <!--@if released-->
+        <p>Version {{version}} · Free and open source</p>
+        <!--@else-->
+        <p>Coming soon · Free and open source</p>
+        <!--@end-->
+        <ul>
+          <li><a href="./tech/">Technical details</a></li>
+          <li><a href="{{repoUrl}}">GitHub</a></li>
+          <li><a href="{{repoUrl}}/blob/main/LICENSE">License (GPL-3.0)</a></li>
+        </ul>
+        <p class="legal">Not affiliated with or endorsed by Apple or Spotify. “iMessage” and “Messages” are trademarks of Apple Inc. “Wrapped” is a trademark of Spotify. Everyone shown on this site is made up.</p>
+      </div>
+    </footer>
+  </body>
+</html>

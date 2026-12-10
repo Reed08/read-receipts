@@ -9,15 +9,17 @@
     "dev": "vite",
     "dev:web": "vite --open",
     "build": "vite build",
+    "dev:site": "vite --config site/vite.config.ts",
+    "build:site": "vite build --config site/vite.config.ts && node site/scripts/check-site.mjs",
     "preview": "vite preview",
-    "check": "svelte-check --tsconfig ./tsconfig.app.json --fail-on-warnings && tsc -p tsconfig.node.json",
+    "check": "svelte-check --tsconfig ./tsconfig.app.json --fail-on-warnings && tsc -p tsconfig.node.json && tsc -p site/tsconfig.json && svelte-check --tsconfig ./site/tsconfig.json --fail-on-warnings",
     "test": "vitest run",
     "tauri": "tauri",
     "synth": "cargo run -q --release -p synth-db -- fixtures && UPDATE_DEMO=1 INSTA_UPDATE=always cargo test -q -p receipts-core --test synthetic demo_stats",
     "gen:types": "UPDATE_TYPES=1 cargo test -q -p receipts-core --test types_ts",
     "check:licenses": "node scripts/check-licenses.mjs",
     "lint:rs": "cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings",
-    "verify": "pnpm check && pnpm test && pnpm lint:rs && cargo test --workspace && pnpm build && pnpm tauri build --no-bundle"
+    "verify": "pnpm check && pnpm test && pnpm lint:rs && cargo test --workspace && pnpm build && pnpm build:site && pnpm tauri build --no-bundle"
   },
   "dependencies": {
     "@mediabunny/aac-encoder": "1.66.5",
