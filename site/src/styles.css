@@ -397,6 +397,23 @@ h2 {
 .install .section-lede {
   color: var(--muted);
 }
+
+.download-note {
+  margin: 1.5rem 0;
+  padding: 1rem 1.15rem;
+  border-radius: 1.25rem;
+  border: 2px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  font-size: 1.05rem;
+}
+.download-note a {
+  color: inherit;
+  font-weight: 600;
+}
+/* Focused by script after a download so screen readers land here; it isn't a control. */
+#install-title:focus {
+  outline: none;
+}
 .steps {
   display: grid;
   gap: 1.5rem;

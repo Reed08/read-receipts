@@ -44,6 +44,29 @@ function openLinked() {
 addEventListener('hashchange', openLinked)
 openLinked()
 
+// ── After Download: point at the install guide ───────────────────────────────
+// The file downloads and the page stays put, so nothing else tells people what
+// to do next. Scrolling doesn't navigate, so it can't cancel the download.
+
+const note = document.querySelector<HTMLElement>('[data-download-note]')
+const installTitle = document.getElementById('install-title')
+
+for (const link of document.querySelectorAll<HTMLAnchorElement>('a[data-download]')) {
+  link.addEventListener('click', (e) => {
+    // Opening in a new tab or saving the link: leave the page alone.
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+    if (!note || !installTitle) return
+    setTimeout(() => {
+      note.hidden = false
+      const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches
+      document.getElementById('install')?.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto' })
+      // Keyboard and screen-reader users land on the guide too.
+      installTitle.tabIndex = -1
+      installTitle.focus({ preventScroll: true })
+    }, 300)
+  })
+}
+
 // ── Demo video: custom pause and sound buttons ──────────────────────────────
 
 const video = document.querySelector<HTMLVideoElement>('[data-demo-video]')

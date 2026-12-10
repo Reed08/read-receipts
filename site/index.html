@@ -39,7 +39,7 @@
 
             <div class="actions">
               <!--@if released-->
-              <a class="btn btn-primary" href="{{downloadUrl}}">Download for Mac</a>
+              <a class="btn btn-primary" href="{{downloadUrl}}" data-download>Download for Mac</a>
               <!--@else-->
               <button class="btn btn-soon" type="button" disabled>Coming soon</button>
               <!--@end-->
@@ -116,6 +116,12 @@
         <div class="wrap">
           <h2 id="install-title">Install it in {{steps}} steps</h2>
           <p class="section-lede">It takes about two minutes, and you only do it once.</p>
+          <!--@if released-->
+          <p class="download-note" data-download-note role="status" hidden>
+            <strong>Your download has started.</strong> When it’s done, follow the steps below.
+            Didn’t start? <a href="{{downloadUrl}}">Download it again</a>.
+          </p>
+          <!--@end-->
 
           <ol class="steps">
             <li class="step">

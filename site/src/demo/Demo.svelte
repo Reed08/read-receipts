@@ -24,6 +24,8 @@
   type Screen = 'start' | 'show' | 'end' | 'failed' | 'unsupported'
   let screen = $state<Screen>(hasWebGL(() => document.createElement('canvas')) ? 'start' : 'unsupported')
   let copied = $state('')
+  /** The end card's download was clicked: point at the install guide. */
+  let downloadStarted = $state(false)
   let show = $state<ReturnType<typeof Show>>()
   /** Follows the show, for the sound button: touch screens have no `m` key. */
   let muted = $state(false)
@@ -91,12 +93,15 @@
     <p>That was made-up data. The app does the same with your messages, right on your Mac.</p>
     <div class="buttons">
       {#if download}
-        <a class="btn btn-primary" href={download}>Download for Mac</a>
+        <a class="btn btn-primary" href={download} onclick={() => (downloadStarted = true)}>Download for Mac</a>
       {:else}
         <button class="btn btn-soon" type="button" disabled>Download for Mac: coming soon</button>
       {/if}
       <button class="btn btn-ghost" type="button" onclick={() => (screen = 'start')}>Watch again</button>
     </div>
+    {#if downloadStarted}
+      <p role="status"><strong>Your download has started.</strong> Next: <a href="../#install">see how to install it</a>.</p>
+    {/if}
     {#if !onMac}
       <p>
         Read Receipts runs on Macs.
