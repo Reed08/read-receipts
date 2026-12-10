@@ -16,8 +16,8 @@ This file is the single source of truth: a fresh session should be able to conti
 | 5. Onboarding, privacy options, release polish | ✅ done (2026-12-09, merged to `main`). Two code reviews fixed; the user's security audit passed; the by-ear music and app checks done. CI green on `main` |
 | 6. Custom export (presets + pick slides) | ✅ done (2026-12-09, merged to `main`). Reviewed and findings fixed; the user approved the Export screen and played the full-show and custom exports |
 | 7. People count ("texted N people") | ✅ done (2026-12-09, merged to `main`). Reviewed and findings fixed; self-chats are ignored; the user approved the two slides |
-| 8. Project website (`readreceipts.reed920.xyz`) | ✅ built (2026-12-09, branch `m8-website`, **not merged**). The user approved the look. Reviewed, findings fixed. Waiting on: merge and the GitHub Pages + DNS steps (§10) |
-| Release v0.1.0 | ⬜ after M8 is merged and the site is live. Real-data smoke test **passed** (2026-12-09). **Unsigned** (ad-hoc signed) for v0.1.0. Left: the `rc` dry run (§10). Any release fixes: **Sonnet, medium effort** |
+| 8. Project website (`readreceipts.reed920.xyz`) | ✅ done (2026-12-09, merged to `main`). The user approved the look; reviewed and findings fixed. Custom domain set up, HTTPS enforced |
+| Release v0.1.0 | ⬜ next. Real-data smoke test **passed** (2026-12-09). **Unsigned** (ad-hoc signed) for v0.1.0. Left: the `rc` dry run (§10). Any release fixes: **Sonnet, medium effort** |
 
 ### Decisions
 - ~~D1: Name~~ **Decided 2026-12-08: "Read Receipts".** "iMessage" (Apple) and "Wrapped" (Spotify) are trademarks, so neither goes in the product name. They may appear only as plain description, e.g. "your year in iMessages", plus a non-affiliation disclaimer in the README. Use these identifiers everywhere:
@@ -486,16 +486,13 @@ The same filters as everything else apply: businesses, short codes and spam chat
 | 2026-12-09 | M8 website: `site/` (Vite multi-page; plain HTML for content pages, the app's real `Show` for the demo), GitHub Pages via Actions, custom domain `readreceipts.reed920.xyz` (Cloudflare DNS, DNS-only CNAME). Download via the fixed-name latest-release asset so lay users never see GitHub. No analytics or third-party requests on the site either. |
 
 ## 10. Next steps
-**State (2026-12-09):** M1–M7 merged to `main` and pushed. M8 is built on `m8-website`, not merged. The real-data smoke test passed (before M7). The user ran a security audit on M5 (passed). No `ultra` review (cost). v0.1.0 will be unsigned.
+**State (2026-12-09):** M1–M8 merged to `main` and pushed; the website deploys from `main`. The real-data smoke test passed (before M7). The user ran a security audit on M5 (passed). No `ultra` review (cost). v0.1.0 will be unsigned.
 
-1. **M8 is reviewed** and the findings are fixed. Open the demo in Firefox once (`pnpm build:site && pnpm exec vite preview --config site/vite.config.ts`, then `/demo/`).
-2. **User, before merging:** GitHub repo → Settings → Pages → Source: **GitHub Actions**. Then merge `m8-website` into `main` and push; the "Website" workflow deploys it.
-3. **User, the domain:**
-   - Cloudflare DNS for `reed920.xyz`: add `CNAME` `readreceipts` → `reed08.github.io`, **Proxy status: DNS only** (grey cloud), so GitHub can issue the certificate.
+1. Open the website's demo in Firefox once (`https://readreceipts.reed920.xyz/demo/`).
+2. Check the site shows "Coming soon", the demo plays, and a link pasted into Messages shows the preview image.
+3. **User, leftover settings:**
    - GitHub → your profile Settings → Pages → **Add a verified domain** `reed920.xyz`, and add the TXT record it shows in Cloudflare (prevents domain takeover).
-   - Repo → Settings → Pages → Custom domain `readreceipts.reed920.xyz` → wait for the check → tick **Enforce HTTPS**.
    - Repo → About → Website: `https://readreceipts.reed920.xyz`.
-   - Check the site loads over HTTPS with "Coming soon", the demo plays, and a link pasted into Messages shows the preview image.
 4. **Release v0.1.0** (any fixes it turns up: **Sonnet, medium effort**):
    - Dry run: push tag `v0.1.0-rc.1` (marked prerelease). Check the workflow passes and the draft has the versioned DMG, `Read-Receipts.dmg` and `SHA256SUMS.txt`.
    - Install that DMG on another Mac or a fresh macOS user account, **following only the website's install steps** (that tests both). It must be downloaded with a browser, so macOS quarantines it. Check the warning matches the site's wording and **Open Anyway** appears. Walk through Full Disk Access, Contacts and an export; check the people count looks right, you don't appear as a person, and nobody you expect is missing.
