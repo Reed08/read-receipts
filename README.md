@@ -30,7 +30,7 @@ Both use the name style you choose on that screen.
 
 1. Download it from **[readreceipts.reed920.xyz](https://readreceipts.reed920.xyz)** and follow the [install guide](https://readreceipts.reed920.xyz/#install), which has pictures for every step. In short: open the `.dmg` and drag **Read Receipts** into Applications. Needs macOS 14 or newer. (Every version is also on the [Releases page](https://github.com/Reed08/read-receipts/releases), with checksums.)
 2. Open it. The app walks you through the rest:
-   - **Full Disk Access** (required): macOS protects the Messages database, so you turn this on once in System Settings → Privacy & Security → Full Disk Access, then click *Relaunch* in the app.
+   - **Full Disk Access** (required): macOS protects the Messages database, so you turn this on once in System Settings → Privacy & Security → Full Disk Access, then switch back to the app. It usually notices right away; if it doesn't, click *Relaunch*.
    - **Contacts** (optional): so people show as names instead of phone numbers.
 3. Pick a year and enjoy. Want a peek first? **Try the demo** needs no permissions.
 

@@ -1,6 +1,7 @@
 <script lang="ts">
-  // Step 1: Full Disk Access. macOS only applies a new grant to a new process,
-  // so after turning it on the user relaunches.
+  // Step 1: Full Disk Access. The screen rechecks when the window regains focus,
+  // which usually picks up a new grant at once (seen on macOS 27); Relaunch is
+  // the fallback for when macOS only applies it to a freshly opened app.
   import { onDestroy, onMount } from 'svelte'
   import { accessStatus, openPrivacySettings, relaunch } from '../lib/api'
   import type { AccessStatus } from '../lib/stats/types'
@@ -72,7 +73,7 @@
     <ol>
       <li>Click <strong>Open System Settings</strong>.</li>
       <li>Find <strong>Read Receipts</strong> in the list (use + to add it from Applications if it’s missing) and turn it on.</li>
-      <li>Click <strong>Relaunch</strong> here. macOS only applies the change to a freshly opened app.</li>
+      <li>Come back here. Read Receipts usually notices right away. If macOS offers to <strong>Quit &amp; Reopen</strong>, either button is fine. Still not moving on? Click <strong>Relaunch</strong>.</li>
     </ol>
     <div class="row">
       <button class="btn" onclick={openSettings}>Open System Settings</button>

@@ -9,7 +9,7 @@ The synthetic database can't prove the app works on a real Messages history. Bef
 
 ## Run through
 
-1. **Full Disk Access.** Grant it, relaunch. The access screen shows "All set".
+1. **Full Disk Access.** Grant it and switch back to the app. It should notice on its own (if macOS offers *Quit & Reopen*, either button is fine); if it doesn't, click *Relaunch*. The access screen shows "All set" or moves on.
 2. **Contacts.** Click *Allow Contacts*; the macOS prompt appears. Try once with *Don't Allow* as well (people should show as numbers, and "Who's this?" should list them).
 3. **Years.** The year picker lists the years you actually have messages for.
 4. **Crunch.** Pick the latest full year. Note how long it took.
