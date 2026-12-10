@@ -17,7 +17,7 @@ This file is the single source of truth: a fresh session should be able to conti
 | 6. Custom export (presets + pick slides) | ✅ done (2026-12-09, merged to `main`). Reviewed and findings fixed; the user approved the Export screen and played the full-show and custom exports |
 | 7. People count ("texted N people") | ✅ done (2026-12-09, merged to `main`). Reviewed and findings fixed; self-chats are ignored; the user approved the two slides |
 | 8. Project website (`readreceipts.reed920.xyz`) | ✅ done (2026-12-09, merged to `main`). The user approved the look; reviewed and findings fixed. Custom domain set up, HTTPS enforced |
-| Release v0.1.0 | ⬜ next. Real-data smoke test **passed** (2026-12-09). **Unsigned** (ad-hoc signed) for v0.1.0. Left: the `rc` dry run (§10). Any release fixes: **Sonnet, medium effort** |
+| Release v0.1.0 | ✅ **published 2026-12-10** (unsigned): https://github.com/Reed08/read-receipts/releases/tag/v0.1.0. The site switched to the download automatically; the `rc` release and tag are deleted |
 
 ### Decisions
 - ~~D1: Name~~ **Decided 2026-12-08: "Read Receipts".** "iMessage" (Apple) and "Wrapped" (Spotify) are trademarks, so neither goes in the product name. They may appear only as plain description, e.g. "your year in iMessages", plus a non-affiliation disclaimer in the README. Use these identifiers everywhere:
@@ -486,19 +486,21 @@ The same filters as everything else apply: businesses, short codes and spam chat
 | 2026-12-09 | M8 website: `site/` (Vite multi-page; plain HTML for content pages, the app's real `Show` for the demo), GitHub Pages via Actions, custom domain `readreceipts.reed920.xyz` (Cloudflare DNS, DNS-only CNAME). Download via the fixed-name latest-release asset so lay users never see GitHub. No analytics or third-party requests on the site either. |
 | 2026-12-09 | Bundle id changed to **`xyz.reed920.readreceipts`** (reverse of the domain the user owns), before v0.1.0 so no user has grants under the old one. README's install step points at the website. |
 | 2026-12-10 | **Release dry run `v0.1.0-rc.1`:** Release (10 min), CI and Website runs all green. The draft is marked prerelease, with `Read.Receipts_0.1.0_universal.dmg`, `Read-Receipts.dmg` (identical, 15.4 MB), `SHA256SUMS.txt` (matches) and a `Read.Receipts_universal.app.tar.gz` (tauri-action's default; harmless). Inspected without launching: bundle id `xyz.reed920.readreceipts`, version 0.1.0, min macOS 14.0, universal (x86_64 + arm64), ad-hoc signed with hardened runtime, the Contacts entitlement and usage string present, Gatekeeper rejects it (expected: unsigned). The live site still says Coming soon, and the latest-download link 404s until v0.1.0 is published (expected). |
+| 2026-12-10 | **v0.1.0 published** (unsigned). Releases keep only `Read-Receipts.dmg` + `SHA256SUMS.txt`: the release step deletes every other asset (tauri-action's versioned DMG and `.app.tar.gz`). |
 
 ## 10. Next steps
-**State (2026-12-09):** M1–M8 merged to `main` and pushed; the website deploys from `main`. The real-data smoke test passed (before M7). The user ran a security audit on M5 (passed). No `ultra` review (cost). v0.1.0 will be unsigned.
+**State (2026-12-10):** **v0.1.0 is out.** M1–M8 merged and pushed. The website (`https://readreceipts.reed920.xyz`) shows "Download for Mac · Version 0.1.0 · 15 MB"; the download link, `SHA256SUMS.txt`, the demo's end card and the tech page's checksum link all point at the release. Releases now keep only `Read-Receipts.dmg` and `SHA256SUMS.txt` (`release.yml` removes tauri-action's extra files).
 
-1. Open the website's demo in Firefox once (`https://readreceipts.reed920.xyz/demo/`).
-2. Check the site shows "Coming soon", the demo plays, and a link pasted into Messages shows the preview image.
-3. **User, leftover settings:**
-   - GitHub → your profile Settings → Pages → **Add a verified domain** `reed920.xyz`, and add the TXT record it shows in Cloudflare (prevents domain takeover).
-   - Repo → About → Website: `https://readreceipts.reed920.xyz`.
-4. **Release v0.1.0** (any fixes it turns up: **Sonnet, medium effort**):
-   - Dry run: push tag `v0.1.0-rc.1` (marked prerelease). Check the workflow passes and the draft has the versioned DMG, `Read-Receipts.dmg` and `SHA256SUMS.txt`.
-   - Install that DMG on another Mac or a fresh macOS user account, **following only the website's install steps** (that tests both). It must be downloaded with a browser, so macOS quarantines it. Check the warning matches the site's wording and **Open Anyway** appears. Walk through Full Disk Access, Contacts and an export; check the people count looks right, you don't appear as a person, and nobody you expect is missing.
-   - Tag `v0.1.0` and publish the release (notes, the demo GIF, a link to the website). Publishing redeploys the site, so the button switches from "Coming soon" to the download; click it once to confirm. Delete the `rc` draft and tag.
+**Possibly still open (unconfirmed by the user):**
+1. Open the demo in Firefox once, and check a link pasted into Messages shows the preview image.
+2. GitHub → profile Settings → Pages → **Add a verified domain** `reed920.xyz` (TXT record in Cloudflare; prevents domain takeover). The repo's Website field is already set.
+3. Repo → About → a one-line description (currently empty).
+
+**Later (not planned yet; start an Opus planning thread for any of these):**
+- **Signing and notarization:** an Apple Developer ID, the secrets at the top of `release.yml`, then set `SIGNED = true` in `site/build/config.ts` (removes the "Open Anyway" step and the "I haven't paid Apple yet" copy).
+- Ideas and bug reports from users (GitHub issues).
+
+**Making a release:** bump `version` in `src-tauri/tauri.conf.json` and `package.json`, merge to `main`, push the tag `vX.Y.Z`, wait ~10 min, edit the draft's notes, and publish. The site updates itself. For risky changes, do an `-rc.N` dry run first (prereleases are ignored by the site), then delete it with `gh release delete vX.Y.Z-rc.N --cleanup-tag`.
 
 On a fresh clone or another machine: `pnpm install && pnpm synth` first (the fixtures are gitignored except `demo-stats.json`; tests generate their own copy, but `pnpm tauri dev` reads `fixtures/synthetic.db`).
 
