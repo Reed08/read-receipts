@@ -1,6 +1,6 @@
 # CLAUDE.md: Read Receipts
 
-macOS app that turns a year of iMessages into an animated recap. Bundle id `io.github.reed08.readreceipts`.
+macOS app that turns a year of iMessages into an animated recap. Bundle id `xyz.reed920.readreceipts`.
 
 **Read `PLAN.md` first.** It has the decisions, current milestone, progress and next steps. Update it as you work.
 
