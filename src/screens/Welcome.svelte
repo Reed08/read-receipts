@@ -2,13 +2,15 @@
   interface Props {
     /** False in a plain browser (`pnpm dev:web`): only the demo works. */
     canReadMessages: boolean
+    /** Checking what macOS already allows, so the next screen can skip what's settled. */
+    busy?: boolean
     onStart(): void
     /** Wrap an iPhone from a backup instead of this Mac's messages. */
     onIphone(): void
     onDemo(): void
     onDebug?(): void
   }
-  let { canReadMessages, onStart, onIphone, onDemo, onDebug }: Props = $props()
+  let { canReadMessages, busy = false, onStart, onIphone, onDemo, onDebug }: Props = $props()
 </script>
 
 <main class="screen">
@@ -22,8 +24,8 @@
     </p>
   </div>
   <div class="row">
-    <button class="btn" onclick={onStart} disabled={!canReadMessages}>Wrap my year</button>
-    <button class="btn secondary" onclick={onIphone} disabled={!canReadMessages}>Wrap an iPhone instead</button>
+    <button class="btn" onclick={onStart} disabled={!canReadMessages || busy}>Wrap my year</button>
+    <button class="btn secondary" onclick={onIphone} disabled={!canReadMessages || busy}>Wrap an iPhone instead</button>
     <button class="btn secondary" onclick={onDemo}>Try the demo</button>
   </div>
   {#if !canReadMessages}

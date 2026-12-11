@@ -11,9 +11,11 @@
     onPassword(entry: BackupEntry): void
     onOpened(entry: BackupEntry, opened: OpenedBackup): void
     onNeedAccess(): void
+    /** "How do I make a backup?" */
+    onGuide(): void
     onBack(): void
   }
-  let { onPassword, onOpened, onNeedAccess, onBack }: Props = $props()
+  let { onPassword, onOpened, onNeedAccess, onGuide, onBack }: Props = $props()
 
   let list = $state<BackupList | null>(null)
   let error = $state<FriendlyError | null>(null)
@@ -131,6 +133,7 @@
     <button class="btn secondary" onclick={refresh} disabled={opening !== null}>Look again</button>
     <button class="btn secondary" onclick={chooseFolder} disabled={opening !== null}>Choose another folder…</button>
   </div>
+  <p><button class="linkish" onclick={onGuide}>How do I make a backup?</button></p>
   <button class="linkish" onclick={onBack}>Back</button>
 </main>
 

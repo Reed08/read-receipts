@@ -1,25 +1,40 @@
 <script lang="ts">
   // After the numbers are in: name anyone shown as a number ("Who's this?",
-  // kept in memory only) and leave people out of the recap.
+  // kept in memory only) and leave people out of the recap. Also "Edit people"
+  // from Home, where someone left out earlier can be brought back.
   import { rankedPeople, unnamedTop } from '../lib/flow/people'
+  import type { PeopleChoices } from '../lib/flow/session'
   import type { WrappedStats } from '../lib/stats/types'
 
   interface Props {
+    /** The stats as computed, before any typed names are applied. */
     stats: WrappedStats
-    onDone(result: { names: Record<string, string>; excluded: string[] }): void
+    /** What was chosen earlier in this session. */
+    initial: PeopleChoices
+    onBack(): void
+    onDone(result: PeopleChoices): void
   }
-  let { stats, onDone }: Props = $props()
+  let { stats, initial, onBack, onDone }: Props = $props()
 
   const unnamed = $derived(unnamedTop(stats))
   const everyone = $derived(rankedPeople(stats).slice(0, 12))
-  let names = $state<Record<string, string>>({})
-  let excluded = $state<Record<string, boolean>>({})
+  // The earlier choices only seed the form; they don't change while it's open.
+  // svelte-ignore state_referenced_locally
+  let names = $state<Record<string, string>>({ ...initial.names })
+  // svelte-ignore state_referenced_locally
+  let excluded = $state<Record<string, boolean>>(Object.fromEntries(initial.excluded.map((k) => [k, true])))
+  /** People left out earlier aren't in these stats, so they're listed from what was remembered. */
+  const leftOut = $derived(initial.excluded.filter((k) => !stats.people.some((p) => p.key === k)))
+
+  function labelFor(key: string): string {
+    return names[key]?.trim() || stats.people.find((p) => p.key === key)?.displayName || initial.labels[key] || 'Someone'
+  }
 
   /** Names typed for people who are then left out are dropped. */
   function finish() {
     const out = Object.keys(excluded).filter((k) => excluded[k])
-    const kept = Object.fromEntries(Object.entries(names).filter(([k]) => !out.includes(k)))
-    onDone({ names: kept, excluded: out })
+    const kept = Object.fromEntries(Object.entries(names).filter(([k, v]) => !out.includes(k) && v?.trim()))
+    onDone({ names: kept, excluded: out, labels: Object.fromEntries(out.map((k) => [k, labelFor(k)])) })
   }
 </script>
 
@@ -47,9 +62,24 @@
       </li>
     {/each}
   </ul>
+  {#if leftOut.length}
+    <h2>Left out</h2>
+    <p class="muted">Untick someone to bring them back.</p>
+    <ul class="people">
+      {#each leftOut as k (k)}
+        <li>
+          <label>
+            <input type="checkbox" bind:checked={excluded[k]} />
+            <span>{initial.labels[k] || 'Someone'}</span>
+          </label>
+        </li>
+      {/each}
+    </ul>
+  {/if}
   <div class="row">
     <button class="btn" onclick={finish}>Looks good</button>
   </div>
+  <button class="linkish" onclick={onBack}>Back</button>
 </main>
 
 <style>

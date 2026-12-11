@@ -19,7 +19,7 @@ This file is the single source of truth: a fresh session should be able to conti
 | 8. Project website (`readreceipts.reed920.xyz`) | ✅ done (2026-12-09, merged to `main`). The user approved the look; reviewed and findings fixed. Custom domain set up, HTTPS enforced |
 | Release v0.1.0 | ✅ **published 2026-12-10** (unsigned): https://github.com/Reed08/read-receipts/releases/tag/v0.1.0. The site switched to the download automatically; the `rc` release and tag are deleted |
 | 9. Wrap an iPhone backup | ✅ done (2026-12-11, merged to `main`, not yet released). Code and security reviews done and findings fixed; the user tested it and reports it working. **v0.2.0 is not released yet** (§10) |
-| 10. Replay other years (smoother flow) | 📝 planned (2026-12-11, §8 M10). Next: **Sonnet, high**, in a new thread on branch `m10-replay-years` |
+| 10. Replay other years (smoother flow) | 🚧 in progress on `m10-replay-years` (2026-12-11). Scope items 1–4 are built and the screens **checkpoint is waiting for the user** (§8 M10). Left after approval: copy (README, site FAQ), final checks, `pnpm verify` |
 
 ### Decisions
 - ~~D1: Name~~ **Decided 2026-12-08: "Read Receipts".** "iMessage" (Apple) and "Wrapped" (Spotify) are trademarks, so neither goes in the product name. They may appear only as plain description, e.g. "your year in iMessages", plus a non-affiliation disclaimer in the README. Use these identifiers everywhere:
@@ -586,6 +586,14 @@ Then release **v0.2.0**, with an `-rc` dry run first.
 - The user approves the screens.
 - `/code-review high` has run, plus `/security-review` (the backup now stays in memory longer).
 - The user replays a few years on their own Mac and from an iPhone backup (release build).
+
+**Progress (2026-12-11, checkpoint):** scope items 1–4 are built; item 5 needed no Rust changes so far; item 6 (copy) is waiting for the checkpoint.
+- `src/lib/flow/nav.ts`: the history (`push` returns to a screen already in it instead of stacking a copy; `replace`), Crunching/Error as overlays that sit on the stack without changing it (so Cancel/Esc return to the origin), `entryFor` / `afterAccess` / `afterGuide`. 
+- `src/lib/flow/session.ts`: `Session` (choices, `seen`, years, the stats cache keyed by source + year + words + sorted left-out list) and `needsPeopleStep`. The first People step in a session always shows (it's also where people are left out); later ones only for unnamed top people not asked about yet.
+- `App.svelte` uses both; `lastRun` / `lastPeople` became one `retryAction`. A new year's stats wait in `pending` while People shows, so Back from People drops them and Home keeps the old year. A closed encrypted backup asks for its password again and then carries on with the year chosen (`afterUnlock`); an unencrypted one just reopens inside the crunch.
+- Screens: Home (year buttons, Edit people, Change options, Close the backup, Wrap something else), Setup (prefill, Contacts note, `fromBackup`/`years` props), People (Back, prefill, a "Left out" list to bring people back), NotEnough ("Pick another year"), PickBackup ("How do I make a backup?"), ErrorScreen (Back), Welcome (disabled while the permission check runs).
+- Tests: `nav.test.ts` and `session.test.ts` (386 TS tests in all). App-level checks (53) ran in headless WebKit on the production build under the app's CSP and a frozen `Object.prototype`, with `invoke` mocked from `fixtures/demo-stats.json` (not bridged to Rust, since this milestone changes no Rust). They cover the six scenarios in the plan plus Esc, People's Back, Change options, NotEnough → Pick another year, and error → Try again/Back. The script lives in the session scratchpad, not the repo.
+- Decision: a year already wrapped reopens from the cache even after "Close the backup"; only an unwrapped year asks for the password.
 
 **Release:** v0.2.0 isn't out yet, so I recommend shipping M9 and M10 together as **v0.2.0**: one onboarding change for users, one `-rc` test and one round of site copy. If v0.2.0 goes out first, M10 becomes v0.3.0.
 

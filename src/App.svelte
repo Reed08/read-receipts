@@ -7,11 +7,24 @@
   //   ?screen=export          the export screen
   // Onboarding (PLAN.md §1) is the real entry; `Try the demo` skips it. There
   // are two ways in: this Mac's messages, or an iPhone backup on this Mac.
+  // After the first wrap, Home is the hub: another year is one choice there.
+  // `lib/flow/nav.ts` decides where Back goes; `lib/flow/session.ts` holds what
+  // carries from year to year (in memory only).
   import './lib/look/fonts'
-  import { closeBackup, computeStats, inTauri, type MessageSource } from './lib/api'
+  import {
+    accessStatus,
+    closeBackup,
+    computeStats,
+    inTauri,
+    listBackups,
+    openBackup,
+    type MessageSource,
+  } from './lib/api'
   import { LiveAudio } from './lib/engine/audio'
   import { friendlyError, type FriendlyError } from './lib/flow/errors'
+  import * as nav from './lib/flow/nav'
   import { renamePeople } from './lib/flow/people'
+  import { askedAbout, needsPeopleStep, Session, type PeopleChoices } from './lib/flow/session'
   import { availableSlides, bonusRound, enoughToWrap, mainShow, slideById } from './lib/slides/registry'
   import type { SlideMode } from './lib/slides/types'
   import { demoStats } from './lib/stats/demo'
@@ -33,51 +46,52 @@
   import Show from './screens/Show.svelte'
   import Welcome from './screens/Welcome.svelte'
 
-  type Screen =
-    | 'welcome'
-    | 'access'
-    | 'contacts'
-    | 'backupGuide'
-    | 'backupAccess'
-    | 'pickBackup'
-    | 'backupPassword'
-    | 'setup'
-    | 'crunching'
-    | 'people'
-    | 'error'
-    | 'home'
-    | 'show'
-    | 'notEnough'
-    | 'export'
-    | 'debug'
-
   const params = new URLSearchParams(location.search)
   const devSlide = import.meta.env.DEV ? slideById(params.get('slide') ?? '') : undefined
   const num = (k: string) => (params.has(k) ? Number(params.get(k)) : undefined)
   const names = (params.get('names') as NameMode | null) ?? 'full'
 
   const devScreen = import.meta.env.DEV && params.get('screen') === 'export' ? 'export' : null
-  let screen = $state<Screen>(devSlide ? 'show' : (devScreen ?? 'welcome'))
-  /** The stats being shown: the demo's, or the user's own once computed. */
+  const initial = devSlide ? 'show' : devScreen
+  let where = $state.raw<nav.Nav>(initial ? nav.push(nav.start('home'), initial) : nav.start())
+  const screen = $derived(nav.current(where))
+
+  /** The stats as computed (not renamed), for the People step. */
+  let base = $state.raw<WrappedStats>(demoStats())
+  /** What's shown: `base` with the user's typed names applied. */
   let raw = $state.raw<WrappedStats>(demoStats())
+  /** A new year's stats waiting on the People step. Back from People drops them. */
+  let pending = $state.raw<WrappedStats | null>(null)
   let progress = $state<Progress | null>(null)
   let error = $state<FriendlyError | null>(null)
-  /** What the last compute was asked for, so "try again" can repeat it. */
-  let lastRun: { year: number; includeText: boolean } | null = null
-  /** The People step's answer, kept so "try again" repeats the same request. */
-  let lastPeople: { names: Record<string, string>; excluded: string[] } | null = null
-  /** Computes still running in Rust. Cancel can't stop one, so Setup waits for it. */
+  /** Repeats whatever step failed, with the same choices. */
+  let retryAction: (() => void) | null = null
+  /** Computes still running in Rust. Cancel can't stop one, so the year buttons wait for it. */
   let inFlight = $state(0)
   /** Bumped on cancel/start-over so a stale compute result is dropped. */
   let runId = 0
-  /** Where the next compute reads from. A backup stays open until its final stats are in. */
+  const session = new Session()
+  /** Where the next compute reads from. */
   let source = $state.raw<MessageSource>('mac')
-  /** The years in the open backup. */
-  let backupYears = $state.raw<number[]>([])
+  /** The backup in use, kept after "Close the backup" so Home can ask for its password again. */
+  let backupEntry = $state.raw<BackupEntry | null>(null)
+  /** Whether the backup's messages are in memory right now. */
+  let backupOpen = $state(false)
   /** The encrypted backup waiting for its password. */
   let locked = $state.raw<BackupEntry | null>(null)
+  /** What to do once the backup is unlocked again. */
+  let afterUnlock: (() => void) | null = null
+  /** The years for this source (the Home year switcher). */
+  let years = $state.raw<number[] | null>(null)
+  /** The year last wrapped, to prefill Setup. */
+  let lastYear = $state<number | null>(null)
   /** The stats on screen came from a backup, so remind the user to delete it. */
   let fromBackup = $state(false)
+  /** Macs only: Contacts access is off, so Setup says names are off. */
+  let contactsDenied = $state(false)
+  /** "Pick another year" was chosen: Home puts the focus on the year buttons. */
+  let focusYears = $state(false)
+  let probing = $state(false)
   const audio = new LiveAudio()
 
   const stats = $derived(applyPrivacy(raw, { names }))
@@ -85,115 +99,259 @@
     devSlide ? [devSlide] : [...availableSlides(mainShow, stats), ...availableSlides(bonusRound, stats)],
   )
 
+  // --- navigation ---------------------------------------------------------
+
+  function go(next: nav.Nav) {
+    where = next
+    // Welcome and the backup pickers are the start of a path: nothing carries over.
+    if (nav.leavesSession(nav.current(next))) forget()
+  }
+
+  function goBack() {
+    const here = nav.top(where)
+    if (!where.overlay) {
+      if (here === 'people') pending = null
+      if (here === 'backupPassword') {
+        afterUnlock = null
+        locked = null
+      }
+    }
+    go(nav.back(where))
+  }
+
   function fail(e: unknown) {
     // Only the friendly text is kept; nothing from the error is logged.
     error = e && typeof e === 'object' && 'kind' in e ? (e as FriendlyError) : friendlyError(e)
-    screen = 'error'
+    where = nav.cover(where, 'error')
   }
 
-  /** Forget the last request, so "try again" can never replay an old run. */
-  function resetRun() {
-    lastRun = null
-    lastPeople = null
+  /** Give up whatever the session held: the backup, the choices, the cached stats, the stats on screen. */
+  function forget() {
+    leaveBackup()
+    session.clear()
+    runId++
+    retryAction = null
+    afterUnlock = null
+    pending = null
+    locked = null
+    years = null
+    lastYear = null
+    contactsDenied = false
+    focusYears = false
+    fromBackup = false
+    base = raw = demoStats()
   }
 
   /** Drop any open backup from memory and go back to reading this Mac. */
   function leaveBackup() {
     if (source === 'mac') return
     source = 'mac'
+    backupEntry = null
+    backupOpen = false
     closeBackup().catch(() => {})
   }
 
-  function startOver() {
-    resetRun()
-    leaveBackup()
-    screen = 'welcome'
+  /** Keep the choices and the backup, but drop the backup's messages from memory. */
+  function closeBackupNow() {
+    if (source === 'mac' || !backupOpen) return
+    backupOpen = false
+    closeBackup().catch(() => {})
+  }
+
+  function wrapSomethingElse() {
+    go(nav.start())
   }
 
   function demo() {
-    resetRun()
-    leaveBackup()
-    fromBackup = false
-    raw = demoStats()
-    screen = 'home'
+    forget()
+    go(nav.start('home'))
   }
 
-  function pickBackup() {
-    resetRun()
-    leaveBackup()
-    screen = 'pickBackup'
+  // --- the way in ---------------------------------------------------------
+
+  /** What macOS already allows, so screens with nothing to ask can be skipped. `null`: the check failed. */
+  async function probe(path: nav.Path): Promise<nav.Facts | null> {
+    try {
+      if (path === 'mac') {
+        const a = await accessStatus()
+        return { fullDiskAccess: a.fullDiskAccess, messagesFound: a.messagesFound, contacts: a.contacts, backups: 0 }
+      }
+      const l = await listBackups()
+      return { fullDiskAccess: !l.needsAccess, messagesFound: true, contacts: 'unknown', backups: l.backups.length }
+    } catch {
+      return null
+    }
   }
 
-  function backupOpened(id: string, opened: OpenedBackup) {
-    resetRun()
-    source = { backup: id }
-    backupYears = opened.years
-    screen = 'setup'
+  async function check(path: nav.Path) {
+    const found = await probe(path)
+    contactsDenied = path === 'mac' && found?.contacts === 'denied'
+    return found
   }
 
-  async function run(opts: { year: number; includeText: boolean }, excludedPeople: string[] = []) {
+  async function begin(path: nav.Path) {
+    if (probing) return
+    probing = true
+    try {
+      forget()
+      const f = await check(path)
+      go(nav.push(where, nav.entryFor(path, f)))
+    } finally {
+      probing = false
+    }
+  }
+
+  async function accessDone(path: nav.Path) {
+    const f = await check(path)
+    go(nav.replace(where, nav.afterAccess(path, f)))
+  }
+
+  async function contactsDone() {
+    await check('mac')
+    go(nav.replace(where, 'setup'))
+  }
+
+  async function guideDone() {
+    const f = await check('iphone')
+    go(nav.push(where, nav.afterGuide(f)))
+  }
+
+  function backupOpened(entry: BackupEntry, opened: OpenedBackup) {
+    session.use(entry.id)
+    source = { backup: entry.id }
+    backupEntry = entry
+    backupOpen = true
+    session.years = years = opened.years
+    locked = null
+    if (afterUnlock) {
+      // Unlocked again from Home: carry on with what was asked.
+      const next = afterUnlock
+      afterUnlock = null
+      where = nav.start('home')
+      next()
+      return
+    }
+    go(nav.top(where) === 'backupPassword' ? nav.replace(where, 'setup') : nav.push(where, 'setup'))
+  }
+
+  // --- wrapping a year ----------------------------------------------------
+
+  const sourceKey = () => (source === 'mac' ? 'mac' : source.backup)
+
+  /** Read a year from the source, with progress. Returns nothing when cancelled or failed. */
+  async function compute(year: number, includeText: boolean, excludedPeople: string[]) {
     const id = ++runId
-    lastRun = opts
     progress = null
-    screen = 'crunching'
+    where = nav.cover(where, 'crunching')
     inFlight++
     try {
-      const out = await computeStats(
-        { ...opts, tz: null, excludedPeople },
-        source,
-        (p) => id === runId && (progress = p),
-      )
+      if (source !== 'mac' && !backupOpen && backupEntry) {
+        // Closed from Home; an unencrypted backup needs no password to open again.
+        await openBackup(backupEntry.id, null)
+        backupOpen = true
+      }
+      const out = await computeStats({ year, includeText, tz: null, excludedPeople }, source, (p) => {
+        if (id === runId) progress = p
+      })
       if (id !== runId) return
+      session.store(session.key(year, includeText, excludedPeople), out)
       return out
     } catch (e) {
+      if (String(e).includes('backup/closed')) backupOpen = false
       if (id === runId) fail(e)
     } finally {
       inFlight--
     }
   }
 
-  async function start(opts: { year: number; includeText: boolean }) {
-    lastPeople = null
-    const out = await run(opts)
-    if (!out) return
-    raw = out
-    screen = 'people'
+  /** From the cache if this year was wrapped before with the same choices, else computed. */
+  async function obtain(year: number, includeText: boolean, excluded: string[]): Promise<WrappedStats | undefined> {
+    const hit = session.cached(session.key(year, includeText, excluded))
+    if (hit) return hit
+    if (source !== 'mac' && !backupOpen && backupEntry?.encrypted) {
+      // Needs the password again; carry on afterwards.
+      const again = retryAction
+      afterUnlock = again
+      locked = backupEntry
+      go(nav.push(where, 'backupPassword'))
+      return
+    }
+    return compute(year, includeText, excluded)
   }
 
-  async function peopleDone(r: { names: Record<string, string>; excluded: string[] }) {
-    lastPeople = r
-    if (r.excluded.length && lastRun) {
-      const out = await run(lastRun, r.excluded)
-      if (!out) return
-      raw = out
-    }
-    raw = renamePeople(raw, r.names)
-    resetRun()
-    // These are the final stats: the backup's messages can leave memory.
+  /** Wrap a year with the choices carried so far (Setup's, or Home's year buttons). */
+  async function wrap(year: number, includeText: boolean) {
+    if (inFlight > 0) return
+    session.use(sourceKey())
+    retryAction = () => void wrap(year, includeText)
+    const out = await obtain(year, includeText, session.excluded)
+    if (!out) return
+    session.includeText = includeText
+    lastYear = year
+    if (needsPeopleStep(out, session.seen)) {
+      pending = out
+      go(nav.push(where, 'people'))
+    } else commit(out)
+  }
+
+  /** These are the stats to show: go to Home. */
+  function commit(out: WrappedStats) {
+    base = out
+    raw = renamePeople(out, session.names)
+    pending = null
+    retryAction = null
     fromBackup = source !== 'mac'
-    leaveBackup()
-    screen = 'home'
+    go(nav.start('home'))
+  }
+
+  async function peopleDone(r: PeopleChoices) {
+    const target = pending ?? base
+    const sameExcluded =
+      r.excluded.length === session.excluded.length && r.excluded.every((k) => session.excluded.includes(k))
+    // Kept now so "try again" and Back don't lose what was typed.
+    session.names = { ...r.names }
+    retryAction = () => void peopleDone(r)
+    let out = target
+    if (!sameExcluded) {
+      const again = await obtain(target.meta.year, target.meta.includeText, r.excluded)
+      if (!again) return
+      out = again
+    }
+    session.commitPeople(r, askedAbout(target))
+    commit(out)
   }
 
   /** Repeat whichever step failed, with the same choices. */
   function retry() {
-    if (lastPeople) void peopleDone(lastPeople)
-    else if (lastRun) void start(lastRun)
-    else screen = 'setup'
+    if (retryAction) retryAction()
+    else where = nav.back(where)
   }
 
   function cancel() {
     runId++
-    resetRun()
-    screen = 'setup'
+    retryAction = null
+    where = nav.back(where)
   }
 
   function play() {
     // Inside the click, so WebKit lets the sound start. Never awaited.
     audio.unlock()
-    screen = enoughToWrap(raw) ? 'show' : 'notEnough'
+    go(nav.push(where, enoughToWrap(raw) ? 'show' : 'notEnough'))
+  }
+
+  function pickAnotherYear() {
+    focusYears = true
+    goBack()
+  }
+
+  function onKey(e: KeyboardEvent) {
+    if (e.key !== 'Escape' || e.defaultPrevented || !nav.escGoesBack(screen)) return
+    if (screen === 'crunching') cancel()
+    else goBack()
   }
 </script>
+
+<svelte:window onkeydown={onKey} />
 
 {#if screen === 'show'}
   <Show
@@ -206,87 +364,100 @@
     reducedMotion={params.has('rm') ? params.get('rm') === '1' : undefined}
     audio={devSlide ? undefined : audio}
     endNote={fromBackup ? 'Done with the iPhone backup? Delete it in Finder → your iPhone → Manage Backups.' : undefined}
-    onExit={() => (screen = 'home')}
+    onExit={goBack}
   />
 {:else if screen === 'notEnough'}
-  <NotEnough {fromBackup} onBack={() => (screen = 'home')} />
+  <NotEnough
+    {fromBackup}
+    onBack={goBack}
+    onPickYear={!raw.meta.demo && years && years.length > 1 ? pickAnotherYear : undefined}
+  />
 {:else if screen === 'export'}
-  <Export stats={raw} onBack={() => (screen = 'home')} />
+  <Export stats={raw} onBack={goBack} />
 {:else if screen === 'debug'}
   <Debug />
 {:else if screen === 'access'}
-  <Access onNext={() => (screen = 'contacts')} onBack={() => (screen = 'welcome')} />
+  <Access onNext={() => accessDone('mac')} onBack={goBack} />
 {:else if screen === 'contacts'}
-  <Contacts
-    onNext={() => {
-      resetRun()
-      screen = 'setup'
-    }}
-    onBack={() => (screen = 'access')}
-  />
+  <Contacts onNext={contactsDone} onBack={goBack} />
 {:else if screen === 'backupGuide'}
-  <BackupGuide onNext={() => (screen = 'backupAccess')} onBack={() => (screen = 'welcome')} />
+  <BackupGuide onNext={guideDone} onBack={goBack} />
 {:else if screen === 'backupAccess'}
-  <Access purpose="backup" onNext={pickBackup} onBack={() => (screen = 'backupGuide')} />
+  <Access purpose="backup" onNext={() => accessDone('iphone')} onBack={goBack} />
 {:else if screen === 'pickBackup'}
   <PickBackup
     onPassword={(entry) => {
-      locked = entry
-      screen = 'backupPassword'
+      locked = backupEntry = entry
+      go(nav.push(where, 'backupPassword'))
     }}
-    onOpened={(entry, opened) => backupOpened(entry.id, opened)}
-    onNeedAccess={() => (screen = 'backupAccess')}
-    onBack={() => (screen = 'backupGuide')}
+    onOpened={backupOpened}
+    onNeedAccess={() => go(nav.push(where, 'backupAccess'))}
+    onGuide={() => go(nav.push(where, 'backupGuide'))}
+    onBack={goBack}
   />
 {:else if screen === 'backupPassword' && locked}
   {@const entry = locked}
   <BackupPassword
     {entry}
-    onOpened={(opened) => backupOpened(entry.id, opened)}
-    onNeedAccess={() => (screen = 'backupAccess')}
-    onBack={pickBackup}
+    onOpened={(opened) => backupOpened(entry, opened)}
+    onNeedAccess={() => go(nav.push(where, 'backupAccess'))}
+    onBack={goBack}
   />
 {:else if screen === 'setup'}
   <Setup
     busy={inFlight > 0}
-    backupYears={source === 'mac' ? undefined : backupYears}
-    onStart={start}
-    onBack={() => (source === 'mac' ? (screen = 'contacts') : pickBackup())}
+    fromBackup={source !== 'mac'}
+    years={years ?? undefined}
+    initial={lastYear === null ? undefined : { year: lastYear, includeText: session.includeText }}
+    contactsDenied={contactsDenied && source === 'mac'}
+    onYears={(list) => (session.years = years = list)}
+    onTurnOnContacts={() => go(nav.push(where, 'contacts'))}
+    onStart={(o) => wrap(o.year, o.includeText)}
+    onBack={goBack}
     onFail={fail}
   />
 {:else if screen === 'crunching'}
   <Crunching {progress} onCancel={cancel} />
 {:else if screen === 'people'}
-  <People stats={raw} onDone={peopleDone} />
+  <People
+    stats={pending ?? base}
+    initial={{ names: session.names, excluded: session.excluded, labels: session.labels }}
+    onBack={goBack}
+    onDone={peopleDone}
+  />
 {:else if screen === 'error' && error}
   <ErrorScreen
     {error}
     onRetry={retry}
-    onPickBackup={source === 'mac' ? undefined : pickBackup}
+    onPickBackup={source === 'mac' ? undefined : () => go(nav.push(where, 'pickBackup'))}
     onDemo={demo}
-    onBack={startOver}
+    onDismiss={() => (where = nav.back(where))}
+    onBack={wrapSomethingElse}
   />
 {:else if screen === 'home'}
   <Home
     year={raw.meta.year}
     demo={raw.meta.demo}
     {fromBackup}
+    {years}
+    busy={inFlight > 0}
+    {focusYears}
+    backupOpen={source !== 'mac' && backupOpen}
+    onYear={(y) => wrap(y, raw.meta.includeText)}
     onPlay={play}
-    onExport={() => (screen = 'export')}
-    onStartOver={startOver}
+    onExport={() => go(nav.push(where, 'export'))}
+    onEditPeople={() => go(nav.push(where, 'people'))}
+    onChangeOptions={() => go(nav.push(where, 'setup'))}
+    onCloseBackup={closeBackupNow}
+    onWrapSomethingElse={wrapSomethingElse}
   />
 {:else}
   <Welcome
     canReadMessages={inTauri()}
-    onStart={() => {
-      leaveBackup()
-      screen = 'access'
-    }}
-    onIphone={() => {
-      leaveBackup()
-      screen = 'backupGuide'
-    }}
+    busy={probing}
+    onStart={() => begin('mac')}
+    onIphone={() => begin('iphone')}
     onDemo={demo}
-    onDebug={import.meta.env.DEV ? () => (screen = 'debug') : undefined}
+    onDebug={import.meta.env.DEV ? () => go(nav.push(where, 'debug')) : undefined}
   />
 {/if}
