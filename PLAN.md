@@ -19,7 +19,7 @@ This file is the single source of truth: a fresh session should be able to conti
 | 8. Project website (`readreceipts.reed920.xyz`) | ✅ done (2026-12-09, merged to `main`). The user approved the look; reviewed and findings fixed. Custom domain set up, HTTPS enforced |
 | Release v0.1.0 | ✅ **published 2026-12-10** (unsigned): https://github.com/Reed08/read-receipts/releases/tag/v0.1.0. The site switched to the download automatically; the `rc` release and tag are deleted |
 | 9. Wrap an iPhone backup | ✅ done (2026-12-11, merged to `main`, not yet released). Code and security reviews done and findings fixed; the user tested it and reports it working. **v0.2.0 is not released yet** (§10) |
-| 10. Replay other years (smoother flow) | ✅ built (2026-12-11) on `m10-replay-years`, not merged. Screens approved by the user; `pnpm verify` green. Left: `/code-review high` + `/security-review` in a new **Sonnet** thread, then the user replays years on their own Mac and from a backup (release build), then merge and release v0.2.0 with M9 |
+| 10. Replay other years (smoother flow) | ✅ built (2026-12-11) on `m10-replay-years`, not merged. Screens approved by the user; `pnpm verify` green. `/code-review high` (6 findings, fixed) and `/security-review` (no findings) done. Left: the user replays years on their own Mac and from a backup (release build), then merge and release v0.2.0 with M9 |
 
 ### Decisions
 - ~~D1: Name~~ **Decided 2026-12-08: "Read Receipts".** "iMessage" (Apple) and "Wrapped" (Spotify) are trademarks, so neither goes in the product name. They may appear only as plain description, e.g. "your year in iMessages", plus a non-affiliation disclaimer in the README. Use these identifiers everywhere:
@@ -699,7 +699,7 @@ Then release **v0.2.0**, with an `-rc` dry run first.
 2. GitHub → profile Settings → Pages → **Add a verified domain** `reed920.xyz` (TXT record in Cloudflare; prevents domain takeover). The repo's Website field is already set.
 3. Repo → About → a one-line description (currently empty).
 
-**M10 is built on `m10-replay-years` (2026-12-11), not merged.** Next, in a new **Sonnet, high** thread: `/code-review high` and `/security-review` on the branch (the backup now stays in memory longer; `Close the backup` also forgets the cached years). Fix real findings with a test each. Then the user replays a few years on their own Mac and from an iPhone backup (release build), merges, and releases M9 + M10 together as v0.2.0 (`-rc` first).
+**M10 is built on `m10-replay-years` (2026-12-11), not merged.** `/code-review high` and `/security-review` are done (the review's 6 findings are fixed; the security review found nothing). Left: the user replays a few years on their own Mac and from an iPhone backup (release build), merges, and releases M9 + M10 together as v0.2.0 (`-rc` first).
 
 **M9 is merged to `main` (2026-12-11), not released.** The user tested it and reports it working. Left:
 1. **Release v0.2.0** (recommended after M10) when the user says: bump `version` in `src-tauri/tauri.conf.json` and `package.json`, an `-rc` dry run first (see "Making a release" below). The website's iPhone copy turns on by itself once 0.2.0 is published; until then the site doesn't mention it.
