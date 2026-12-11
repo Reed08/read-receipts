@@ -294,3 +294,34 @@ messagesFound: boolean, contacts: ContactsStatus,
 usingFixture: boolean, };
 
 export type ContactsStatus = "granted" | "denied" | "notDetermined";
+
+export type BackupEntry = { 
+/**
+ * How the front end refers to it; only meaningful while the app runs.
+ * The front end never sees or sends the folder's path.
+ */
+id: string, deviceName: string | null, iosVersion: string | null, 
+/**
+ * RFC 3339.
+ */
+lastBackup: string | null, encrypted: boolean, };
+
+export type BackupList = { 
+/**
+ * Full Disk Access is needed before the backup folder can be read.
+ */
+needsAccess: boolean, 
+/**
+ * Newest first.
+ */
+backups: Array<BackupEntry>, 
+/**
+ * `true` in debug builds listing the synthetic fixtures.
+ */
+usingFixture: boolean, };
+
+export type OpenedBackup = { 
+/**
+ * Years with messages, newest first.
+ */
+years: Array<number>, encrypted: boolean, };

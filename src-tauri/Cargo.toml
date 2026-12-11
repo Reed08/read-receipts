@@ -23,6 +23,10 @@ tracing-subscriber = { version = "0.3", default-features = false, features = ["f
 sys-locale = "0.3"
 receipts-core = { path = "../crates/receipts-core" }
 tauri-plugin-dialog = "2.9.0"
+zeroize = "1"
+
+[dev-dependencies]
+synth-db = { path = "../crates/synth-db" }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 receipts-macos = { path = "../crates/receipts-macos" }

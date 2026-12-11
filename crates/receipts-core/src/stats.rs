@@ -420,6 +420,40 @@ pub struct AccessStatus {
     pub using_fixture: bool,
 }
 
+/// An iPhone backup the user can pick. Holds the device's name, so no `Debug`.
+#[derive(Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct BackupEntry {
+    /// How the front end refers to it; only meaningful while the app runs.
+    /// The front end never sees or sends the folder's path.
+    pub id: String,
+    pub device_name: Option<String>,
+    pub ios_version: Option<String>,
+    /// RFC 3339.
+    pub last_backup: Option<String>,
+    pub encrypted: bool,
+}
+
+#[derive(Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct BackupList {
+    /// Full Disk Access is needed before the backup folder can be read.
+    pub needs_access: bool,
+    /// Newest first.
+    pub backups: Vec<BackupEntry>,
+    /// `true` in debug builds listing the synthetic fixtures.
+    pub using_fixture: bool,
+}
+
+/// What the front end learns from unlocking a backup. Nothing about the phone.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct OpenedBackup {
+    /// Years with messages, newest first.
+    pub years: Vec<i32>,
+    pub encrypted: bool,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub enum ContactsStatus {

@@ -6,6 +6,10 @@ const COMMANDS: &[&str] = &[
     "save_file",
     "open_privacy_settings",
     "relaunch",
+    "list_backups",
+    "pick_backup_folder",
+    "open_backup",
+    "close_backup",
     "log_smoke",
 ];
 

@@ -2886,12 +2886,14 @@ dependencies = [
  "receipts-macos",
  "serde",
  "serde_json",
+ "synth-db",
  "sys-locale",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",
  "tracing",
  "tracing-subscriber",
+ "zeroize",
 ]
 
 [[package]]
