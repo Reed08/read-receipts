@@ -2879,7 +2879,7 @@ checksum = "20675572f6f24e9e76ef639bc5552774ed45f1c30e2951e1e99c59888861c539"
 
 [[package]]
 name = "read-receipts"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "chrono",
  "receipts-core",
@@ -2898,7 +2898,7 @@ dependencies = [
 
 [[package]]
 name = "receipts-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "aes",
  "aes-kw",
@@ -2926,7 +2926,7 @@ dependencies = [
 
 [[package]]
 name = "receipts-macos"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "block2",
  "objc2",
@@ -3646,7 +3646,7 @@ dependencies = [
 
 [[package]]
 name = "synth-db"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "aes-kw",
  "chrono",
