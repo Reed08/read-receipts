@@ -144,6 +144,10 @@ connect-src ipc: http://ipc.localhost</code></pre>
         <!--@if !signed-->
         <p>The app isn’t notarized yet, so macOS blocks it the first time. The <a href="../#install">install guide</a> shows the System Settings way. If you prefer Terminal, this removes the download quarantine flag (only do this for a download you trust):</p>
         <pre tabindex="0"><code>xattr -dr com.apple.quarantine "/Applications/Read Receipts.app"</code></pre>
+        <!--@else-->
+        <p>Releases from 0.2.0 on are signed with my Developer ID and notarized by Apple. To check the app you installed, run:</p>
+        <pre tabindex="0"><code>spctl --assess --verbose=2 "/Applications/Read Receipts.app"</code></pre>
+        <p>It should say <code>accepted</code> and <code>source=Notarized Developer ID</code>.</p>
         <!--@end-->
       </section>
 

@@ -15,7 +15,7 @@ pnpm build:site    # → site/dist, then checks links and that nothing loads fro
 
 - **Rules:** no analytics, cookies, third-party scripts, fonts or embeds, and no network requests at runtime. The production build adds a Content Security Policy that only allows the site's own files.
 - **Colours** are generated from `src/lib/look/tokens.ts` at build time (`build/tokens-css.ts`), and the fonts are the app's own files.
-- **Switches** are in `build/config.ts`. `SIGNED = false` shows the "Open Anyway" install step; set it to `true` once releases are signed.
+- **Switches** are in `build/config.ts`, and they follow the latest published release, so copy for a new version can be merged before it ships. `hasIphoneBackup` shows the iPhone copy from 0.2.0 (`IPHONE_SINCE`). `isSigned` drops the "Open Anyway" install step from 0.2.0, the first release signed and notarized by Apple (`SIGNED_SINCE`).
 - **Download button:** reads "Coming soon" unless the build gets `SITE_VERSION` (like `v0.1.0`) and `SITE_DMG_BYTES`.
 
 ## Publishing
