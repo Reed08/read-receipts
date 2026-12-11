@@ -19,7 +19,7 @@ This file is the single source of truth: a fresh session should be able to conti
 | 8. Project website (`readreceipts.reed920.xyz`) | ✅ done (2026-12-09, merged to `main`). The user approved the look; reviewed and findings fixed. Custom domain set up, HTTPS enforced |
 | Release v0.1.0 | ✅ **published 2026-12-10** (unsigned): https://github.com/Reed08/read-receipts/releases/tag/v0.1.0. The site switched to the download automatically; the `rc` release and tag are deleted |
 | 9. Wrap an iPhone backup | ✅ done (2026-12-11, merged to `main`, not yet released). Code and security reviews done and findings fixed; the user tested it and reports it working. **v0.2.0 is not released yet** (§10) |
-| 10. Replay other years (smoother flow) | 📝 planned (2026-12-11, §8 M10). Next: **Sonnet, high**, in a new thread on branch `m10-replay-years` |
+| 10. Replay other years (smoother flow) | ✅ built (2026-12-11) on `m10-replay-years`, not merged. Screens approved by the user; `pnpm verify` green. `/code-review high` (6 findings, fixed) and `/security-review` (no findings) done. Left: the user replays years on their own Mac and from a backup (release build), then merge and release v0.2.0 with M9 |
 
 ### Decisions
 - ~~D1: Name~~ **Decided 2026-12-08: "Read Receipts".** "iMessage" (Apple) and "Wrapped" (Spotify) are trademarks, so neither goes in the product name. They may appear only as plain description, e.g. "your year in iMessages", plus a non-affiliation disclaimer in the README. Use these identifiers everywhere:
@@ -587,6 +587,15 @@ Then release **v0.2.0**, with an `-rc` dry run first.
 - `/code-review high` has run, plus `/security-review` (the backup now stays in memory longer).
 - The user replays a few years on their own Mac and from an iPhone backup (release build).
 
+**Result (2026-12-11):** all six scope items done; the user approved the screens at the checkpoint. Item 5 needed no Rust changes. Item 6: README "Other years" and the site FAQ "Can I see other years?", both behind the existing `iphone` release gate (≥ 0.2.0), so they appear with M9's copy. `pnpm verify` green (387 TS tests); 53 app-level checks pass in headless WebKit on the production build.
+- `src/lib/flow/nav.ts`: the history (`push` returns to a screen already in it instead of stacking a copy; `replace`), Crunching/Error as overlays that sit on the stack without changing it (so Cancel/Esc return to the origin), `entryFor` / `afterAccess` / `afterGuide`. 
+- `src/lib/flow/session.ts`: `Session` (choices, `seen`, years, the stats cache keyed by source + year + words + sorted left-out list) and `needsPeopleStep`. The first People step in a session always shows (it's also where people are left out); later ones only for unnamed top people not asked about yet.
+- `App.svelte` uses both; `lastRun` / `lastPeople` became one `retryAction`. A new year's stats wait in `pending` while People shows, so Back from People drops them and Home keeps the old year. A closed encrypted backup asks for its password again and then carries on with the year chosen (`afterUnlock`); an unencrypted one just reopens inside the crunch.
+- Screens: Home (year buttons, Edit people, Change options, Close the backup, Wrap something else), Setup (prefill, Contacts note, `fromBackup`/`years` props), People (Back, prefill, a "Left out" list to bring people back), NotEnough ("Pick another year"), PickBackup ("How do I make a backup?"), ErrorScreen (Back), Welcome (disabled while the permission check runs).
+- Tests: `nav.test.ts` and `session.test.ts` (386 TS tests in all). App-level checks (53) ran in headless WebKit on the production build under the app's CSP and a frozen `Object.prototype`, with `invoke` mocked from `fixtures/demo-stats.json` (not bridged to Rust, since this milestone changes no Rust). They cover the six scenarios in the plan plus Esc, People's Back, Change options, NotEnough → Pick another year, and error → Try again/Back. The script lives in the session scratchpad, not the repo.
+- **Code review fixes (2026-12-11, 2 important, 4 nits):** turning Contacts on drops the cached years (`contactsDone`); the permission checks drop a late answer if the user moved meanwhile (`afterCheck`); the year/words choice of an abandoned People step no longer reaches Change options (`draft` vs the committed year); the Home focus request is used once (`onFocused`); `backup/blocked` has a plain explanation; `retryAction` is cleared when an error or the password prompt is backed out of. The WebKit checks now number 60 (new ones for Contacts, a slow check plus Esc, the focus request and the abandoned People step; the `retryAction` fix is covered by reasoning only).
+- Decision (user, 2026-12-11): "Close the backup" also forgets every year computed from it (`Session.forgetStats`); the choices stay. The year on screen stays until another is picked, and any other year, even one wrapped before, asks for the password.
+
 **Release:** v0.2.0 isn't out yet, so I recommend shipping M9 and M10 together as **v0.2.0**: one onboarding change for users, one `-rc` test and one round of site copy. If v0.2.0 goes out first, M10 becomes v0.3.0.
 
 ---
@@ -690,7 +699,7 @@ Then release **v0.2.0**, with an `-rc` dry run first.
 2. GitHub → profile Settings → Pages → **Add a verified domain** `reed920.xyz` (TXT record in Cloudflare; prevents domain takeover). The repo's Website field is already set.
 3. Repo → About → a one-line description (currently empty).
 
-**Next: M10, replay other years** (§8). Start a new **Sonnet, high** thread: "Read CLAUDE.md and PLAN.md, then do milestone 10." It stops at the screens checkpoint for the user. Before merging: `/code-review high` + `/security-review`. Then release M9 + M10 together as v0.2.0 (recommended).
+**M10 is built on `m10-replay-years` (2026-12-11), not merged.** `/code-review high` and `/security-review` are done (the review's 6 findings are fixed; the security review found nothing). Left: the user replays a few years on their own Mac and from an iPhone backup (release build), merges, and releases M9 + M10 together as v0.2.0 (`-rc` first).
 
 **M9 is merged to `main` (2026-12-11), not released.** The user tested it and reports it working. Left:
 1. **Release v0.2.0** (recommended after M10) when the user says: bump `version` in `src-tauri/tauri.conf.json` and `package.json`, an `-rc` dry run first (see "Making a release" below). The website's iPhone copy turns on by itself once 0.2.0 is published; until then the site doesn't mention it.

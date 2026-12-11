@@ -1,5 +1,6 @@
 <script lang="ts">
-  // Step 3: year and privacy options.
+  // Step 3: year and privacy options. Also "Change options" from Home, with the
+  // last choices filled in.
   import { onMount } from 'svelte'
   import { availableYears } from '../lib/api'
   import { defaultYear } from '../lib/flow/flow'
@@ -8,23 +9,44 @@
   interface Props {
     /** An earlier, cancelled run is still finishing. */
     busy?: boolean
-    /** The years in an opened iPhone backup. Absent when reading this Mac. */
-    backupYears?: number[]
+    /** Reading an iPhone backup (its years are always given) rather than this Mac. */
+    fromBackup?: boolean
+    /** Years already known: an opened backup's, or from an earlier visit. Looked up when absent. */
+    years?: number[]
+    /** The choices from the last wrap, to start from. */
+    initial?: { year: number; includeText: boolean }
+    /** Contacts access is off, so people show as numbers. */
+    contactsDenied?: boolean
+    onYears?(years: number[]): void
+    onTurnOnContacts?(): void
     onStart(opts: { year: number; includeText: boolean }): void
     onBack(): void
     onFail(e: FriendlyError): void
   }
-  let { busy = false, backupYears, onStart, onBack, onFail }: Props = $props()
+  let {
+    busy = false,
+    fromBackup = false,
+    years: known,
+    initial,
+    contactsDenied = false,
+    onYears,
+    onTurnOnContacts,
+    onStart,
+    onBack,
+    onFail,
+  }: Props = $props()
 
   let years = $state<number[] | null>(null)
   let year = $state<number | null>(null)
-  let includeText = $state(false)
+  // svelte-ignore state_referenced_locally
+  let includeText = $state(initial?.includeText ?? false)
 
   onMount(async () => {
     try {
-      const list = backupYears ?? (await availableYears(null))
+      const list = known ?? (await availableYears(null))
+      if (!known) onYears?.(list)
       years = list
-      year = defaultYear(list, new Date().getFullYear())
+      year = initial && list.includes(initial.year) ? initial.year : defaultYear(list, new Date().getFullYear())
     } catch (e) {
       onFail(friendlyError(e))
     }
@@ -36,7 +58,7 @@
   {#if years === null}
     <p class="muted" role="status">Looking through your history…</p>
   {:else if years.length === 0}
-    {#if backupYears}
+    {#if fromBackup}
       <p>
         No messages found in this backup. A backup only has what’s stored on the iPhone. Check that your messages show up
         in Messages on the phone, then back it up again.
@@ -62,6 +84,12 @@
         </span>
       </span>
     </label>
+    {#if contactsDenied && onTurnOnContacts}
+      <p class="muted" role="status">
+        Names are off because Contacts access is off.
+        <button class="linkish" onclick={onTurnOnContacts}>Turn on</button>
+      </p>
+    {/if}
     <p class="muted">Next you can leave people out and name anyone shown as a number.</p>
     <div class="row">
       <button class="btn" disabled={year === null || busy} onclick={() => year !== null && onStart({ year, includeText })}>

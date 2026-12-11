@@ -8,9 +8,11 @@
     /** Set when reading an iPhone backup: go back and choose one. */
     onPickBackup?(): void
     onDemo(): void
+    /** Close this and return to the screen that asked. */
+    onDismiss(): void
     onBack(): void
   }
-  let { error, onRetry, onPickBackup, onDemo, onBack }: Props = $props()
+  let { error, onRetry, onPickBackup, onDemo, onDismiss, onBack }: Props = $props()
 
   let failed = $state('')
   async function attempt(fn: () => Promise<void>) {
@@ -38,5 +40,6 @@
     <button class="btn secondary" onclick={onDemo}>Play the demo</button>
   </div>
   {#if failed}<p class="muted" role="alert">{failed}</p>{/if}
+  <button class="linkish" onclick={onDismiss}>Back</button>
   <button class="linkish" onclick={onBack}>Start over</button>
 </main>

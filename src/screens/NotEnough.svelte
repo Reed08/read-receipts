@@ -3,8 +3,14 @@
   import { MIN_MESSAGES } from '../lib/slides/registry'
   import { fmt } from '../lib/look/text'
 
-  /** `fromBackup`: these messages came from an iPhone backup. */
-  let { fromBackup = false, onBack }: { fromBackup?: boolean; onBack(): void } = $props()
+  interface Props {
+    /** These messages came from an iPhone backup. */
+    fromBackup?: boolean
+    onBack(): void
+    /** Absent when there's no other year to pick. */
+    onPickYear?(): void
+  }
+  let { fromBackup = false, onBack, onPickYear }: Props = $props()
 </script>
 
 <main>
@@ -19,7 +25,8 @@
       Apps → Messages → Keep Messages) or hasn’t downloaded from iCloud aren’t in it.
     </p>
   {/if}
-  <button onclick={onBack}>Back</button>
+  {#if onPickYear}<button onclick={onPickYear}>Pick another year</button>{/if}
+  <button class:secondary={!!onPickYear} onclick={onBack}>Back</button>
 </main>
 
 <style>
@@ -46,6 +53,10 @@
     background: var(--accent);
     color: white;
     cursor: pointer;
-    margin-top: 1rem;
+    margin: 1rem 0.5rem 0 0;
+  }
+  button.secondary {
+    background: transparent;
+    color: var(--accent);
   }
 </style>
