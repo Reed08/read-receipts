@@ -18,7 +18,7 @@ This file is the single source of truth: a fresh session should be able to conti
 | 7. People count ("texted N people") | ✅ done (2026-12-09, merged to `main`). Reviewed and findings fixed; self-chats are ignored; the user approved the two slides |
 | 8. Project website (`readreceipts.reed920.xyz`) | ✅ done (2026-12-09, merged to `main`). The user approved the look; reviewed and findings fixed. Custom domain set up, HTTPS enforced |
 | Release v0.1.0 | ✅ **published 2026-12-10** (unsigned): https://github.com/Reed08/read-receipts/releases/tag/v0.1.0. The site switched to the download automatically; the `rc` release and tag are deleted |
-| 9. Wrap an iPhone backup | 🔎 built (2026-12-10) on branch `m9-iphone-backup`, **not merged**. Code and security reviews done, all findings fixed. Waiting on: the user approving the new screens, then merge, the real-iPhone check and v0.2.0 (§10) |
+| 9. Wrap an iPhone backup | ✅ done (2026-12-11, merged to `main`, not yet released). Code and security reviews done and findings fixed; the user tested it and reports it working. **v0.2.0 is not released yet** (§10) |
 
 ### Decisions
 - ~~D1: Name~~ **Decided 2026-12-08: "Read Receipts".** "iMessage" (Apple) and "Wrapped" (Spotify) are trademarks, so neither goes in the product name. They may appear only as plain description, e.g. "your year in iMessages", plus a non-affiliation disclaimer in the README. Use these identifiers everywhere:
@@ -590,18 +590,16 @@ Then release **v0.2.0**, with an `-rc` dry run first.
 | 2026-12-10 | **M9 reviews:** the security review found nothing; the code review's 8 findings are fixed, each Rust one with a test. A damaged `Manifest.plist` is `Damaged` on open (listing still tolerates it); an unreadable subfolder is skipped, and only an unreadable *root* means "needs Full Disk Access"; an unreadable address book is never fatal; a file the index lists but the disk lacks is `Incomplete`; backup phone numbers use the phone's region; permission errors offer "Allow access"; a hand-picked folder shows "Opening…". The site no longer says derived keys are wiped: crabapple leaves its intermediate PBKDF2 output (and, on a wrong password, the main key) in freed memory. |
 
 ## 10. Next steps
-**State (2026-12-10):** **v0.1.0 is out.** M1–M8 merged and pushed; M9 is on its branch. The website (`https://readreceipts.reed920.xyz`) shows "Download for Mac · Version 0.1.0 · 15 MB"; the download link, `SHA256SUMS.txt`, the demo's end card and the tech page's checksum link all point at the release. Releases now keep only `Read-Receipts.dmg` and `SHA256SUMS.txt` (`release.yml` removes tauri-action's extra files).
+**State (2026-12-10):** **v0.1.0 is out.** M1–M8 merged and pushed; M9 merged (not yet pushed or released). The website (`https://readreceipts.reed920.xyz`) shows "Download for Mac · Version 0.1.0 · 15 MB"; the download link, `SHA256SUMS.txt`, the demo's end card and the tech page's checksum link all point at the release. Releases now keep only `Read-Receipts.dmg` and `SHA256SUMS.txt` (`release.yml` removes tauri-action's extra files).
 
 **Possibly still open (unconfirmed by the user):**
 1. Open the demo in Firefox once, and check a link pasted into Messages shows the preview image.
 2. GitHub → profile Settings → Pages → **Add a verified domain** `reed920.xyz` (TXT record in Cloudflare; prevents domain takeover). The repo's Website field is already set.
 3. Repo → About → a one-line description (currently empty).
 
-**M9 is built on `m9-iphone-backup`, not merged** (§8 M9 has the result). In order:
-1. **The user approves the new screens:** `pnpm synth`, then `pnpm tauri dev` → "Wrap an iPhone instead". The fixture backups show up; the encrypted one's password is `fixture`.
-2. Merge to `main` (the user says when). Reviews are done (2026-12-10), so no further pass is needed unless something big changes.
-3. **The user's real-iPhone check:** `docs/REAL_DATA_SMOKE_TEST.md` → "iPhone backup", release build, counts only. If it turns up bugs: **Sonnet, medium** (Opus, high if stuck).
-4. Release **v0.2.0** with an `-rc` dry run first. The website's iPhone copy turns on by itself once it's published.
+**M9 is merged to `main` (2026-12-11), not released.** The user tested it and reports it working. Left:
+1. **Release v0.2.0** when the user says: bump `version` in `src-tauri/tauri.conf.json` and `package.json`, an `-rc` dry run first (see "Making a release" below). The website's iPhone copy turns on by itself once 0.2.0 is published; until then the site doesn't mention it.
+2. Optional: the "iPhone backup" part of `docs/REAL_DATA_SMOKE_TEST.md` records what to check on a real phone (newest messages present, counts vs. the Mac, an encrypted backup's unlock time and memory), if any of it wasn't covered.
 
 **Later (not planned yet; start an Opus planning thread for any of these):**
 - **Signing and notarization:** an Apple Developer ID, the secrets at the top of `release.yml`, then set `SIGNED = true` in `site/build/config.ts` (removes the "Open Anyway" step and the "I haven't paid Apple yet" copy).
