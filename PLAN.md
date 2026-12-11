@@ -18,6 +18,7 @@ This file is the single source of truth: a fresh session should be able to conti
 | 7. People count ("texted N people") | ✅ done (2026-12-09, merged to `main`). Reviewed and findings fixed; self-chats are ignored; the user approved the two slides |
 | 8. Project website (`readreceipts.reed920.xyz`) | ✅ done (2026-12-09, merged to `main`). The user approved the look; reviewed and findings fixed. Custom domain set up, HTTPS enforced |
 | Release v0.1.0 | ✅ **published 2026-12-10** (unsigned): https://github.com/Reed08/read-receipts/releases/tag/v0.1.0. The site switched to the download automatically; the `rc` release and tag are deleted |
+| 9. Wrap an iPhone backup | 📝 planned (2026-12-10, §8 M9). Next: **Sonnet, high**, in a new thread on branch `m9-iphone-backup` |
 
 ### Decisions
 - ~~D1: Name~~ **Decided 2026-12-08: "Read Receipts".** "iMessage" (Apple) and "Wrapped" (Spotify) are trademarks, so neither goes in the product name. They may appear only as plain description, e.g. "your year in iMessages", plus a non-affiliation disclaimer in the README. Use these identifiers everywhere:
@@ -44,6 +45,7 @@ This file is the single source of truth: a fresh session should be able to conti
 4. **Bonus Round** (opt-in after the finale): text-based slides and the interactive game.
 5. **Share:** MP4 (1080×1920, rendered frame by frame): the ≤ 60 s highlight by default, or the full show or a custom pick of slides; a PNG of any slide (Summary Card by default); names-redaction choice.
 6. **Demo mode:** the whole experience runs on bundled fake data, with no permissions needed.
+7. **iPhone backup mode** (M9, planned): wrap an iPhone from a local Finder backup on any Mac, unencrypted or encrypted.
 
 ---
 
@@ -402,6 +404,90 @@ The same filters as everything else apply: businesses, short codes and spam chat
 **Tests/checks:** `pnpm build:site` in verify; a link check over `site/dist` (internal links and anchors resolve); the URL grep; the demo mounts without Tauri (a vitest or headless-WebKit smoke check); headless screenshots at 390×844 and 1440×900 in WebKit and Chromium; Lighthouse-style basics by hand (no layout shift from fonts: preload + `font-display: swap` with metric-matched fallback).
 **Done when:** `pnpm verify` is green, the user approves the look, the site builds in CI, and (after the user's steps) `https://readreceipts.reed920.xyz` serves it over HTTPS with the button showing "Coming soon" until v0.1.0 is published.
 
+### M9: Wrap an iPhone backup
+**Why:** people with an iPhone but no Mac of their own (or whose Mac doesn't have their messages) can't use the app today. Planned 2026-12-10 at the user's request; Windows support is out of scope.
+**What's possible (researched 2026-12-10):**
+- **On the iPhone itself: impossible.** iOS gives no app (App Store or sideloaded) access to Messages history; only a jailbreak could, and we won't ask for that.
+- **Reading a plugged-in iPhone directly: not possible.** Over USB, iOS only hands out the Messages database through its backup service, which backs up the whole phone, not one file.
+- **A local Finder backup on any Mac: works.** The Mac doesn't have to be the phone owner's. Over a cable, a backup is much faster than syncing messages to another Apple Account through iCloud, but it's still the whole phone (roughly 10–60 min). The backup holds the iPhone's Messages database (`HomeDomain` `Library/SMS/sms.db`, stored as `3d/3d0d7e5fb2ce288813306e4d4636395e047a3d28`) and its contacts (`HomeDomain` `Library/AddressBook/AddressBook.sqlitedb`). It also has the phone's SMS/green-bubble history, which a Mac often lacks.
+
+**What already exists:**
+- `imessage-database` 5.0.1 understands backup layouts: `DEFAULT_PATH_IOS`, `default_backup_roots()` (`~/Library/Application Support/MobileSync/Backup`), and `path_hint` diagnostics such as `BackupWithoutMessages` and `LegacyBackupLayout` (pre-iOS 10; backups older than iOS 13 aren't supported). It **does not decrypt** encrypted backups.
+- **`crabapple`** (same author as `imessage-database`, GPL-3.0-or-later, 0.4.8 from 2026-10-29) decrypts encrypted Finder backups (iOS 10.2+). Its pure-Rust crypto (`aes`, `aes-kw`, `cbc`, `pbkdf2`, `sha1`, `sha2`) has no OpenSSL. It depends on `rusqlite` **=0.41.1, bundled**, the same version `imessage-database` pins, so there's one SQLite in the build. The README shows `Backup::open(folder, &Authentication::Password(..))`, `entries()`, and `decrypt_entry` (to memory) / `decrypt_entry_stream`. **Check the real rustdoc before use**; the README is all that's been read.
+- Our engine, slides and export don't change. A backup only adds a new **source** (a `Connection` to that `sms.db`) and a new **contacts provider**.
+
+**Decisions:**
+1. **Both unencrypted and encrypted backups** (Apple recommends encrypting, and many phones already have it on). The password lives only in memory for the unlock call: never stored, logged or sent back to the UI, and the field clears afterwards. Keep no derived key either (`decryption_key_hex` stays unused).
+2. **Nothing is written to disk, as in §6.** `sms.db` and `AddressBook.sqlitedb` are read (or decrypted) **into memory**, then opened with rusqlite's `deserialize` (the `serialize` feature on our `rusqlite =0.41.1`; check the exact API). The connection is set `query_only`. The same path serves unencrypted backups, so both modes behave the same, and the backup folder is only ever opened for reading. Expect memory of roughly the size of `sms.db` (often 0.1–2 GB) for the length of the compute. Drop the buffer as soon as the stats exist.
+3. **Only two files** are read from a backup: the Messages database and the address book. No attachments, photos or other app data (we don't need them; the engine counts attachment messages from the `message` table).
+4. **Names come from the phone's contacts** in the backup, through the existing `ContactsProvider` trait (`BackupContacts`), not from the Mac's Contacts (that's the Mac owner's address book). No Contacts prompt in backup mode; the "Who's this?" screen still works.
+5. **The app never deletes or changes the backup** (read-only, like `chat.db`). After the show, it tells people how to delete it themselves: Finder → the iPhone → Manage Backups → Delete. This matters most on a friend's Mac.
+6. **Full Disk Access is still required:** the backup folder is under `~/Library`, which TCC protects. Reuse the existing Access screen. Add a check that works on a Mac where Messages was never set up: the backup root's listing either succeeds or fails with a permission error.
+7. **Finding backups:** list what's in `default_backup_roots()`, newest first, with the device name, iOS version, backup date and a lock icon if encrypted. That metadata comes from `Info.plist` / `Manifest.plist`, which aren't encrypted. Device names are personal data, so never log them. Also allow **"Choose another folder…"** for a backup that was moved, using a Rust-side folder picker (the dialog plugin, Rust-only, as with `save_file`; no new front-end permissions).
+
+**To settle in step 1 (spike), before building UI:**
+- **WAL:** does a backup ever include a non-empty `sms.db-wal` next to `sms.db`? Check what's on record for backups (and what `imessage-exporter` does). If it can, recent messages would be missing from `sms.db` alone. In that case, apply the WAL's committed frames to the in-memory image: a small pure function, tested with a synthetic WAL-mode DB. **Do not** fall back to temp files without asking the user (it would put message data on disk).
+- **Messages in iCloud:** sources agree that **iCloud** backups leave messages out when Messages in iCloud is on, but none confirm what a **local** backup does. Expected: the local backup has `sms.db`, but it holds only the messages kept on the phone (old ones may have been offloaded, and "Keep Messages: 30 days / 1 year" deletes them). Handle an empty or thin result with the existing `BackupWithoutMessages` hint and the `NotEnough` screen, plus a plain explanation. The user confirms this on real data at the end (below).
+- `crabapple`'s real API: lookup by domain + relative path, the in-memory decrypt, errors for a wrong password vs a damaged backup, and whether it can **encrypt** (for the fixture). Pin it exactly (`=0.4.8`). Run `cargo deny` (license and duplicate-crate checks) and `cargo tree -d` (no second `libsqlite3-sys`).
+- `AddressBook.sqlitedb` schema (`ABPerson` names, `ABMultiValue` phones/emails by `property`): take it from public documentation and `crabapple`/forensics sources, **never from a real address book**.
+
+**Scope:**
+1. **`receipts-core`:**
+   - a `backup` module (`list_backups`, `open_backup(path, password?) -> BackupData { messages: Connection, contacts: BackupContacts }`) behind the source adapter
+   - `source::load` / `available_years` take an opened `Db` instead of a path, so `chat.db` and a backup share all the code after opening
+   - friendly errors: wrong password, not a backup, still backing up / incomplete, too old, no Messages in this backup
+2. **Data-path guard:** debug builds refuse `~/Library/Application Support/MobileSync` (as given and with symlinks resolved) unless `IMW_ALLOW_REAL_DATA=1`, which Claude never sets. They default to the fixture backups instead.
+3. **`synth-db`:** also writes `fixtures/backup/` (unencrypted: `Manifest.db`, `Manifest.plist`, `Info.plist`, `Status.plist`, the hashed `sms.db` = the existing synthetic DB, and a synthetic `AddressBook.sqlitedb` built from `contacts.json`). It also writes `fixtures/backup-encrypted/` (password `fixture`, with **tiny PBKDF2 iteration counts** in the keybag so tests are fast). Use `crabapple` to encrypt if it can; otherwise write a test-only encryptor in `synth-db` and prove it by round-tripping through `crabapple`. Gitignored, like the other fixtures.
+4. **Tauri commands:**
+   - `list_backups()`
+   - `pick_backup_folder()` (Rust-side dialog)
+   - `open_backup(id, password?)`, returning metadata only: years and whether it's encrypted, never device data the UI doesn't need
+   - `compute_stats` gains a `source: 'mac' | { backup: id }`
+   
+   Grant each command explicitly in `capabilities/default.json` and `build.rs`, as now.
+5. **Onboarding:** Welcome gets a secondary **"Wrap an iPhone instead"**. The flow is:
+   - **Back up your iPhone:** a guide with simple drawn steps: plug in, tap Trust, open Finder, pick the iPhone, "Back up all of the data on your iPhone to this Mac", optionally "Encrypt local backup", then Back Up Now and wait. Say plainly that it's the whole phone and can take a while. On someone else's Mac, recommend encrypting and deleting the backup afterwards.
+   - **Full Disk Access**, as now
+   - **Pick a backup**
+   - **Password**, if it's encrypted. "Unlocking…" can take several seconds (Apple's key derivation is deliberately slow). Show a wrong-password message, and a short note that Apple can't recover a forgotten backup password.
+   - **Setup** (year, words)
+   - **Crunching**
+   - **People**
+   - **Home**
+   
+   Home and the end of the show carry a quiet **"Delete the backup when you're done"** with the Finder steps. "Who's this?" and every privacy option work unchanged.
+6. **Copy: website, README and docs:**
+   - lay page FAQ: "I don't have a Mac" now says you can borrow one and back up your iPhone to it; "My iPhone texts aren't showing" mentions the backup option
+   - an install-page note
+   - a tech-page section: how backup mode works, that only two files are read, that decryption happens in memory and nothing is written, and that the password is never stored
+   - README
+   - `docs/REAL_DATA_SMOKE_TEST.md` gets an iPhone-backup section
+   
+   First person singular (see memory: copy uses "I").
+7. **CLAUDE.md privacy rules** already list the backup folder (added with this plan).
+
+**Tests:**
+- **Planted facts through a backup:** the stats from `fixtures/backup/` and `fixtures/backup-encrypted/` must **equal** the stats from `synthetic.db` plus `contacts.json`. This is the key invariant.
+- **Encrypted backups:** a wrong password fails cleanly.
+- **Bad backups:** missing `sms.db`, a legacy layout, and a non-backup folder each give a friendly error.
+- **Listing:** backups are parsed and sorted, and encrypted ones are flagged.
+- **Contacts:** `BackupContacts` matches `FakeContacts` names.
+- **Guard:** refuses MobileSync paths as given and via a symlink.
+- **Nothing written, nothing changed:**
+  - the fixture folder's files keep their hashes and mtimes
+  - no new files appear in the temp dir or the app's data dirs during a compute
+- **Nothing logged:** no device name, password or contact text in logs (the existing log checks pattern).
+- **WAL:** if the spike says it's needed, WAL application tests with a synthetic WAL-mode DB (committed vs uncommitted frames, salt changes).
+- **Headless WebKit:** the new screens at app size, and the whole backup flow end to end against the fixture backups (debug build).
+
+**Done when:**
+- `pnpm verify` is green and the planted facts pass through both fixture backups.
+- The user approves the new onboarding screens.
+- A `/security-review` has run on the branch before merging (it handles passwords and a second data source).
+- **The user's own real-data check** (release build, counts only) passes. The user backs up their own iPhone, ideally once unencrypted and once encrypted. The app should find it, unlock it, and give counts in line with the Mac's for the same year: the backup may have more (SMS) or fewer (offloaded messages). Then the user deletes the backup.
+
+Then release **v0.2.0**, with an `-rc` dry run first.
+
 ---
 
 ## 9. Decision log
@@ -486,6 +572,7 @@ The same filters as everything else apply: businesses, short codes and spam chat
 | 2026-12-09 | M8 website: `site/` (Vite multi-page; plain HTML for content pages, the app's real `Show` for the demo), GitHub Pages via Actions, custom domain `readreceipts.reed920.xyz` (Cloudflare DNS, DNS-only CNAME). Download via the fixed-name latest-release asset so lay users never see GitHub. No analytics or third-party requests on the site either. |
 | 2026-12-09 | Bundle id changed to **`xyz.reed920.readreceipts`** (reverse of the domain the user owns), before v0.1.0 so no user has grants under the old one. README's install step points at the website. |
 | 2026-12-10 | **Release dry run `v0.1.0-rc.1`:** Release (10 min), CI and Website runs all green. The draft is marked prerelease, with `Read.Receipts_0.1.0_universal.dmg`, `Read-Receipts.dmg` (identical, 15.4 MB), `SHA256SUMS.txt` (matches) and a `Read.Receipts_universal.app.tar.gz` (tauri-action's default; harmless). Inspected without launching: bundle id `xyz.reed920.readreceipts`, version 0.1.0, min macOS 14.0, universal (x86_64 + arm64), ad-hoc signed with hardened runtime, the Contacts entitlement and usage string present, Gatekeeper rejects it (expected: unsigned). The live site still says Coming soon, and the latest-download link 404s until v0.1.0 is published (expected). |
+| 2026-12-10 | **M9 planned: wrap an iPhone backup.** There's no way to read Messages on the iPhone itself or from a plugged-in iPhone without a backup, so a local Finder backup on any Mac is the source. `crabapple` (GPL-3.0+, same `rusqlite =0.41.1` as `imessage-database`) decrypts encrypted backups. Both files are read into memory (rusqlite `deserialize`); nothing is written to disk, and the backup is never changed or deleted by the app. Names come from the backup's address book, not the Mac's Contacts. Windows is out of scope. |
 | 2026-12-10 | **v0.1.0 published** (unsigned). Releases keep only `Read-Receipts.dmg` + `SHA256SUMS.txt`: the release step deletes every other asset (tauri-action's versioned DMG and `.app.tar.gz`). |
 
 ## 10. Next steps
@@ -495,6 +582,8 @@ The same filters as everything else apply: businesses, short codes and spam chat
 1. Open the demo in Firefox once, and check a link pasted into Messages shows the preview image.
 2. GitHub → profile Settings → Pages → **Add a verified domain** `reed920.xyz` (TXT record in Cloudflare; prevents domain takeover). The repo's Website field is already set.
 3. Repo → About → a one-line description (currently empty).
+
+**Next: M9, wrap an iPhone backup** (§8). Start a new **Sonnet, high** thread: "Read CLAUDE.md and PLAN.md, then do milestone 9." Its first step is the spike (WAL, `crabapple`'s real API, the address book schema); escalate any of the decisions in M9 that the spike breaks (especially anything that would write message data to disk). Before merging: `/code-review high` + `/security-review`. After merging: the user's real-data check with their own iPhone backup, then a v0.2.0 `-rc` dry run.
 
 **Later (not planned yet; start an Opus planning thread for any of these):**
 - **Signing and notarization:** an Apple Developer ID, the secrets at the top of `release.yml`, then set `SIGNED = true` in `site/build/config.ts` (removes the "Open Anyway" step and the "I haven't paid Apple yet" copy).
@@ -527,6 +616,7 @@ On a fresh clone or another machine: `pnpm install && pnpm synth` first (the fix
 | M6 (custom export) | Sonnet, medium |
 | M7 (people count) | Sonnet, medium |
 | M8 (website) | Sonnet, high (look checkpoint with the user) |
+| M9 (iPhone backup: decryption, a second data source, new onboarding) | Sonnet, high (Opus, high if the spike breaks a decision) |
 | Fixes from the smoke test | Sonnet, medium (Opus, high if stuck) |
 | Stuck: the same fix failed twice | Opus, high: diagnose, update PLAN.md, hand back |
 | Change of direction (cut slides, new look) | Opus, medium, in a planning thread, not mid-build |
@@ -536,6 +626,7 @@ On a fresh clone or another machine: `pnpm install && pnpm synth` first (the fix
 - M2/M3: `/code-review high <branch>`, plus `/security-review` for anything that touches data or files.
 - M4: `/code-review medium`, or skip it. Then `/simplify` after the slides are done.
 - M5: `/code-review high` + a security audit (done). `/security-review` only sees a branch's unmerged changes, so run it before merging. No `ultra` (decided on cost).
+- M9: `/code-review high` + `/security-review` (passwords, a second data source).
 - M6 and fix branches: `/code-review medium`; add `/security-review` if the change touches files, saving, data or permissions.
 - Fix the real findings in the milestone thread and add a test for each. Re-review only the fixes, and only if they were substantial. Stop when a pass returns only nitpicks.
 

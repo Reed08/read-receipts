@@ -7,8 +7,9 @@ macOS app that turns a year of iMessages into an animated recap. Bundle id `xyz.
 ## Privacy rules (hard, never break)
 - No network at runtime: no fetch/XHR/WebSocket to remote hosts, no analytics, telemetry, crash reporting, remote fonts or auto-updater.
 - Open `chat.db` read-only. Never write to the Messages or Contacts stores.
-- **Never read the developer's real data.** Don't open, copy, `ls`, `sqlite3` or grep `~/Library/Messages`, `~/Library/Application Support/AddressBook`, or call Contacts APIs during development. Use only the synthetic DB (`fixtures/`) and the fake contacts fixture. Never set `IMW_ALLOW_REAL_DATA`.
+- **Never read the developer's real data.** Don't open, copy, `ls`, `sqlite3` or grep `~/Library/Messages`, `~/Library/Application Support/AddressBook`, `~/Library/Application Support/MobileSync` (iPhone backups), or call Contacts APIs during development. Use only the synthetic DB (`fixtures/`) and the fake contacts fixture. Never set `IMW_ALLOW_REAL_DATA`.
 - Never log, print, panic with, or snapshot message text, names, phone numbers or emails. Log counts and timings only.
+- iPhone backups (M9): read only, decrypt into memory only, never write message data to disk. Never store, log or return a backup password.
 - Message-derived text (phrases, smashes, quotes) is off by default and is only emitted when `include_text` is on. Names can be hidden before export.
 
 ## Stack
