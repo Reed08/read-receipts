@@ -1,9 +1,10 @@
 //! iPhone backups made by Finder on any Mac.
 //!
-//! Only two files are ever read from a backup: the Messages database and the
-//! address book. Both are read (and, for an encrypted backup, decrypted)
-//! straight into memory. Nothing is written anywhere, and nothing in the backup
-//! folder is opened for writing or by SQLite.
+//! Only two of the phone's files are ever read from a backup: the Messages
+//! database and the address book. Both are read (and, for an encrypted backup,
+//! decrypted) straight into memory. Nothing is written anywhere, and nothing in
+//! the backup folder is opened for writing or by SQLite. (The backup's own
+//! property lists and index are read too, to describe it and find those two.)
 //!
 //! `crabapple` parses the keybag and checks the password. Its `Backup::open` is
 //! deliberately not used: it writes the decrypted `Manifest.db` to a temporary
@@ -21,8 +22,8 @@ use chrono::{DateTime, Utc};
 
 pub use contacts::BackupContacts;
 
-use crate::guard;
-use crate::source;
+use crate::stats::{Progress, StatsOptions, WrappedStats};
+use crate::{RunContext, guard, people, source};
 
 /// The two files, as iOS names them inside `HomeDomain`, with the file names
 /// an unencrypted backup stores them under (the SHA-1 of `domain-path`).
@@ -110,6 +111,26 @@ pub struct BackupData {
     /// The phone's own contacts (not the Mac's).
     pub contacts: BackupContacts,
     pub encrypted: bool,
+    /// The country of the phone's own number (`GB`), if the backup says.
+    pub region: Option<String>,
+}
+
+impl BackupData {
+    /// [`crate::compute_stats_from`] on this backup. Numbers saved without a
+    /// country code are read as the phone's country's; `run.region` (the
+    /// Mac's, which may be someone else's) is only the fallback.
+    pub fn compute_stats(
+        &self,
+        opts: &StatsOptions,
+        run: &RunContext<'_>,
+        progress: &mut dyn FnMut(Progress),
+    ) -> Result<WrappedStats, crate::Error> {
+        let run = RunContext {
+            region: self.region.as_deref().or(run.region),
+            ..*run
+        };
+        crate::compute_stats_from(&self.messages, opts, &self.contacts, &run, progress)
+    }
 }
 
 /// `Ok(true)` if there's something at `path`. A permission error is reported,
@@ -192,13 +213,13 @@ pub fn list_backups(roots: &[PathBuf]) -> Result<Vec<(PathBuf, BackupInfo)>, Bac
             Err(_) => continue,
         };
         for path in entries.flatten().map(|e| e.path()) {
-            if !path.is_dir() {
-                continue;
-            }
-            match inspect(&path) {
-                Ok(info) => found.push((path, info)),
-                Err(BackupError::NoAccess) => return Err(BackupError::NoAccess),
-                Err(_) => {}
+            // One folder that can't be read (say, copied from another account)
+            // mustn't hide the rest. Missing Full Disk Access shows up above,
+            // when the root itself can't be listed.
+            if path.is_dir()
+                && let Ok(info) = inspect(&path)
+            {
+                found.push((path, info));
             }
         }
     }
@@ -237,6 +258,9 @@ fn check_usable(dir: &Path) -> Result<BackupInfo, BackupError> {
     {
         return Err(BackupError::Incomplete);
     }
+    // Listing makes do with a damaged `Manifest.plist`, but here it decides
+    // whether the backup is encrypted, so it has to be readable.
+    read_plist(&dir.join("Manifest.plist"))?.ok_or(BackupError::Incomplete)?;
     let info = inspect(dir)?;
     let major = info
         .ios_version
@@ -264,9 +288,32 @@ fn read_file(path: &Path) -> Result<Option<Vec<u8>>, BackupError> {
     }
 }
 
+/// Whether an unencrypted backup's index lists this file.
+fn index_lists(dir: &Path, relative_path: &str) -> bool {
+    let Ok(Some(image)) = read_file(&dir.join("Manifest.db")) else {
+        return false;
+    };
+    let Ok(index) = source::MemoryDb::open(image) else {
+        return false;
+    };
+    index
+        .query_row(
+            "SELECT 1 FROM Files WHERE domain = 'HomeDomain' AND relativePath = ?1",
+            [relative_path],
+            |_| Ok(()),
+        )
+        .is_ok()
+}
+
+/// The country of the phone's own number. Only the country leaves this
+/// function; the number is dropped.
+fn phone_region(dir: &Path) -> Option<String> {
+    let info = read_plist(&dir.join("Info.plist")).ok()??;
+    people::region_of_number(info.get("Phone Number")?.as_string()?)
+}
+
 /// Open a backup, reading its messages and contacts into memory. `password` is
-/// only needed (and only used) for an encrypted backup; neither it nor any key
-/// derived from it is kept.
+/// only needed (and only used) for an encrypted backup, and is never saved.
 pub fn open_backup(dir: &Path, password: Option<&str>) -> Result<BackupData, BackupError> {
     let info = check_usable(dir)?;
     let (messages, address_book) = if info.encrypted {
@@ -275,10 +322,15 @@ pub fn open_backup(dir: &Path, password: Option<&str>) -> Result<BackupData, Bac
             .ok_or(BackupError::PasswordRequired)?;
         decrypt::read_files(dir, password)?
     } else {
-        (
-            read_file(&file_path(dir, MESSAGES_ID))?.ok_or(BackupError::NoMessages)?,
-            read_file(&file_path(dir, ADDRESS_BOOK_ID))?,
-        )
+        let messages = match read_file(&file_path(dir, MESSAGES_ID))? {
+            Some(bytes) => bytes,
+            // Listed but not there: only part of the backup is here.
+            None if index_lists(dir, MESSAGES_PATH) => return Err(BackupError::Incomplete),
+            None => return Err(BackupError::NoMessages),
+        };
+        // As below, an address book that can't be read isn't fatal.
+        let address_book = read_file(&file_path(dir, ADDRESS_BOOK_ID)).unwrap_or(None);
+        (messages, address_book)
     };
     let messages = source::Db::from_image(messages).map_err(|_| BackupError::Unsupported)?;
     // Like the Mac's Contacts, a missing or unreadable address book isn't
@@ -295,6 +347,7 @@ pub fn open_backup(dir: &Path, password: Option<&str>) -> Result<BackupData, Bac
         messages,
         contacts,
         encrypted: info.encrypted,
+        region: phone_region(dir),
     })
 }
 

@@ -20,7 +20,9 @@ use zeroize::{Zeroize, Zeroizing};
 use super::{ADDRESS_BOOK_PATH, BackupError, MESSAGES_PATH, file_path, read_file};
 use crate::source::MemoryDb;
 
-/// The unlocked keybag. The keys are wiped when it's dropped.
+/// The unlocked keybag. The keys it holds are wiped when it's dropped.
+/// (crabapple's own intermediate copies aren't, so don't promise that no trace
+/// of a derived key is left in memory.)
 struct Unlocked(Manifest);
 
 impl Drop for Unlocked {
@@ -119,8 +121,8 @@ fn parse_record(record: &[u8]) -> Option<(u32, Vec<u8>)> {
     Some((class, key.to_vec()))
 }
 
-/// Find a file in the index and decrypt it, or `None` if the backup doesn't
-/// have it.
+/// Find a file in the index and decrypt it, or `None` if the index doesn't
+/// list it. A file that's listed but not there means a partial backup.
 fn read_entry(
     dir: &Path,
     keys: &Unlocked,
@@ -143,9 +145,7 @@ fn read_entry(
         return Err(BackupError::Damaged);
     }
     let (class, wrapped) = parse_record(&record).ok_or(BackupError::Damaged)?;
-    let Some(data) = read_file(&file_path(dir, &id))? else {
-        return Ok(None);
-    };
+    let data = read_file(&file_path(dir, &id))?.ok_or(BackupError::Incomplete)?;
     decrypt(data, &keys.file_key(class, &wrapped)?).map(Some)
 }
 

@@ -9,9 +9,10 @@
   interface Props {
     entry: BackupEntry
     onOpened(opened: OpenedBackup): void
+    onNeedAccess(): void
     onBack(): void
   }
-  let { entry, onOpened, onBack }: Props = $props()
+  let { entry, onOpened, onNeedAccess, onBack }: Props = $props()
 
   let password = $state('')
   let unlocking = $state(false)
@@ -89,6 +90,11 @@
       <strong>{error.title}</strong>
       <p class="muted">{error.body}</p>
     </div>
+    {#if error.kind === 'permission'}
+      <div class="row">
+        <button class="btn" onclick={onNeedAccess}>Allow access</button>
+      </div>
+    {/if}
   {/if}
   <p class="muted">
     The password is only used to open the backup on this Mac. It’s never saved. If you’ve forgotten it, Apple can’t

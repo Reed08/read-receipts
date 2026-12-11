@@ -240,7 +240,12 @@
   />
 {:else if screen === 'backupPassword' && locked}
   {@const entry = locked}
-  <BackupPassword {entry} onOpened={(opened) => backupOpened(entry.id, opened)} onBack={pickBackup} />
+  <BackupPassword
+    {entry}
+    onOpened={(opened) => backupOpened(entry.id, opened)}
+    onNeedAccess={() => (screen = 'backupAccess')}
+    onBack={pickBackup}
+  />
 {:else if screen === 'setup'}
   <Setup
     busy={inFlight > 0}

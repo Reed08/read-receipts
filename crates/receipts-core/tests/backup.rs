@@ -3,14 +3,16 @@
 //! backup can be unusable must say so plainly.
 
 use std::collections::BTreeMap;
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::time::SystemTime;
 
+use imessage_database::rusqlite::{Connection, params};
 use receipts_core::backup::{self, BackupData, BackupError};
 use receipts_core::contacts::{ContactsProvider, FakeContacts};
 use receipts_core::stats::{StatsOptions, WrappedStats};
-use receipts_core::{RunContext, available_years, available_years_in, compute_stats};
+use receipts_core::{RunContext, available_years, available_years_in, compute_stats, source};
 use synth_db::Expected;
 use synth_db::backup::{self as synth, Backup, BackupFile};
 
@@ -138,6 +140,96 @@ fn names_come_from_the_phones_address_book() {
             assert!(got.phones == want.phones && got.emails == want.emails);
         }
     }
+}
+
+/// A British iPhone, wrapped on an American Mac: a contact saved as
+/// `07700 900123` must still match the `+44` messages.
+#[test]
+fn phone_numbers_are_read_the_phones_way_not_the_macs() {
+    let scratch = Path::new(env!("CARGO_TARGET_TMPDIR")).join("british");
+    let _ = std::fs::remove_dir_all(&scratch);
+    std::fs::create_dir_all(&scratch).unwrap();
+    let db = scratch.join("chat.db");
+    let conn = Connection::open(&db).unwrap();
+    conn.execute_batch(synth_db::write::SCHEMA).unwrap();
+    conn.execute_batch(
+        "INSERT INTO handle (id, service) VALUES ('+447700900123', 'iMessage');
+         INSERT INTO chat (guid, style, chat_identifier, service_name)
+             VALUES ('iMessage;-;+447700900123', 45, '+447700900123', 'iMessage');
+         INSERT INTO chat_handle_join (chat_id, handle_id) VALUES (1, 1);",
+    )
+    .unwrap();
+    let date = source::raw_timestamp("2026-05-05T16:00:00Z".parse().unwrap());
+    for (id, from_me) in [(1, true), (2, false)] {
+        conn.execute(
+            "INSERT INTO message (ROWID, guid, text, handle_id, date, is_from_me)
+             VALUES (?1, ?2, 'hello', 1, ?3, ?4)",
+            params![id, format!("m{id}"), date, from_me],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO chat_message_join (chat_id, message_id, message_date)
+             VALUES (1, ?1, ?2)",
+            params![id, date],
+        )
+        .unwrap();
+    }
+    conn.close().unwrap();
+    let card = synth_db::FakeCard {
+        given_name: Some("Alex".into()),
+        family_name: None,
+        nickname: None,
+        phones: vec!["07700 900123".into()],
+        emails: vec![],
+    };
+    let files = [
+        BackupFile {
+            path: synth::MESSAGES_PATH,
+            id: synth::MESSAGES_ID,
+            bytes: synth::phone_messages(&db, &scratch).unwrap(),
+        },
+        BackupFile {
+            path: synth::ADDRESS_BOOK_PATH,
+            id: synth::ADDRESS_BOOK_ID,
+            bytes: synth::address_book(&[card], &scratch).unwrap(),
+        },
+    ];
+    let dir = custom("british", &files, None, "18.1");
+
+    let american_mac = RunContext {
+        region: Some("US"),
+        ..run()
+    };
+    let name_with_number = |number: Option<&str>| {
+        set_phone_number(&dir, number);
+        let data = backup::open_backup(&dir, None).unwrap();
+        let stats = data
+            .compute_stats(&options(), &american_mac, &mut |_| {})
+            .unwrap();
+        (data.region.clone(), stats.people[0].display_name.clone())
+    };
+    assert_eq!(
+        name_with_number(Some("+44 7700 900000")),
+        (Some("GB".into()), "Alex".into())
+    );
+    // A backup that doesn't say falls back to the Mac's region.
+    let (region, name) = name_with_number(None);
+    assert_eq!(region, None);
+    assert_ne!(name, "Alex");
+}
+
+/// Change (or remove) the phone's own number in a backup's `Info.plist`.
+fn set_phone_number(dir: &Path, number: Option<&str>) {
+    let path = dir.join("Info.plist");
+    let mut info = plist::Value::from_file(&path)
+        .unwrap()
+        .into_dictionary()
+        .unwrap();
+    match number {
+        Some(n) => info.insert("Phone Number".into(), n.into()),
+        None => info.remove("Phone Number"),
+    };
+    plist::Value::Dictionary(info).to_file_xml(&path).unwrap();
 }
 
 #[test]
@@ -270,6 +362,101 @@ fn old_unfinished_and_damaged_backups_are_told_apart() {
         .to_file_binary(&manifest)
         .unwrap();
     assert_eq!(error_of(&bag, Some("pw")), BackupError::Damaged);
+}
+
+#[test]
+fn a_damaged_manifest_plist_is_damaged_not_unencrypted() {
+    let dir = custom("cut-plist", &[messages_file()], Some("pw"), "18.1");
+    let manifest = dir.join("Manifest.plist");
+    let bytes = std::fs::read(&manifest).unwrap();
+    std::fs::write(&manifest, &bytes[..bytes.len() / 2]).unwrap();
+    // With the plist unreadable, nothing says it's encrypted; it must not be
+    // read as if it weren't.
+    for password in [None, Some("pw")] {
+        assert_eq!(error_of(&dir, password), BackupError::Damaged);
+    }
+    // It's still listed, so it can be picked and the problem explained.
+    assert!(backup::inspect(&dir).is_ok());
+}
+
+/// A file listed in the backup's index but not on disk: a partial copy, which
+/// is not the same as a phone with no messages.
+#[test]
+fn a_listed_file_that_is_missing_means_the_backup_is_incomplete() {
+    for password in [None, Some("pw")] {
+        let dir = custom(
+            &format!("partial-{}", password.is_some()),
+            &[messages_file()],
+            password,
+            "18.1",
+        );
+        std::fs::remove_file(dir.join("3d").join(synth::MESSAGES_ID)).unwrap();
+        assert_eq!(error_of(&dir, password), BackupError::Incomplete);
+    }
+}
+
+#[test]
+fn an_unreadable_address_book_isnt_fatal() {
+    for password in [None, Some("pw")] {
+        let book = BackupFile {
+            path: synth::ADDRESS_BOOK_PATH,
+            id: synth::ADDRESS_BOOK_ID,
+            bytes: b"replaced below".to_vec(),
+        };
+        let dir = custom(
+            &format!("unreadable-contacts-{}", password.is_some()),
+            &[messages_file(), book],
+            password,
+            "18.1",
+        );
+        // A folder where the file should be, so reading it fails.
+        let path = dir
+            .join(&synth::ADDRESS_BOOK_ID[..2])
+            .join(synth::ADDRESS_BOOK_ID);
+        std::fs::remove_file(&path).unwrap();
+        std::fs::create_dir(&path).unwrap();
+        let data = backup::open_backup(&dir, password).unwrap();
+        assert!(data.contacts.is_empty());
+        assert_eq!(stats_from(&data).totals.sent, fixture().expected.sent);
+    }
+}
+
+fn set_mode(path: &Path, mode: u32) {
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode)).unwrap();
+}
+
+#[test]
+fn one_unreadable_folder_doesnt_hide_the_other_backups() {
+    let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join("locked-neighbour");
+    let locked = root.join("someone-elses");
+    if locked.exists() {
+        set_mode(&locked, 0o755); // left over from an interrupted run
+    }
+    let _ = std::fs::remove_dir_all(&root);
+    for dir in [root.join("mine"), locked.clone()] {
+        synth::write_backup(
+            &dir,
+            &Backup {
+                files: &[],
+                password: None,
+                device_name: synth::DEVICE_NAME,
+                ios_version: "18.1",
+            },
+        )
+        .unwrap();
+    }
+
+    set_mode(&locked, 0o000);
+    let found = backup::list_backups(std::slice::from_ref(&root));
+    // The folder that holds them all being unreadable is the real "no access".
+    set_mode(&root, 0o000);
+    let denied = backup::list_backups(std::slice::from_ref(&root));
+    set_mode(&root, 0o755);
+    set_mode(&locked, 0o755);
+
+    let found: Vec<_> = found.unwrap().into_iter().map(|(path, _)| path).collect();
+    assert_eq!(found, vec![root.join("mine")]);
+    assert_eq!(denied, Err(BackupError::NoAccess));
 }
 
 #[test]

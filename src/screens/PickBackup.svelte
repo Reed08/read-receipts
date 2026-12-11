@@ -112,11 +112,20 @@
       </ul>
     {/if}
   {/if}
+  {#if opening !== null && !list?.backups.some((b) => b.id === opening)}
+    <!-- A folder chosen by hand has no row above to say it's opening. -->
+    <p class="muted" role="status">Opening…</p>
+  {/if}
   {#if error}
     <div class="card" role="alert">
       <strong>{error.title}</strong>
       <p class="muted">{error.body}</p>
     </div>
+    {#if error.kind === 'permission' && !list?.needsAccess}
+      <div class="row">
+        <button class="btn" onclick={onNeedAccess}>Allow access</button>
+      </div>
+    {/if}
   {/if}
   <div class="row">
     <button class="btn secondary" onclick={refresh} disabled={opening !== null}>Look again</button>

@@ -147,14 +147,9 @@ async fn compute_stats(
             Some(backup) => {
                 report(Progress::Opening);
                 let backup = backup.lock().unwrap_or_else(PoisonError::into_inner);
-                receipts_core::compute_stats_from(
-                    &backup.messages,
-                    &opts,
-                    &backup.contacts,
-                    &run,
-                    &mut report,
-                )
-                .map_err(backup_failure)
+                backup
+                    .compute_stats(&opts, &run, &mut report)
+                    .map_err(backup_failure)
             }
         }
     })
@@ -193,7 +188,7 @@ async fn pick_backup_folder(
 }
 
 /// Unlock a backup and read its messages into memory. The password is used
-/// here and wiped; it's never stored, logged or sent back.
+/// here and our copy wiped; it's never stored, logged or sent back.
 #[tauri::command]
 async fn open_backup(
     backups: State<'_, Arc<Backups>>,

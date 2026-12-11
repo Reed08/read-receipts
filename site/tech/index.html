@@ -89,12 +89,13 @@ connect-src ipc: http://ipc.localhost</code></pre>
 
         <h3>Only two files are read</h3>
         <p>The Messages database and the address book. No photos, attachments or other apps’ data. Names come from the phone’s contacts, not the Mac’s, so there’s no Contacts prompt. Full Disk Access is still needed, because macOS protects the backup folder.</p>
+        <p>(The app also reads the backup’s own table of contents and description: the device name, iOS version, date, and the phone’s number, which it uses only to tell which country’s format your contacts are saved in.)</p>
 
         <h3>Nothing is written to disk</h3>
         <p>Both files are read, and decrypted if need be, straight into memory, where SQLite keeps its temporary data too. They’re dropped once your stats are ready. A test checks that no file appears while a backup is open, and that the backup is byte-for-byte unchanged.</p>
 
-        <h3>Your backup password isn’t kept</h3>
-        <p>It’s used once to unlock the backup, then wiped, along with the keys made from it. It’s never saved or logged. Unlocking uses the key handling from <a href="https://github.com/ReagentX/crabapple"><code>crabapple</code></a> (GPL-3.0-or-later).</p>
+        <h3>Your backup password is never saved</h3>
+        <p>It’s used only to unlock the backup. Neither the password nor the keys it unlocks are ever saved or logged. Unlocking uses the key handling from <a href="https://github.com/ReagentX/crabapple"><code>crabapple</code></a> (GPL-3.0-or-later).</p>
 
         <h3>The backup is yours to delete</h3>
         <p>The app never changes or deletes it. To remove it, plug the iPhone in, open Finder, click the iPhone, then <strong>Manage Backups…</strong></p>

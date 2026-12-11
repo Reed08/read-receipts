@@ -18,7 +18,7 @@ This file is the single source of truth: a fresh session should be able to conti
 | 7. People count ("texted N people") | ✅ done (2026-12-09, merged to `main`). Reviewed and findings fixed; self-chats are ignored; the user approved the two slides |
 | 8. Project website (`readreceipts.reed920.xyz`) | ✅ done (2026-12-09, merged to `main`). The user approved the look; reviewed and findings fixed. Custom domain set up, HTTPS enforced |
 | Release v0.1.0 | ✅ **published 2026-12-10** (unsigned): https://github.com/Reed08/read-receipts/releases/tag/v0.1.0. The site switched to the download automatically; the `rc` release and tag are deleted |
-| 9. Wrap an iPhone backup | 🔎 built (2026-12-10) on branch `m9-iphone-backup`, **not merged**. Waiting on: the user approving the new screens, reviews (new thread, **Sonnet, high**: `/code-review high` + `/security-review`), then the real-iPhone check and v0.2.0 (§10) |
+| 9. Wrap an iPhone backup | 🔎 built (2026-12-10) on branch `m9-iphone-backup`, **not merged**. Code and security reviews done, all findings fixed. Waiting on: the user approving the new screens, then merge, the real-iPhone check and v0.2.0 (§10) |
 
 ### Decisions
 - ~~D1: Name~~ **Decided 2026-12-08: "Read Receipts".** "iMessage" (Apple) and "Wrapped" (Spotify) are trademarks, so neither goes in the product name. They may appear only as plain description, e.g. "your year in iMessages", plus a non-affiliation disclaimer in the README. Use these identifiers everywhere:
@@ -126,7 +126,7 @@ repo/
 - **Recently deleted** rows (`chat_recoverable_message_join`) are not counted; the source reads with `Capabilities::without_derived_features()` (see Decision log).
 - **Chats with no `chat_handle_join` rows** take their participants from their messages' handles. A chat whose handles are all short codes/businesses is skipped entirely, including my replies to them.
 - **Available years** are the local years that actually contain messages (gaps stay gaps).
-- **Phone region** comes from the first preferred locale that names a 2-letter region (`zh-Hans-CN` → CN). With no region, numbers without a `+` are kept as bare digits, never given a guessed country code.
+- **Phone region** comes from the first preferred locale that names a 2-letter region (`zh-Hans-CN` → CN). With no region, numbers without a `+` are kept as bare digits, never given a guessed country code. For an iPhone backup, the country of the phone's own number (`Info.plist` "Phone Number") comes first, since the Mac may be someone else's; the Mac's locale is the fallback.
 - **Personality** evidence uses only my messages (Night Owl = share of *my* messages sent 00:00–04:59). The 3 AM Club slide counts both sides.
 - **Words and characters** leave out links.
 - **People texted** (`totals.people`): distinct merged people with a counted message in a 1:1 (either direction), plus anyone who sent one in a group where I also sent one. Silent members, groups I never spoke in and tapbacks don't count.
@@ -587,6 +587,7 @@ Then release **v0.2.0**, with an `-rc` dry run first.
 | 2026-12-10 | **M9, how long a backup stays open:** from unlock until the final stats, because leaving someone out computes again and the password isn't kept. Added `close_backup` for that; it also runs on back, cancel-while-opening, start over and demo. Backup errors cross IPC as codes (`backup/wrong-password`) that `flow/errors.ts` explains. |
 | 2026-12-10 | **Svelte 5 gotcha:** in `onDestroy`, reading `$state` gives the value from *before* the update that destroys the component. The password screen's "still unlocking?" check read true after success and closed the backup it had just opened; use a plain variable for that (caught by the browser flow test). |
 | 2026-12-10 | **M9 website copy is gated:** the iPhone text on the site appears only when the latest release is ≥ 0.2.0 (`hasIphoneBackup` in `site/build/config.ts`), so merging before releasing can't advertise it. |
+| 2026-12-10 | **M9 reviews:** the security review found nothing; the code review's 8 findings are fixed, each Rust one with a test. A damaged `Manifest.plist` is `Damaged` on open (listing still tolerates it); an unreadable subfolder is skipped, and only an unreadable *root* means "needs Full Disk Access"; an unreadable address book is never fatal; a file the index lists but the disk lacks is `Incomplete`; backup phone numbers use the phone's region; permission errors offer "Allow access"; a hand-picked folder shows "Opening…". The site no longer says derived keys are wiped: crabapple leaves its intermediate PBKDF2 output (and, on a wrong password, the main key) in freed memory. |
 
 ## 10. Next steps
 **State (2026-12-10):** **v0.1.0 is out.** M1–M8 merged and pushed; M9 is on its branch. The website (`https://readreceipts.reed920.xyz`) shows "Download for Mac · Version 0.1.0 · 15 MB"; the download link, `SHA256SUMS.txt`, the demo's end card and the tech page's checksum link all point at the release. Releases now keep only `Read-Receipts.dmg` and `SHA256SUMS.txt` (`release.yml` removes tauri-action's extra files).
@@ -598,10 +599,9 @@ Then release **v0.2.0**, with an `-rc` dry run first.
 
 **M9 is built on `m9-iphone-backup`, not merged** (§8 M9 has the result). In order:
 1. **The user approves the new screens:** `pnpm synth`, then `pnpm tauri dev` → "Wrap an iPhone instead". The fixture backups show up; the encrypted one's password is `fixture`.
-2. **Reviews, in a new thread (Sonnet, high):** `/code-review high m9-iphone-backup` and `/security-review`. Worth a close look: `crates/receipts-core/src/backup/`, `MemoryDb` in `source.rs`, `src-tauri/src/backups.rs`.
-3. Merge to `main` (the user says when).
-4. **The user's real-iPhone check:** `docs/REAL_DATA_SMOKE_TEST.md` → "iPhone backup", release build, counts only.
-5. Release **v0.2.0** with an `-rc` dry run first. The website's iPhone copy turns on by itself once it's published.
+2. Merge to `main` (the user says when). Reviews are done (2026-12-10), so no further pass is needed unless something big changes.
+3. **The user's real-iPhone check:** `docs/REAL_DATA_SMOKE_TEST.md` → "iPhone backup", release build, counts only. If it turns up bugs: **Sonnet, medium** (Opus, high if stuck).
+4. Release **v0.2.0** with an `-rc` dry run first. The website's iPhone copy turns on by itself once it's published.
 
 **Later (not planned yet; start an Opus planning thread for any of these):**
 - **Signing and notarization:** an Apple Developer ID, the secrets at the top of `release.yml`, then set `SIGNED = true` in `site/build/config.ts` (removes the "Open Anyway" step and the "I haven't paid Apple yet" copy).

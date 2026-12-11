@@ -71,6 +71,7 @@ fn opening_a_backup_writes_no_files_and_logs_nothing_personal() {
         wrong.to_owned(),
         synth::PASSWORD.to_owned() + "\"",
         synth::DEVICE_NAME.to_owned(),
+        synth::PHONE_NUMBER.to_owned(),
     ];
     for (name, password) in [
         (synth::BACKUP_DIR, None),

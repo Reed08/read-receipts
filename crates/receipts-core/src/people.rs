@@ -4,6 +4,7 @@
 use std::collections::{BTreeMap, HashMap};
 
 use imessage_database::tables::handle::{Handle, HandleGroups};
+use phonenumber::metadata::DATABASE;
 use phonenumber::{Mode, country};
 
 use crate::contacts::ContactCard;
@@ -60,6 +61,24 @@ pub fn region_from_locale(locale: &str) -> Option<String> {
         .skip(1)
         .find(|t| t.len() == 2 && t.chars().all(|c| c.is_ascii_alphabetic()))
         .map(str::to_ascii_uppercase)
+}
+
+/// The region of a number written with its country code (`+44 …` → `GB`;
+/// the main one where several share a code). `None` without a `+`.
+pub fn region_of_number(number: &str) -> Option<String> {
+    let number = number.trim();
+    if !number.starts_with('+') {
+        return None;
+    }
+    let parsed = phonenumber::parse(None, number).ok()?;
+    let country = parsed.country();
+    let region = match country.id() {
+        Some(id) => id.as_ref().to_owned(),
+        // The digits don't fit any one region's pattern.
+        None => (*DATABASE.region(&country.code())?.first()?).to_owned(),
+    };
+    // Some codes aren't a country (`001`).
+    parse_region(&region).map(|_| region)
 }
 
 /// Normalize a raw handle id from the `handle` table.
@@ -233,6 +252,19 @@ pub fn resolve_people(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_number_with_its_country_code_names_a_region() {
+        let region = |n| region_of_number(n);
+        assert_eq!(region("+1 (201) 555-0100").as_deref(), Some("US"));
+        assert_eq!(region("+44 7700 900000").as_deref(), Some("GB"));
+        assert_eq!(region(" +61 491 570 156 ").as_deref(), Some("AU"));
+        // Without a "+" there's no telling, and junk names nothing.
+        assert_eq!(region("07700 900000"), None);
+        assert_eq!(region("+"), None);
+        assert_eq!(region(""), None);
+        assert_eq!(region("+999 12345678"), None);
+    }
 
     fn us() -> Option<country::Id> {
         parse_region("us")

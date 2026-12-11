@@ -18,6 +18,8 @@ pub const BACKUP_DIR: &str = "backup";
 pub const ENCRYPTED_BACKUP_DIR: &str = "backup-encrypted";
 pub const PASSWORD: &str = "fixture";
 pub const DEVICE_NAME: &str = "Made-up iPhone";
+/// The phone's own number, as `Info.plist` writes it (a fictional 555 number).
+pub const PHONE_NUMBER: &str = "+1 (201) 555-0100";
 
 pub const MESSAGES_PATH: &str = "Library/SMS/sms.db";
 pub const MESSAGES_ID: &str = "3d0d7e5fb2ce288813306e4d4636395e047a3d28";
@@ -239,6 +241,7 @@ pub fn write_backup(dir: &Path, backup: &Backup<'_>) -> Result<()> {
     dict(vec![
         ("Device Name", Value::from(backup.device_name)),
         ("Product Version", Value::from(backup.ios_version)),
+        ("Phone Number", Value::from(PHONE_NUMBER)),
         ("Last Backup Date", date),
     ])
     .to_file_xml(dir.join("Info.plist"))?;
