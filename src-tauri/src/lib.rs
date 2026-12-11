@@ -6,6 +6,7 @@ mod backups;
 use std::path::PathBuf;
 use std::sync::{Arc, PoisonError};
 
+use receipts_core::backup::BackupError;
 use receipts_core::contacts::{ContactsProvider, FakeContacts, NoContacts};
 use receipts_core::guard;
 use receipts_core::stats::{
@@ -53,6 +54,15 @@ fn db_path() -> Result<PathBuf, String> {
 fn friendly(e: Error) -> String {
     // Messages never include message content, names or numbers.
     e.to_string()
+}
+
+/// A failed compute on a backup. The Mac's wording for an unreadable database
+/// ("this macOS version…") would be wrong for an iPhone's.
+fn backup_failure(e: Error) -> String {
+    match e {
+        Error::Source(_) => BackupError::Unsupported.code().to_owned(),
+        other => friendly(other),
+    }
 }
 
 #[tauri::command]
@@ -124,14 +134,15 @@ async fn compute_stats(
         let mut report = |p| {
             let _ = progress.send(p);
         };
-        let stats = match backup {
+        match backup {
             None => receipts_core::compute_stats(
                 &db_path()?,
                 &opts,
                 contacts_provider().as_ref(),
                 &run,
                 &mut report,
-            ),
+            )
+            .map_err(friendly),
             // Names come from the phone's own contacts, never the Mac's.
             Some(backup) => {
                 report(Progress::Opening);
@@ -143,9 +154,9 @@ async fn compute_stats(
                     &run,
                     &mut report,
                 )
+                .map_err(backup_failure)
             }
-        };
-        stats.map_err(friendly)
+        }
     })
     .await
     .map_err(|e| e.to_string())?
@@ -359,7 +370,14 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::{Source, safe_file_name};
+    use super::{Error, Source, backup_failure, safe_file_name};
+    use receipts_core::source::SourceError;
+
+    #[test]
+    fn a_backup_that_cant_be_read_gets_the_iphone_message() {
+        let e = Error::Source(SourceError::Unsupported("x".into()));
+        assert_eq!(backup_failure(e), "backup/unsupported");
+    }
 
     /// The shapes `computeStats` in `src/lib/api.ts` sends.
     #[test]
