@@ -226,6 +226,14 @@
               </svg>
             </li>
           </ol>
+          <!--@if iphone-->
+          <p class="download-note">
+            <strong>Wrapping your iPhone instead?</strong> Install the app the same way, then click
+            <strong>Wrap an iPhone instead</strong>. It shows you how to back up your iPhone to the Mac, which copies the
+            whole phone and can take from 10 minutes to an hour. On a borrowed Mac, encrypt the backup and delete it when
+            you’re done.
+          </p>
+          <!--@end-->
         </div>
       </section>
 
@@ -327,12 +335,20 @@
           </details>
           <details id="faq-no-mac">
             <summary>I don’t have a Mac. Or I’m on my phone.</summary>
+            <!--@if iphone-->
+            <p>The app only runs on a Mac, but it doesn’t have to be yours. If you have an iPhone, borrow a Mac, back up your iPhone to it, and click <strong>Wrap an iPhone instead</strong>. The app walks you through it. Delete the backup when you’re done.</p>
+            <p>On any phone or computer you can also <a href="./demo/">try the demo</a>.</p>
+            <!--@else-->
             <p>The app only runs on a Mac, because that’s where it can reach your message history. On any phone or computer you can still <a href="./demo/">try the demo</a>.</p>
+            <!--@end-->
           </details>
           <details id="faq-iphone">
             <summary>My iPhone texts aren’t showing up.</summary>
             <p>Your Mac can only count messages that are saved on it. Turn on <strong>Messages in iCloud</strong> on your iPhone and on your Mac. On the Mac, open Messages, go to Settings, then iMessage.</p>
             <p>Then give it a while to download your history, and run Read Receipts again.</p>
+            <!--@if iphone-->
+            <p>Or skip iCloud: back up your iPhone to the Mac with a cable, then click <strong>Wrap an iPhone instead</strong>. A backup has the messages that are stored on the phone, including green-bubble texts your Mac may not have.</p>
+            <!--@end-->
           </details>
           <details id="faq-missing-slides">
             <summary>Why are some slides missing?</summary>

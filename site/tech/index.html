@@ -29,6 +29,9 @@
           <ul>
             <li><a href="#how">How it works</a></li>
             <li><a href="#privacy">Privacy</a></li>
+            <!--@if iphone-->
+            <li><a href="#iphone">iPhone backups</a></li>
+            <!--@end-->
             <li><a href="#numbers">The numbers</a></li>
             <li><a href="#install">Checking a download</a></li>
             <li><a href="#build">Build it yourself</a></li>
@@ -73,11 +76,30 @@ connect-src ipc: http://ipc.localhost</code></pre>
         <p>Your stats are gone when you quit. The only file the app writes for you is the export, to the place you pick in the save dialog. Logs contain counts and timings, never message text, names or numbers.</p>
 
         <h3>Development never touches real data</h3>
-        <p>Debug builds refuse to open the real Messages database or address book (<a href="{{repoUrl}}/blob/main/crates/receipts-core/src/guard.rs"><code>guard.rs</code></a>) and use a made-up one instead.</p>
+        <p>Debug builds refuse to open the real Messages database, address book or iPhone backups (<a href="{{repoUrl}}/blob/main/crates/receipts-core/src/guard.rs"><code>guard.rs</code></a>) and use made-up ones instead.</p>
 
         <h3>Check it yourself</h3>
         <p>You can read the code, <a href="#build">build it yourself</a>, and watch it with a network monitor such as LuLu or Little Snitch, or run it with Wi-Fi off. (macOS itself may contact Apple when you first open a downloaded app.)</p>
       </section>
+
+      <!--@if iphone-->
+      <section id="iphone" aria-labelledby="iphone-title">
+        <h2 id="iphone-title">Wrapping an iPhone backup</h2>
+        <p>Apps can’t read Messages on an iPhone, but a backup made by Finder includes the Messages database, and Read Receipts can use one on any Mac (<a href="{{repoUrl}}/blob/main/crates/receipts-core/src/backup/mod.rs"><code>backup/mod.rs</code></a>). Backups from iOS 13 or newer work, encrypted or not.</p>
+
+        <h3>Only two files are read</h3>
+        <p>The Messages database and the address book. No photos, attachments or other apps’ data. Names come from the phone’s contacts, not the Mac’s, so there’s no Contacts prompt. Full Disk Access is still needed, because macOS protects the backup folder.</p>
+
+        <h3>Nothing is written to disk</h3>
+        <p>Both files are read, and decrypted if need be, straight into memory, where SQLite keeps its temporary data too. They’re dropped once your stats are ready. A test checks that no file appears while a backup is open, and that the backup is byte-for-byte unchanged.</p>
+
+        <h3>Your backup password isn’t kept</h3>
+        <p>It’s used once to unlock the backup, then wiped, along with the keys made from it. It’s never saved or logged. Unlocking uses the key handling from <a href="https://github.com/ReagentX/crabapple"><code>crabapple</code></a> (GPL-3.0-or-later).</p>
+
+        <h3>The backup is yours to delete</h3>
+        <p>The app never changes or deletes it. To remove it, plug the iPhone in, open Finder, click the iPhone, then <strong>Manage Backups…</strong></p>
+      </section>
+      <!--@end-->
 
       <section id="numbers" aria-labelledby="numbers-title">
         <h2 id="numbers-title">What the numbers mean</h2>

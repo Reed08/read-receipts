@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { palette, themes } from '../../src/lib/look/tokens'
-import { releaseFrom } from './config'
+import { hasIphoneBackup, releaseFrom } from './config'
 import { megabytes, renderHtml } from './html'
 import { hex, tokensCss } from './tokens-css'
 
@@ -36,6 +36,19 @@ describe('releaseFrom', () => {
     expect(() => releaseFrom({ SITE_VERSION: 'v0.1.0' })).toThrow()
     expect(() => releaseFrom({ SITE_DMG_BYTES: '10' })).toThrow()
     expect(() => releaseFrom({ SITE_VERSION: 'v0.1.0-rc.1', SITE_DMG_BYTES: '10' })).toThrow()
+  })
+})
+
+describe('hasIphoneBackup', () => {
+  const at = (version: string) => hasIphoneBackup({ version, bytes: 1 })
+
+  it('waits for the first release that has it', () => {
+    expect(hasIphoneBackup(null)).toBe(false)
+    expect(at('0.1.0')).toBe(false)
+    expect(at('0.1.9')).toBe(false)
+    expect(at('0.2.0')).toBe(true)
+    expect(at('0.10.0')).toBe(true)
+    expect(at('1.0.0')).toBe(true)
   })
 })
 
