@@ -81,6 +81,16 @@ describe('Session choices', () => {
     expect([s.source, s.names, s.seen]).toEqual([null, {}, null])
   })
 
+  it('forgetStats drops the cache but keeps the choices', () => {
+    const s = new Session()
+    s.use('backup-1')
+    s.commitPeople({ names: { k: 'Mo' }, excluded: ['z'], labels: { z: 'Z' } }, ['k'])
+    s.store(s.key(2026, false, ['z']), demoStats())
+    s.forgetStats()
+    expect(s.cached(s.key(2026, false, ['z']))).toBeUndefined()
+    expect([s.names, s.excluded]).toEqual([{ k: 'Mo' }, ['z']])
+  })
+
   it('remembers a label only for people who are still left out', () => {
     const s = new Session()
     s.use('mac')

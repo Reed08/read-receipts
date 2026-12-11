@@ -151,10 +151,11 @@
     closeBackup().catch(() => {})
   }
 
-  /** Keep the choices and the backup, but drop the backup's messages from memory. */
+  /** Keep the choices, but drop the backup's messages and every year computed from them. */
   function closeBackupNow() {
     if (source === 'mac' || !backupOpen) return
     backupOpen = false
+    session.forgetStats()
     closeBackup().catch(() => {})
   }
 

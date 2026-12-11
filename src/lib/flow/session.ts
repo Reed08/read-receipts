@@ -48,6 +48,11 @@ export class Session {
     this.cache.clear()
   }
 
+  /** Drop the computed stats but keep the choices (a closed backup's years are forgotten with it). */
+  forgetStats() {
+    this.cache.clear()
+  }
+
   /**
    * The cache key. The words option and who's left out change what's computed,
    * so they split entries; names don't, since they're applied afterwards.

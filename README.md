@@ -44,6 +44,10 @@ Both use the name style you choose on that screen.
    - **Contacts** (optional): so people show as names instead of phone numbers.
 3. Pick a year and enjoy. Want a peek first? **Try the demo** needs no permissions.
 
+### Other years
+
+*From version 0.2.0.* After your first recap, the home screen lists every year with messages. Click one to wrap it with the same choices: names you typed and people you left out carry over, and a year you've already opened comes back instantly. **Edit people** and **Change options** are there too, and Back works on every screen before the show. Nothing is saved: quit the app and it forgets all of it. With an iPhone backup, the backup stays open (in memory) while you switch years, so the password is only asked once; **Close the backup** on the home screen drops it, and then any year asks for the password again.
+
 ### Unsigned builds
 
 If the release isn't signed with an Apple Developer ID, macOS will refuse to open it the first time. To allow it: try to open the app, then go to System Settings → Privacy & Security, scroll down to the message about Read Receipts and click **Open Anyway**. (macOS 15 and later removed the older right-click → Open shortcut.) If you'd rather not trust a build, [build it yourself](#build-from-source).
