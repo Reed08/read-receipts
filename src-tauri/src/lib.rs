@@ -359,7 +359,16 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::safe_file_name;
+    use super::{Source, safe_file_name};
+
+    /// The shapes `computeStats` in `src/lib/api.ts` sends.
+    #[test]
+    fn reads_the_message_source() {
+        let read = |json| serde_json::from_str::<Source>(json);
+        assert!(matches!(read(r#""mac""#), Ok(Source::Mac)));
+        assert!(matches!(read(r#"{"backup":"b1"}"#), Ok(Source::Backup(id)) if id == "b1"));
+        assert!(read(r#"{"path":"/tmp"}"#).is_err());
+    }
 
     #[test]
     fn accepts_plain_export_names() {

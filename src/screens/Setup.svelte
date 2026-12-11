@@ -8,11 +8,13 @@
   interface Props {
     /** An earlier, cancelled run is still finishing. */
     busy?: boolean
+    /** The years in an opened iPhone backup. Absent when reading this Mac. */
+    backupYears?: number[]
     onStart(opts: { year: number; includeText: boolean }): void
     onBack(): void
     onFail(e: FriendlyError): void
   }
-  let { busy = false, onStart, onBack, onFail }: Props = $props()
+  let { busy = false, backupYears, onStart, onBack, onFail }: Props = $props()
 
   let years = $state<number[] | null>(null)
   let year = $state<number | null>(null)
@@ -20,7 +22,7 @@
 
   onMount(async () => {
     try {
-      const list = await availableYears(null)
+      const list = backupYears ?? (await availableYears(null))
       years = list
       year = defaultYear(list, new Date().getFullYear())
     } catch (e) {
@@ -34,7 +36,14 @@
   {#if years === null}
     <p class="muted" role="status">Looking through your history…</p>
   {:else if years.length === 0}
-    <p>No messages found. Messages in iCloud only appear here once they’re on this Mac.</p>
+    {#if backupYears}
+      <p>
+        No messages found in this backup. A backup only has what’s stored on the iPhone. Check that your messages show up
+        in Messages on the phone, then back it up again.
+      </p>
+    {:else}
+      <p>No messages found. Messages in iCloud only appear here once they’re on this Mac.</p>
+    {/if}
   {:else}
     <label class="field">
       <span>Year</span>

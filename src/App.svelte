@@ -5,9 +5,10 @@
   //   &mode=video             the export cut      &pick=1   answer the guess (live)
   //   &names=hidden           a name-privacy mode &rm=1     reduced motion
   //   ?screen=export          the export screen
-  // Onboarding (PLAN.md §1) is the real entry; `Try the demo` skips it.
+  // Onboarding (PLAN.md §1) is the real entry; `Try the demo` skips it. There
+  // are two ways in: this Mac's messages, or an iPhone backup on this Mac.
   import './lib/look/fonts'
-  import { computeStats, inTauri } from './lib/api'
+  import { closeBackup, computeStats, inTauri, type MessageSource } from './lib/api'
   import { LiveAudio } from './lib/engine/audio'
   import { friendlyError, type FriendlyError } from './lib/flow/errors'
   import { renamePeople } from './lib/flow/people'
@@ -15,8 +16,10 @@
   import type { SlideMode } from './lib/slides/types'
   import { demoStats } from './lib/stats/demo'
   import { applyPrivacy, type NameMode } from './lib/stats/privacy'
-  import type { Progress, WrappedStats } from './lib/stats/types'
+  import type { BackupEntry, OpenedBackup, Progress, WrappedStats } from './lib/stats/types'
   import Access from './screens/Access.svelte'
+  import BackupGuide from './screens/BackupGuide.svelte'
+  import BackupPassword from './screens/BackupPassword.svelte'
   import Contacts from './screens/Contacts.svelte'
   import Crunching from './screens/Crunching.svelte'
   import Debug from './screens/Debug.svelte'
@@ -25,6 +28,7 @@
   import Home from './screens/Home.svelte'
   import NotEnough from './screens/NotEnough.svelte'
   import People from './screens/People.svelte'
+  import PickBackup from './screens/PickBackup.svelte'
   import Setup from './screens/Setup.svelte'
   import Show from './screens/Show.svelte'
   import Welcome from './screens/Welcome.svelte'
@@ -33,6 +37,10 @@
     | 'welcome'
     | 'access'
     | 'contacts'
+    | 'backupGuide'
+    | 'backupAccess'
+    | 'pickBackup'
+    | 'backupPassword'
     | 'setup'
     | 'crunching'
     | 'people'
@@ -62,6 +70,14 @@
   let inFlight = $state(0)
   /** Bumped on cancel/start-over so a stale compute result is dropped. */
   let runId = 0
+  /** Where the next compute reads from. A backup stays open until its final stats are in. */
+  let source = $state.raw<MessageSource>('mac')
+  /** The years in the open backup. */
+  let backupYears = $state.raw<number[]>([])
+  /** The encrypted backup waiting for its password. */
+  let locked = $state.raw<BackupEntry | null>(null)
+  /** The stats on screen came from a backup, so remind the user to delete it. */
+  let fromBackup = $state(false)
   const audio = new LiveAudio()
 
   const stats = $derived(applyPrivacy(raw, { names }))
@@ -81,10 +97,38 @@
     lastPeople = null
   }
 
+  /** Drop any open backup from memory and go back to reading this Mac. */
+  function leaveBackup() {
+    if (source === 'mac') return
+    source = 'mac'
+    closeBackup().catch(() => {})
+  }
+
+  function startOver() {
+    resetRun()
+    leaveBackup()
+    screen = 'welcome'
+  }
+
   function demo() {
     resetRun()
+    leaveBackup()
+    fromBackup = false
     raw = demoStats()
     screen = 'home'
+  }
+
+  function pickBackup() {
+    resetRun()
+    leaveBackup()
+    screen = 'pickBackup'
+  }
+
+  function backupOpened(id: string, opened: OpenedBackup) {
+    resetRun()
+    source = { backup: id }
+    backupYears = opened.years
+    screen = 'setup'
   }
 
   async function run(opts: { year: number; includeText: boolean }, excludedPeople: string[] = []) {
@@ -94,7 +138,11 @@
     screen = 'crunching'
     inFlight++
     try {
-      const out = await computeStats({ ...opts, tz: null, excludedPeople }, (p) => id === runId && (progress = p))
+      const out = await computeStats(
+        { ...opts, tz: null, excludedPeople },
+        source,
+        (p) => id === runId && (progress = p),
+      )
       if (id !== runId) return
       return out
     } catch (e) {
@@ -121,6 +169,9 @@
     }
     raw = renamePeople(raw, r.names)
     resetRun()
+    // These are the final stats: the backup's messages can leave memory.
+    fromBackup = source !== 'mac'
+    leaveBackup()
     screen = 'home'
   }
 
@@ -154,10 +205,11 @@
     mode={(params.get('mode') as SlideMode | null) ?? undefined}
     reducedMotion={params.has('rm') ? params.get('rm') === '1' : undefined}
     audio={devSlide ? undefined : audio}
+    endNote={fromBackup ? 'Done with the iPhone backup? Delete it in Finder → your iPhone → Manage Backups.' : undefined}
     onExit={() => (screen = 'home')}
   />
 {:else if screen === 'notEnough'}
-  <NotEnough onBack={() => (screen = 'home')} />
+  <NotEnough {fromBackup} onBack={() => (screen = 'home')} />
 {:else if screen === 'export'}
   <Export stats={raw} onBack={() => (screen = 'home')} />
 {:else if screen === 'debug'}
@@ -172,8 +224,31 @@
     }}
     onBack={() => (screen = 'access')}
   />
+{:else if screen === 'backupGuide'}
+  <BackupGuide onNext={() => (screen = 'backupAccess')} onBack={() => (screen = 'welcome')} />
+{:else if screen === 'backupAccess'}
+  <Access purpose="backup" onNext={pickBackup} onBack={() => (screen = 'backupGuide')} />
+{:else if screen === 'pickBackup'}
+  <PickBackup
+    onPassword={(entry) => {
+      locked = entry
+      screen = 'backupPassword'
+    }}
+    onOpened={(entry, opened) => backupOpened(entry.id, opened)}
+    onNeedAccess={() => (screen = 'backupAccess')}
+    onBack={() => (screen = 'backupGuide')}
+  />
+{:else if screen === 'backupPassword' && locked}
+  {@const entry = locked}
+  <BackupPassword {entry} onOpened={(opened) => backupOpened(entry.id, opened)} onBack={pickBackup} />
 {:else if screen === 'setup'}
-  <Setup busy={inFlight > 0} onStart={start} onBack={() => (screen = 'contacts')} onFail={fail} />
+  <Setup
+    busy={inFlight > 0}
+    backupYears={source === 'mac' ? undefined : backupYears}
+    onStart={start}
+    onBack={() => (source === 'mac' ? (screen = 'contacts') : pickBackup())}
+    onFail={fail}
+  />
 {:else if screen === 'crunching'}
   <Crunching {progress} onCancel={cancel} />
 {:else if screen === 'people'}
@@ -182,27 +257,30 @@
   <ErrorScreen
     {error}
     onRetry={retry}
+    onPickBackup={source === 'mac' ? undefined : pickBackup}
     onDemo={demo}
-    onBack={() => {
-      resetRun()
-      screen = 'welcome'
-    }}
+    onBack={startOver}
   />
 {:else if screen === 'home'}
   <Home
     year={raw.meta.year}
     demo={raw.meta.demo}
+    {fromBackup}
     onPlay={play}
     onExport={() => (screen = 'export')}
-    onStartOver={() => {
-      resetRun()
-      screen = 'welcome'
-    }}
+    onStartOver={startOver}
   />
 {:else}
   <Welcome
     canReadMessages={inTauri()}
-    onStart={() => (screen = 'access')}
+    onStart={() => {
+      leaveBackup()
+      screen = 'access'
+    }}
+    onIphone={() => {
+      leaveBackup()
+      screen = 'backupGuide'
+    }}
     onDemo={demo}
     onDebug={import.meta.env.DEV ? () => (screen = 'debug') : undefined}
   />

@@ -1,14 +1,18 @@
 <script lang="ts">
   // The "ready" screen: play the show or export. Shown after onboarding (or
   // the demo).
+  import DeleteBackup from './DeleteBackup.svelte'
+
   interface Props {
     year: number
     demo: boolean
+    /** The recap came from an iPhone backup, which is still on this Mac. */
+    fromBackup?: boolean
     onPlay(): void
     onExport(): void
     onStartOver(): void
   }
-  let { year, demo, onPlay, onExport, onStartOver }: Props = $props()
+  let { year, demo, fromBackup = false, onPlay, onExport, onStartOver }: Props = $props()
 </script>
 
 <main class="screen">
@@ -21,6 +25,7 @@
     <button class="btn secondary" onclick={onExport}>Export</button>
   </div>
   <p class="muted footnote">Nothing leaves your Mac. No internet, no analytics. Messages are read, never changed.</p>
+  {#if fromBackup}<DeleteBackup />{/if}
   <button class="linkish" onclick={onStartOver}>{demo ? 'Back' : 'Start over'}</button>
 </main>
 

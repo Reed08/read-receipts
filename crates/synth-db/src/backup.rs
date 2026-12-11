@@ -185,7 +185,7 @@ pub fn write_backup(dir: &Path, backup: &Backup<'_>) -> Result<()> {
     let encrypted = backup.password.is_some();
     let date = Value::Date(
         std::time::SystemTime::UNIX_EPOCH
-            .checked_add(std::time::Duration::from_secs(1_798_000_000))
+            .checked_add(std::time::Duration::from_secs(1_796_400_000))
             .ok_or("bad date")?
             .into(),
     );

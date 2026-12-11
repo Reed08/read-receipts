@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { demoStats } from '../stats/demo'
 import { friendlyError } from './errors'
-import { defaultYear } from './flow'
+import { backupDetail, defaultYear } from './flow'
 import { rankedPeople, renamePeople, unnamedTop } from './people'
 
 describe('people helpers', () => {
@@ -40,5 +40,47 @@ describe('friendlyError', () => {
     expect(friendlyError('the Messages database is busy right now; try again in a moment').kind).toBe('busy')
     expect(friendlyError("this Messages database format isn't supported yet: x").kind).toBe('unsupported')
     expect(friendlyError(new Error('boom')).kind).toBe('other')
+  })
+})
+
+describe('backup errors', () => {
+  it('explains every code the app can send', () => {
+    const codes = [
+      'not-a-backup',
+      'incomplete',
+      'too-old',
+      'no-messages',
+      'password-required',
+      'wrong-password',
+      'damaged',
+      'unsupported',
+      'closed',
+    ]
+    const titles = codes.map((c) => {
+      const e = friendlyError(`backup/${c}`)
+      expect(e.kind, c).toBe('backup')
+      expect(e.body).not.toContain('backup/')
+      return e.title
+    })
+    expect(new Set(titles).size).toBe(codes.length)
+  })
+
+  it('sends a permission problem to the Full Disk Access buttons', () => {
+    expect(friendlyError('backup/no-access').kind).toBe('permission')
+  })
+
+  it('does not treat unknown or built-in names as codes', () => {
+    expect(friendlyError('backup/nonsense').kind).toBe('other')
+    expect(friendlyError('constructor').kind).toBe('other')
+  })
+})
+
+describe('backupDetail', () => {
+  it('shows what the backup says about itself, and nothing else', () => {
+    expect(backupDetail({ iosVersion: '18.1', lastBackup: '2026-12-05T12:00:00Z' })).toBe(
+      'iOS 18.1 · backed up Dec 5, 2026',
+    )
+    expect(backupDetail({ iosVersion: '18.1', lastBackup: null })).toBe('iOS 18.1')
+    expect(backupDetail({ iosVersion: null, lastBackup: 'not a date' })).toBe('')
   })
 })
