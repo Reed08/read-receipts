@@ -41,6 +41,10 @@ const BACKUP_ERRORS: Record<string, [title: string, body: string]> = {
     'Messages changed how it stores things on this version of iOS. A newer Read Receipts may fix it.',
   ],
   'backup/closed': ['The backup was closed', 'Pick it again to carry on.'],
+  'backup/blocked': [
+    'This build won’t read real backups',
+    'A development build only reads the made-up fixtures, never a real iPhone backup. Use the released app for your own phone.',
+  ],
 }
 
 export function friendlyError(e: unknown): FriendlyError {

@@ -15,6 +15,8 @@
     busy?: boolean
     /** Put the focus on the year buttons ("Pick another year" brought us here). */
     focusYears?: boolean
+    /** The focus request was handled (or couldn't be), so it isn't repeated on the next visit. */
+    onFocused?(): void
     /** The backup's messages are in memory, so another year needs no password. */
     backupOpen?: boolean
     onYear(year: number): void
@@ -32,6 +34,7 @@
     years = null,
     busy = false,
     focusYears = false,
+    onFocused,
     backupOpen = false,
     onYear,
     onPlay,
@@ -44,7 +47,9 @@
 
   let switcher = $state<HTMLElement>()
   onMount(() => {
-    if (focusYears) switcher?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus()
+    if (!focusYears) return
+    switcher?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus()
+    onFocused?.()
   })
 </script>
 

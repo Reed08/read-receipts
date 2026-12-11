@@ -55,6 +55,7 @@ describe('backup errors', () => {
       'damaged',
       'unsupported',
       'closed',
+      'blocked',
     ]
     const titles = codes.map((c) => {
       const e = friendlyError(`backup/${c}`)

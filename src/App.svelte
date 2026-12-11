@@ -83,8 +83,10 @@
   let afterUnlock: (() => void) | null = null
   /** The years for this source (the Home year switcher). */
   let years = $state.raw<number[] | null>(null)
-  /** The year last wrapped, to prefill Setup. */
+  /** The year on Home (set when its stats are committed). */
   let lastYear = $state<number | null>(null)
+  /** Setup's last submission, kept while People is open so Back from it keeps the form as it was. */
+  let draft = $state.raw<{ year: number; includeText: boolean } | null>(null)
   /** The stats on screen came from a backup, so remind the user to delete it. */
   let fromBackup = $state(false)
   /** Macs only: Contacts access is off, so Setup says names are off. */
@@ -109,11 +111,17 @@
 
   function goBack() {
     const here = nav.top(where)
-    if (!where.overlay) {
-      if (here === 'people') pending = null
+    if (where.overlay === 'error') retryAction = null
+    else if (!where.overlay) {
+      if (here === 'people') {
+        pending = null
+        // Back to a year already on Home: Change options starts from that one, not the abandoned one.
+        if (where.stack.includes('home')) draft = null
+      }
       if (here === 'backupPassword') {
         afterUnlock = null
         locked = null
+        retryAction = null
       }
     }
     go(nav.back(where))
@@ -136,6 +144,7 @@
     locked = null
     years = null
     lastYear = null
+    draft = null
     contactsDenied = false
     focusYears = false
     fromBackup = false
@@ -184,10 +193,17 @@
     }
   }
 
-  async function check(path: nav.Path) {
+  /**
+   * Run the permission check, then `then` with what it found. If the user
+   * moved (Back, Esc) while it ran, the answer is dropped, so a slow check
+   * can't pull them forward again from wherever they went.
+   */
+  async function afterCheck(path: nav.Path, then: (found: nav.Facts | null) => void) {
+    const at = where
     const found = await probe(path)
+    if (where !== at) return
     contactsDenied = path === 'mac' && found?.contacts === 'denied'
-    return found
+    then(found)
   }
 
   async function begin(path: nav.Path) {
@@ -195,27 +211,23 @@
     probing = true
     try {
       forget()
-      const f = await check(path)
-      go(nav.push(where, nav.entryFor(path, f)))
+      await afterCheck(path, (f) => go(nav.push(where, nav.entryFor(path, f))))
     } finally {
       probing = false
     }
   }
 
-  async function accessDone(path: nav.Path) {
-    const f = await check(path)
-    go(nav.replace(where, nav.afterAccess(path, f)))
-  }
+  const accessDone = (path: nav.Path) =>
+    afterCheck(path, (f) => go(nav.replace(where, nav.afterAccess(path, f))))
 
-  async function contactsDone() {
-    await check('mac')
-    go(nav.replace(where, 'setup'))
-  }
+  const contactsDone = () =>
+    afterCheck('mac', () => {
+      // Computed with Contacts off, a year already wrapped still shows numbers: recompute.
+      session.forgetStats()
+      go(nav.replace(where, 'setup'))
+    })
 
-  async function guideDone() {
-    const f = await check('iphone')
-    go(nav.push(where, nav.afterGuide(f)))
-  }
+  const guideDone = () => afterCheck('iphone', (f) => go(nav.push(where, nav.afterGuide(f))))
 
   function backupOpened(entry: BackupEntry, opened: OpenedBackup) {
     session.use(entry.id)
@@ -287,8 +299,7 @@
     retryAction = () => void wrap(year, includeText)
     const out = await obtain(year, includeText, session.excluded)
     if (!out) return
-    session.includeText = includeText
-    lastYear = year
+    draft = { year, includeText }
     if (needsPeopleStep(out, session.seen)) {
       pending = out
       go(nav.push(where, 'people'))
@@ -301,6 +312,9 @@
     raw = renamePeople(out, session.names)
     pending = null
     retryAction = null
+    draft = null
+    lastYear = out.meta.year
+    session.includeText = out.meta.includeText
     fromBackup = source !== 'mac'
     go(nav.start('home'))
   }
@@ -409,13 +423,16 @@
     busy={inFlight > 0}
     fromBackup={source !== 'mac'}
     years={years ?? undefined}
-    initial={lastYear === null ? undefined : { year: lastYear, includeText: session.includeText }}
+    initial={draft ?? (lastYear === null ? undefined : { year: lastYear, includeText: session.includeText })}
     contactsDenied={contactsDenied && source === 'mac'}
     onYears={(list) => (session.years = years = list)}
     onTurnOnContacts={() => go(nav.push(where, 'contacts'))}
     onStart={(o) => wrap(o.year, o.includeText)}
     onBack={goBack}
-    onFail={fail}
+    onFail={(e) => {
+      retryAction = null
+      fail(e)
+    }}
   />
 {:else if screen === 'crunching'}
   <Crunching {progress} onCancel={cancel} />
@@ -432,7 +449,7 @@
     onRetry={retry}
     onPickBackup={source === 'mac' ? undefined : () => go(nav.push(where, 'pickBackup'))}
     onDemo={demo}
-    onDismiss={() => (where = nav.back(where))}
+    onDismiss={goBack}
     onBack={wrapSomethingElse}
   />
 {:else if screen === 'home'}
@@ -443,6 +460,7 @@
     {years}
     busy={inFlight > 0}
     {focusYears}
+    onFocused={() => (focusYears = false)}
     backupOpen={source !== 'mac' && backupOpen}
     onYear={(y) => wrap(y, raw.meta.includeText)}
     onPlay={play}
