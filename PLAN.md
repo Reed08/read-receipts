@@ -19,6 +19,7 @@ This file is the single source of truth: a fresh session should be able to conti
 | 8. Project website (`readreceipts.reed920.xyz`) | ✅ done (2026-12-09, merged to `main`). The user approved the look; reviewed and findings fixed. Custom domain set up, HTTPS enforced |
 | Release v0.1.0 | ✅ **published 2026-12-10** (unsigned): https://github.com/Reed08/read-receipts/releases/tag/v0.1.0. The site switched to the download automatically; the `rc` release and tag are deleted |
 | 9. Wrap an iPhone backup | ✅ done (2026-12-11, merged to `main`, not yet released). Code and security reviews done and findings fixed; the user tested it and reports it working. **v0.2.0 is not released yet** (§10) |
+| 10. Replay other years (smoother flow) | 📝 planned (2026-12-11, §8 M10). Next: **Sonnet, high**, in a new thread on branch `m10-replay-years` |
 
 ### Decisions
 - ~~D1: Name~~ **Decided 2026-12-08: "Read Receipts".** "iMessage" (Apple) and "Wrapped" (Spotify) are trademarks, so neither goes in the product name. They may appear only as plain description, e.g. "your year in iMessages", plus a non-affiliation disclaimer in the README. Use these identifiers everywhere:
@@ -46,6 +47,7 @@ This file is the single source of truth: a fresh session should be able to conti
 5. **Share:** MP4 (1080×1920, rendered frame by frame): the ≤ 60 s highlight by default, or the full show or a custom pick of slides; a PNG of any slide (Summary Card by default); names-redaction choice.
 6. **Demo mode:** the whole experience runs on bundled fake data, with no permissions needed.
 7. **iPhone backup mode** (M9): wrap an iPhone from a local Finder backup on any Mac, unencrypted or encrypted.
+8. **Replay** (M10, planned): switch years from Home with the same choices; permission screens only when needed; Back on every screen before the show.
 
 ---
 
@@ -497,6 +499,96 @@ The same filters as everything else apply: businesses, short codes and spam chat
 
 Then release **v0.2.0**, with an `-rc` dry run first.
 
+### M10: Replay other years (a smoother flow)
+**Why (user feedback, 2026-12-11):** people want to go back and look at earlier years, and today that's awkward:
+- **The only way back is Start over.** It returns to Welcome, so every step runs again: Access → Contacts → Setup → Crunching → People.
+- **Granted permissions are asked about again.** The Full Disk Access and Contacts screens appear on every pass, even when macOS already allows both.
+- **Some steps have no Back.** People has none. NotEnough's "Back" goes to Home, which has no way to pick another year.
+- **A new year forgets everything.** Typed names, people left out and the words option all have to be redone.
+- **iPhone backups have to be unlocked again.** The backup closes once the stats are in (an M9 decision), so another year means re-entering the password and decrypting again.
+
+**Goal:** after the first wrap, another year is **one choice on Home**. Permission screens appear only when something actually needs the user. Every screen before the show has a way back that doesn't lose work.
+
+**Decisions** (recommended in planning; the user can veto before the build):
+1. **Skip what's already settled.** Permissions are checked when a path is chosen, before switching screens, so nothing flashes. All of these are read from macOS each time, so they work across launches with nothing saved (§6).
+   - **This Mac:** "Wrap my year" goes straight to **Setup** when Full Disk Access works and Contacts is already decided (granted or denied).
+   - **Access** shows only when Full Disk Access is missing, or when there's no Messages history (it explains that case).
+   - **Contacts** shows only while it's `notDetermined`. When it's `denied`, Setup shows one line: "Names are off because Contacts access is off. **Turn on**", which opens the Contacts screen.
+   - **iPhone:** "Wrap an iPhone instead" goes straight to **Pick a backup** when access works and at least one backup exists, with a "How do I make a backup?" link to the guide. With no access it's Guide → Access → Pick, as now. With access but no backups it's the Guide.
+2. **Home is the hub.**
+   - It keeps Play and Export, and gains a **year switcher**: every available year for the current source, with the current one selected.
+   - Picking a year wraps it with the **same choices**: words on/off, names typed and people left out, all carried over. It goes Crunching → Home, with no Setup.
+   - "Change options" opens Setup (words option, year) with the current choices filled in.
+   - "Start over" becomes **"Wrap something else"**, which goes to Welcome. Show it more quietly than the year switcher.
+3. **Choices carry over within a source, in memory only.**
+   - Typed names and people left out are keyed by `Person.key`, which stays the same across years for one source.
+   - A new year computes with the carried `excludedPeople` from the start, so there's no second compute.
+   - The **People** screen shows again only when the new year's top list has someone unnamed who hasn't been on a People screen this session.
+   - Home gets **"Edit people"** to open People for the current year at any time (rename, leave out, or bring someone back).
+   - Everything is cleared when the source changes, on Wrap something else, on demo, and on quit.
+4. **Years already wrapped this session reopen instantly.** Computed stats are cached in memory (they're small), keyed by source + year + words option + the sorted left-out list. Renames are applied on read, so a rename never needs a recompute. The cache clears with the choices (3). Nothing is written to disk.
+5. **An iPhone backup stays open until you leave it** (changes M9's "close once the final stats are in").
+   - It now stays open while Home is on screen, so switching years needs no password and no decrypting. It closes on Wrap something else, demo, choosing another backup, quitting, or an explicit **"Close the backup"** on Home.
+   - The cost is memory roughly the size of the phone's `sms.db` (0.1–2 GB) while the app is open on that backup.
+   - The password is still never kept. Reopening after a close asks for it again.
+   - Home's "Delete the backup when you're done" note stays.
+6. **Back is a history, not hard-wired targets.** A small pure module (`src/lib/flow/nav.ts`) keeps the stack of screens actually shown.
+   - Skipped screens never enter it, so Back can't land on a screen that would skip itself forward again.
+   - Crunching and Error replace the top entry instead of being pushed.
+   - Back pops to the previous screen, so Setup's Back goes to Welcome or Home, whichever led there.
+   - **People gets a Back** (to the screen before the compute, keeping that screen's choices).
+   - **Cancel** while crunching returns to where it came from. From Home, that means the previous year's stats are still there.
+   - **NotEnough** gets "Pick another year", which goes to Home with the year switcher focused.
+   - **Esc** goes back on every onboarding screen (Show already uses Esc for Home).
+7. **Busy rule:** a cancelled compute still finishes in Rust (it can't be stopped). The year switcher and Setup's start button wait for it, as Setup does today.
+
+**Scope:**
+1. **`src/lib/flow/nav.ts`** (pure, tested):
+   - the history stack (`push`, `replace`, `back`, `reset`)
+   - `entryFor(path, access)`, which gives the first screen for "this Mac" or "iPhone" from the access check, Contacts status and backup count
+2. **`src/lib/flow/session.ts`** (pure, tested):
+   - the per-source choices (names, excluded, include text) and the stats cache with its key
+   - `needsPeopleStep(stats, seen)`
+   - `clear()`
+3. **`App.svelte`:** use both modules in place of the hand-wired `onBack` lambdas and `lastRun` / `lastPeople` bookkeeping. Keep "try again" exactly as it works today. Stop closing the backup in `peopleDone` (decision 5).
+4. **Screens:**
+   - **Home:** year switcher, Edit people, Change options, Close the backup (backup only), Wrap something else. The demo shows none of these, only Back.
+   - **Setup:** prefilled choices, the Contacts note, history-driven Back.
+   - **People:** Back, prefilled names and exclusions, and a way to bring back someone left out.
+   - **NotEnough:** "Pick another year".
+   - **PickBackup:** the "How do I make a backup?" link.
+   - **Crunching:** Cancel returns to its origin.
+5. **Rust:** expected to need no changes. `access_status`, `list_backups`, `available_years` and `close_backup` already cover it. If something does need Rust, say why in the PLAN.md result.
+6. **Copy:** the README's "using it" section, plus a website FAQ entry ("Can I see other years?"). First person singular. Gate the site copy on the release with the M10 changes, as M9 did (`site/build/config.ts`).
+
+**Tests:**
+- **`nav.ts`:**
+  - entry screens for every combination of Full Disk Access (yes/no), Messages history (yes/no), Contacts (granted/denied/notDetermined/unknown) and backups (0/1+)
+  - Back never lands on a skipped screen; Back after an error or cancel returns to the right place
+  - a randomized walk with no stuck screen (every screen before the show can reach Welcome by Back)
+- **`session.ts`:**
+  - cache keys: the words option and exclusions split entries, renames don't
+  - choices carry over between years and clear when the source changes
+  - `needsPeopleStep` shows People only for unnamed people not seen before
+- **App-level, in headless WebKit on the production build:** with `invoke` bridged to the core and fixtures, as in M9's flow test, under the app's CSP and a frozen `Object.prototype`:
+  1. Permissions already granted: Welcome → Setup directly.
+  2. Wrap 2026, then switch to 2025 on Home, then back to 2026 instantly (no second `compute_stats` call).
+  3. A name typed in 2026 shows in 2025.
+  4. Someone left out stays out in 2025 with only one compute.
+  5. Cancel from Home keeps the 2026 stats.
+  6. The encrypted fixture backup: unlock once, switch years with no password, then Close the backup, and switching asks for the password.
+- **The existing "try again" tests still pass.**
+
+**Checkpoint:** after scope items 1–4 work in the browser, **stop and show the user** screenshots of Home (Mac, backup, demo), Setup with the Contacts note, and People with Back. The user approves before the copy and tests are finished.
+
+**Done when:**
+- `pnpm verify` is green.
+- The user approves the screens.
+- `/code-review high` has run, plus `/security-review` (the backup now stays in memory longer).
+- The user replays a few years on their own Mac and from an iPhone backup (release build).
+
+**Release:** v0.2.0 isn't out yet, so I recommend shipping M9 and M10 together as **v0.2.0**: one onboarding change for users, one `-rc` test and one round of site copy. If v0.2.0 goes out first, M10 becomes v0.3.0.
+
 ---
 
 ## 9. Decision log
@@ -588,6 +680,7 @@ Then release **v0.2.0**, with an `-rc` dry run first.
 | 2026-12-10 | **Svelte 5 gotcha:** in `onDestroy`, reading `$state` gives the value from *before* the update that destroys the component. The password screen's "still unlocking?" check read true after success and closed the backup it had just opened; use a plain variable for that (caught by the browser flow test). |
 | 2026-12-10 | **M9 website copy is gated:** the iPhone text on the site appears only when the latest release is ≥ 0.2.0 (`hasIphoneBackup` in `site/build/config.ts`), so merging before releasing can't advertise it. |
 | 2026-12-10 | **M9 reviews:** the security review found nothing; the code review's 8 findings are fixed, each Rust one with a test. A damaged `Manifest.plist` is `Damaged` on open (listing still tolerates it); an unreadable subfolder is skipped, and only an unreadable *root* means "needs Full Disk Access"; an unreadable address book is never fatal; a file the index lists but the disk lacks is `Incomplete`; backup phone numbers use the phone's region; permission errors offer "Allow access"; a hand-picked folder shows "Opening…". The site no longer says derived keys are wiped: crabapple leaves its intermediate PBKDF2 output (and, on a wrong password, the main key) in freed memory. |
+| 2026-12-11 | **M10 planned: replay other years.** Home becomes the hub with a year switcher. Choices (names, people left out, words) carry across years in memory per source, computed stats are cached in memory, and permission screens show only when something needs the user. Back follows the screens actually shown. **Changes M9:** an iPhone backup now stays open (in memory) until the user leaves it or quits, so switching years needs no password; the password is still never kept. Recommended: ship M9 + M10 together as v0.2.0. |
 
 ## 10. Next steps
 **State (2026-12-10):** **v0.1.0 is out.** M1–M8 merged and pushed; M9 merged (not yet pushed or released). The website (`https://readreceipts.reed920.xyz`) shows "Download for Mac · Version 0.1.0 · 15 MB"; the download link, `SHA256SUMS.txt`, the demo's end card and the tech page's checksum link all point at the release. Releases now keep only `Read-Receipts.dmg` and `SHA256SUMS.txt` (`release.yml` removes tauri-action's extra files).
@@ -597,8 +690,10 @@ Then release **v0.2.0**, with an `-rc` dry run first.
 2. GitHub → profile Settings → Pages → **Add a verified domain** `reed920.xyz` (TXT record in Cloudflare; prevents domain takeover). The repo's Website field is already set.
 3. Repo → About → a one-line description (currently empty).
 
+**Next: M10, replay other years** (§8). Start a new **Sonnet, high** thread: "Read CLAUDE.md and PLAN.md, then do milestone 10." It stops at the screens checkpoint for the user. Before merging: `/code-review high` + `/security-review`. Then release M9 + M10 together as v0.2.0 (recommended).
+
 **M9 is merged to `main` (2026-12-11), not released.** The user tested it and reports it working. Left:
-1. **Release v0.2.0** when the user says: bump `version` in `src-tauri/tauri.conf.json` and `package.json`, an `-rc` dry run first (see "Making a release" below). The website's iPhone copy turns on by itself once 0.2.0 is published; until then the site doesn't mention it.
+1. **Release v0.2.0** (recommended after M10) when the user says: bump `version` in `src-tauri/tauri.conf.json` and `package.json`, an `-rc` dry run first (see "Making a release" below). The website's iPhone copy turns on by itself once 0.2.0 is published; until then the site doesn't mention it.
 2. Optional: the "iPhone backup" part of `docs/REAL_DATA_SMOKE_TEST.md` records what to check on a real phone (newest messages present, counts vs. the Mac, an encrypted backup's unlock time and memory), if any of it wasn't covered.
 
 **Later (not planned yet; start an Opus planning thread for any of these):**
@@ -633,6 +728,7 @@ On a fresh clone or another machine: `pnpm install && pnpm synth` first (the fix
 | M7 (people count) | Sonnet, medium |
 | M8 (website) | Sonnet, high (look checkpoint with the user) |
 | M9 (iPhone backup: decryption, a second data source, new onboarding) | Sonnet, high (Opus, high if the spike breaks a decision) |
+| M10 (replay other years: navigation, session state, backup lifetime) | Sonnet, high |
 | Fixes from the smoke test | Sonnet, medium (Opus, high if stuck) |
 | Stuck: the same fix failed twice | Opus, high: diagnose, update PLAN.md, hand back |
 | Change of direction (cut slides, new look) | Opus, medium, in a planning thread, not mid-build |
@@ -643,6 +739,7 @@ On a fresh clone or another machine: `pnpm install && pnpm synth` first (the fix
 - M4: `/code-review medium`, or skip it. Then `/simplify` after the slides are done.
 - M5: `/code-review high` + a security audit (done). `/security-review` only sees a branch's unmerged changes, so run it before merging. No `ultra` (decided on cost).
 - M9: `/code-review high` + `/security-review` (passwords, a second data source).
+- M10: `/code-review high` + `/security-review` (the backup stays in memory longer).
 - M6 and fix branches: `/code-review medium`; add `/security-review` if the change touches files, saving, data or permissions.
 - Fix the real findings in the milestone thread and add a test for each. Re-review only the fixes, and only if they were substantial. Stop when a pass returns only nitpicks.
 
