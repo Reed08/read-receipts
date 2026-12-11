@@ -67,7 +67,7 @@
     try {
       const status = access ?? (access = await accessStatus())
       const opts = await optionsFor(status)
-      const stats = await computeStats(opts, (p) => (progress = describe(p)))
+      const stats = await computeStats(opts, 'mac', (p) => (progress = describe(p)))
       rows = countsSummary(stats)
       source = status.usingFixture ? 'Synthetic database (debug build)' : 'Your Messages'
     } catch (e) {

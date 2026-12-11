@@ -28,6 +28,8 @@
      * Play click first); everything else here is a synchronous graph change.
      */
     audio?: LiveAudio
+    /** A small reminder under the end-of-show buttons. */
+    endNote?: string
     onExit?(): void
     /** The show couldn't start. An error and a Back button (`onExit`) are on screen. */
     onFail?(): void
@@ -35,8 +37,20 @@
     onMuted?(muted: boolean): void
   }
 
-  let { stats, slides, loop = false, freezeAt, pick, mode, reducedMotion, audio, onExit, onFail, onMuted }: Props =
-    $props()
+  let {
+    stats,
+    slides,
+    loop = false,
+    freezeAt,
+    pick,
+    mode,
+    reducedMotion,
+    audio,
+    endNote,
+    onExit,
+    onFail,
+    onMuted,
+  }: Props = $props()
 
   const HOLD_MS = 200
 
@@ -230,6 +244,7 @@
           <p>Thanks for watching.</p>
           <button onclick={() => onExit?.()}>Done</button>
         {/if}
+        {#if endNote}<p class="note">{endNote}</p>{/if}
       </div>
     {/if}
   </div>
@@ -335,6 +350,11 @@
     margin: 0 0 3cqw;
     font: 500 4.2cqw/1.3 Inter, system-ui, sans-serif;
     color: rgb(255 255 255 / 0.7);
+  }
+  .more p.note {
+    margin: 4cqw 0 0;
+    font-size: 3.4cqw;
+    color: rgb(255 255 255 / 0.65);
   }
   .more button {
     width: 100%;

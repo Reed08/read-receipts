@@ -7,6 +7,13 @@ publish.workspace = true
 
 [dependencies]
 imessage-database.workspace = true
+rusqlite.workspace = true
+crabapple.workspace = true
+plist.workspace = true
+aes.workspace = true
+aes-kw.workspace = true
+cbc.workspace = true
+zeroize = "1"
 serde.workspace = true
 serde_json.workspace = true
 chrono.workspace = true
@@ -22,3 +29,4 @@ iana-time-zone = "0.1"
 [dev-dependencies]
 synth-db = { path = "../synth-db" }
 insta = { version = "1", features = ["json"] }
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "std"] }

@@ -1,7 +1,9 @@
-//! The only module that touches `chat.db`. Reads it read-only through
+//! The only module that queries a Messages database: the Mac's `chat.db`, or
+//! an iPhone backup's `sms.db` held in memory. Reads it read-only through
 //! `imessage-database` and turns it into our own [`Dataset`].
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::ops::Deref;
 use std::path::Path;
 use std::time::Duration;
 
@@ -88,15 +90,109 @@ pub struct LoadOptions<'a> {
     pub excluded_people: &'a [String],
 }
 
-/// An open, read-only connection to the live database.
+/// An open, read-only Messages database: either the live `chat.db`, or a
+/// backup's copy held entirely in memory.
 ///
-/// There is deliberately no copy fallback: a WAL reader is never blocked by
-/// Messages writing, a busy timeout covers checkpoints, and a copy would put
-/// the user's messages on disk (and could not be made consistent if SQLite
-/// itself can't read the file).
+/// There is deliberately no copy fallback for the live file: a WAL reader is
+/// never blocked by Messages writing, a busy timeout covers checkpoints, and a
+/// copy would put the user's messages on disk (and could not be made
+/// consistent if SQLite itself can't read the file).
 pub struct Db {
-    pub conn: Connection,
-    pub caps: Capabilities,
+    conn: Backing,
+    caps: Capabilities,
+}
+
+enum Backing {
+    File(Connection),
+    Memory(MemoryDb),
+}
+
+impl Deref for Backing {
+    type Target = Connection;
+    fn deref(&self) -> &Connection {
+        match self {
+            Backing::File(c) => c,
+            Backing::Memory(m) => m,
+        }
+    }
+}
+
+/// Keep SQLite's scratch space (large sorts, temporary indexes) in memory, so
+/// no message data is ever spilled to a temporary file.
+const IN_MEMORY_TEMP: &str = "PRAGMA temp_store = MEMORY;";
+
+/// A read-only connection over a whole database file held in memory.
+pub(crate) struct MemoryDb {
+    // Field order matters: the connection closes before the bytes are freed.
+    // Both are private, so neither can be moved out on its own.
+    conn: Connection,
+    _image: Vec<u8>,
+}
+
+impl Deref for MemoryDb {
+    type Target = Connection;
+    fn deref(&self) -> &Connection {
+        &self.conn
+    }
+}
+
+impl MemoryDb {
+    pub(crate) fn open(mut image: Vec<u8>) -> Result<MemoryDb, SourceError> {
+        const HEADER: &[u8] = b"SQLite format 3\0";
+        if image.len() < 100 || !image.starts_with(HEADER) {
+            return Err(SourceError::Unsupported("not a database".into()));
+        }
+        // An in-memory database can't be in WAL mode, which an iPhone's
+        // databases are. Bytes 18 and 19 are the write and read format
+        // versions; 1 means a rollback journal. A backup's copy already has
+        // the WAL committed into it, so nothing is lost.
+        // https://sqlite.org/c3ref/deserialize.html
+        for version in &mut image[18..20] {
+            if *version == 2 {
+                *version = 1;
+            }
+        }
+        let len = i64::try_from(image.len())
+            .map_err(|_| SourceError::Unsupported("database too large".into()))?;
+        let conn = Connection::open_in_memory()?;
+        // SAFETY: `image` is `len` initialized bytes. It moves into the
+        // returned `MemoryDb` (its heap buffer stays put), is never touched
+        // again, and outlives `conn`. READONLY means SQLite never writes to,
+        // resizes or frees it.
+        let rc = unsafe {
+            rusqlite::ffi::sqlite3_deserialize(
+                conn.handle(),
+                c"main".as_ptr(),
+                image.as_mut_ptr(),
+                len,
+                len,
+                rusqlite::ffi::SQLITE_DESERIALIZE_READONLY,
+            )
+        };
+        if rc != rusqlite::ffi::SQLITE_OK {
+            return Err(SourceError::Unsupported(format!("SQLite error {rc}")));
+        }
+        conn.execute_batch(IN_MEMORY_TEMP)?;
+        conn.execute_batch("PRAGMA query_only = ON;")?;
+        Ok(MemoryDb {
+            conn,
+            _image: image,
+        })
+    }
+}
+
+impl Db {
+    /// Open a Messages database that's already in memory, read-only.
+    pub(crate) fn from_image(image: Vec<u8>) -> Result<Db, SourceError> {
+        Db::check(Backing::Memory(MemoryDb::open(image)?))
+    }
+
+    /// Make sure it really is a Messages database we can read.
+    fn check(conn: Backing) -> Result<Db, SourceError> {
+        let caps = Capabilities::determine(&conn)?;
+        conn.query_row("SELECT COUNT(*) FROM message LIMIT 1", [], |_| Ok(()))?;
+        Ok(Db { conn, caps })
+    }
 }
 
 /// How long to wait on a locked database before reporting [`SourceError::Busy`].
@@ -111,9 +207,8 @@ fn open_with_timeout(path: &Path, timeout: Duration) -> Result<Db, SourceError> 
     guard::check_path(path)?;
     let conn = get_connection(path)?;
     conn.busy_timeout(timeout)?;
-    let caps = Capabilities::determine(&conn)?;
-    conn.query_row("SELECT COUNT(*) FROM message LIMIT 1", [], |_| Ok(()))?;
-    Ok(Db { conn, caps })
+    conn.execute_batch(IN_MEMORY_TEMP)?;
+    Db::check(Backing::File(conn))
 }
 
 /// Raw Messages timestamp (ns since 2001-01-01 UTC) for a UTC instant.
@@ -758,6 +853,53 @@ mod tests {
         );
         writer.execute_batch("ROLLBACK;").unwrap();
         assert_eq!(available_years(&db, &chrono_tz::UTC).unwrap(), vec![2026]);
+    }
+
+    /// The bytes of a tiny database, switched to WAL mode like an iPhone's.
+    fn wal_image() -> Vec<u8> {
+        let path = tiny_db(
+            "image",
+            &[Utc.with_ymd_and_hms(2026, 1, 1, 12, 0, 0).unwrap()],
+        );
+        let conn = Connection::open(&path).unwrap();
+        conn.pragma_update(None, "journal_mode", "wal").unwrap();
+        drop(conn); // closing checkpoints and removes the -wal file
+        let bytes = std::fs::read(&path).unwrap();
+        assert_eq!(&bytes[18..20], &[2, 2], "fixture should be in WAL mode");
+        bytes
+    }
+
+    #[test]
+    fn a_wal_mode_database_opens_from_memory_read_only() {
+        let db = Db::from_image(wal_image()).unwrap();
+        assert_eq!(available_years(&db, &chrono_tz::UTC).unwrap(), vec![2026]);
+        assert!(db.conn.execute("DELETE FROM message", []).is_err());
+        let temp_store: i32 = db
+            .conn
+            .query_row("PRAGMA temp_store", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(temp_store, 2, "sorting must stay in memory");
+    }
+
+    #[test]
+    fn the_live_database_also_keeps_temp_data_in_memory() {
+        let path = tiny_db(
+            "temp",
+            &[Utc.with_ymd_and_hms(2026, 1, 1, 0, 0, 0).unwrap()],
+        );
+        let db = open(&path).unwrap();
+        let temp_store: i32 = db
+            .conn
+            .query_row("PRAGMA temp_store", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(temp_store, 2);
+    }
+
+    #[test]
+    fn junk_is_not_a_database() {
+        for junk in [Vec::new(), vec![0u8; 4096], b"SQLite format 3\0".to_vec()] {
+            assert!(Db::from_image(junk).is_err());
+        }
     }
 
     #[test]

@@ -1,15 +1,26 @@
 //! The Tauri shell: a handful of commands over `receipts-core`. All data work
 //! happens in the core crate; this file only picks paths and providers.
 
-use std::path::PathBuf;
+mod backups;
 
+use std::path::PathBuf;
+use std::sync::{Arc, PoisonError};
+
+use receipts_core::backup::BackupError;
 use receipts_core::contacts::{ContactsProvider, FakeContacts, NoContacts};
 use receipts_core::guard;
-use receipts_core::stats::{AccessStatus, ContactsStatus, Progress, StatsOptions, WrappedStats};
+use receipts_core::stats::{
+    AccessStatus, BackupEntry, BackupList, ContactsStatus, OpenedBackup, Progress, StatsOptions,
+    WrappedStats,
+};
 use receipts_core::{Error, RunContext};
 use serde::Deserialize;
+use tauri::State;
 use tauri::ipc::{Channel, InvokeBody, Request};
 use tauri_plugin_dialog::DialogExt;
+use zeroize::Zeroizing;
+
+use backups::Backups;
 
 /// Contacts for this build: the system store in release, the fake fixture in
 /// debug builds (development never touches real contacts).
@@ -43,6 +54,15 @@ fn db_path() -> Result<PathBuf, String> {
 fn friendly(e: Error) -> String {
     // Messages never include message content, names or numbers.
     e.to_string()
+}
+
+/// A failed compute on a backup. The Mac's wording for an unreadable database
+/// ("this macOS version…") would be wrong for an iPhone's.
+fn backup_failure(e: Error) -> String {
+    match e {
+        Error::Source(_) => BackupError::Unsupported.code().to_owned(),
+        other => friendly(other),
+    }
 }
 
 #[tauri::command]
@@ -84,27 +104,110 @@ async fn available_years(tz: Option<String>) -> Result<Vec<i32>, String> {
     .map_err(|e| e.to_string())?
 }
 
+/// Where the messages come from: `"mac"`, or `{ "backup": id }`.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+enum Source {
+    Mac,
+    Backup(String),
+}
+
 #[tauri::command]
 async fn compute_stats(
+    backups: State<'_, Arc<Backups>>,
     opts: StatsOptions,
+    source: Source,
     progress: Channel<Progress>,
 ) -> Result<WrappedStats, String> {
-    let path = db_path()?;
+    // Looked up now, so a backup that isn't open fails before any work.
+    let backup = match &source {
+        Source::Mac => None,
+        Source::Backup(id) => Some(backups.get(id)?),
+    };
     tauri::async_runtime::spawn_blocking(move || {
-        let contacts = contacts_provider();
         let region = region();
         let run = RunContext {
             region: region.as_deref(),
             now: chrono::Utc::now(),
             demo: false,
         };
-        receipts_core::compute_stats(&path, &opts, contacts.as_ref(), &run, &mut |p| {
+        let mut report = |p| {
             let _ = progress.send(p);
-        })
-        .map_err(friendly)
+        };
+        match backup {
+            None => receipts_core::compute_stats(
+                &db_path()?,
+                &opts,
+                contacts_provider().as_ref(),
+                &run,
+                &mut report,
+            )
+            .map_err(friendly),
+            // Names come from the phone's own contacts, never the Mac's.
+            Some(backup) => {
+                report(Progress::Opening);
+                let backup = backup.lock().unwrap_or_else(PoisonError::into_inner);
+                backup
+                    .compute_stats(&opts, &run, &mut report)
+                    .map_err(backup_failure)
+            }
+        }
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+/// The iPhone backups on this Mac.
+#[tauri::command]
+async fn list_backups(backups: State<'_, Arc<Backups>>) -> Result<BackupList, String> {
+    let backups = Arc::clone(&backups);
+    tauri::async_runtime::spawn_blocking(move || {
+        backups.list(&guard::backup_roots(), !guard::use_real_data())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Let the user choose a backup that's somewhere else, in the native folder
+/// dialog. `None` if they cancelled.
+#[tauri::command]
+async fn pick_backup_folder(
+    app: tauri::AppHandle,
+    backups: State<'_, Arc<Backups>>,
+) -> Result<Option<BackupEntry>, String> {
+    let backups = Arc::clone(&backups);
+    tauri::async_runtime::spawn_blocking(move || {
+        let Some(picked) = app.dialog().file().blocking_pick_folder() else {
+            return Ok(None);
+        };
+        let path = picked.into_path().map_err(|e| e.to_string())?;
+        backups.add_folder(path).map(Some)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Unlock a backup and read its messages into memory. The password is used
+/// here and our copy wiped; it's never stored, logged or sent back.
+#[tauri::command]
+async fn open_backup(
+    backups: State<'_, Arc<Backups>>,
+    id: String,
+    password: Option<String>,
+) -> Result<OpenedBackup, String> {
+    let password = password.map(Zeroizing::new);
+    let backups = Arc::clone(&backups);
+    tauri::async_runtime::spawn_blocking(move || {
+        backups.open(&id, password.as_ref().map(|p| p.as_str()), None)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Drop the open backup from memory.
+#[tauri::command]
+fn close_backup(backups: State<'_, Arc<Backups>>) {
+    backups.close();
 }
 
 /// The kinds of file the app saves: the exported video and the image.
@@ -238,9 +341,10 @@ pub fn run() {
         let _ = tracing_subscriber::fmt().with_target(false).try_init();
     }
     tauri::Builder::default()
-        // Used from Rust only (by `save_file`); no dialog permissions are
-        // granted to the front end.
+        // Used from Rust only (by `save_file` and `pick_backup_folder`); no
+        // dialog permissions are granted to the front end.
         .plugin(tauri_plugin_dialog::init())
+        .manage(Arc::new(Backups::default()))
         .invoke_handler(tauri::generate_handler![
             access_status,
             request_contacts,
@@ -249,7 +353,11 @@ pub fn run() {
             save_file,
             open_privacy_settings,
             relaunch,
-            log_smoke
+            log_smoke,
+            list_backups,
+            pick_backup_folder,
+            open_backup,
+            close_backup
         ])
         .run(tauri::generate_context!())
         .expect("error while running Read Receipts");
@@ -257,7 +365,23 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::safe_file_name;
+    use super::{Error, Source, backup_failure, safe_file_name};
+    use receipts_core::source::SourceError;
+
+    #[test]
+    fn a_backup_that_cant_be_read_gets_the_iphone_message() {
+        let e = Error::Source(SourceError::Unsupported("x".into()));
+        assert_eq!(backup_failure(e), "backup/unsupported");
+    }
+
+    /// The shapes `computeStats` in `src/lib/api.ts` sends.
+    #[test]
+    fn reads_the_message_source() {
+        let read = |json| serde_json::from_str::<Source>(json);
+        assert!(matches!(read(r#""mac""#), Ok(Source::Mac)));
+        assert!(matches!(read(r#"{"backup":"b1"}"#), Ok(Source::Backup(id)) if id == "b1"));
+        assert!(read(r#"{"path":"/tmp"}"#).is_err());
+    }
 
     #[test]
     fn accepts_plain_export_names() {

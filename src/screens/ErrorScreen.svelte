@@ -5,10 +5,12 @@
   interface Props {
     error: FriendlyError
     onRetry(): void
+    /** Set when reading an iPhone backup: go back and choose one. */
+    onPickBackup?(): void
     onDemo(): void
     onBack(): void
   }
-  let { error, onRetry, onDemo, onBack }: Props = $props()
+  let { error, onRetry, onPickBackup, onDemo, onBack }: Props = $props()
 
   let failed = $state('')
   async function attempt(fn: () => Promise<void>) {
@@ -28,6 +30,8 @@
     {#if error.kind === 'permission'}
       <button class="btn" onclick={() => attempt(() => openPrivacySettings('fullDiskAccess'))}>Open System Settings</button>
       <button class="btn secondary" onclick={() => attempt(relaunch)}>Relaunch</button>
+    {:else if error.kind === 'backup' && onPickBackup}
+      <button class="btn" onclick={onPickBackup}>Pick a backup</button>
     {:else if error.kind !== 'unsupported' && error.kind !== 'missing'}
       <button class="btn" onclick={onRetry}>Try again</button>
     {/if}

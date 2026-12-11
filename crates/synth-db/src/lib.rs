@@ -1,11 +1,14 @@
 //! Synthetic Messages data for tests and demo mode. Every person, number and
 //! message here is made up: fake names, 555-01xx numbers, `example.com` emails.
 //!
-//! [`generate`] writes three files:
+//! [`generate`] writes:
 //! - `synthetic.db`: a chat.db-shaped database (schema in `schema.sql`);
 //! - `expected.json`: the planted facts ([`Expected`]) the engine must find;
-//! - `contacts.json`: fake contact cards for the `FakeContacts` provider.
+//! - `contacts.json`: fake contact cards for the `FakeContacts` provider;
+//! - `backup/` and `backup-encrypted/`: the same messages and contacts as
+//!   iPhone backups (see [`backup`]).
 
+pub mod backup;
 pub mod rng;
 pub mod story;
 pub mod typedstream;
@@ -126,7 +129,7 @@ pub struct Expected {
     pub uncontacted_name: String,
 }
 
-/// Generate the story and write all three files into `dir`.
+/// Generate the story and write all the fixtures into `dir`.
 pub fn generate(dir: &Path) -> Result<Expected, Box<dyn std::error::Error>> {
     std::fs::create_dir_all(dir)?;
     let story = Story::generate();
@@ -137,9 +140,11 @@ pub fn generate(dir: &Path) -> Result<Expected, Box<dyn std::error::Error>> {
         dir.join("expected.json"),
         serde_json::to_string_pretty(&expected)? + "\n",
     )?;
+    let contacts = story.contacts();
     std::fs::write(
         dir.join("contacts.json"),
-        serde_json::to_string_pretty(&story.contacts())? + "\n",
+        serde_json::to_string_pretty(&contacts)? + "\n",
     )?;
+    backup::write_fixtures(dir, &dir.join("synthetic.db"), &contacts)?;
     Ok(expected)
 }

@@ -32,3 +32,15 @@ export function releaseFrom(env: Record<string, string | undefined>): Release | 
   }
   return { version, bytes }
 }
+
+/** The first version that can wrap an iPhone backup. */
+export const IPHONE_SINCE = '0.2.0'
+
+/**
+ * Does the version the Download button gives out wrap iPhone backups? The pages
+ * only mention it once it does, however early the copy is merged.
+ */
+export function hasIphoneBackup(release: Release | null): boolean {
+  if (!release) return false
+  return release.version.localeCompare(IPHONE_SINCE, 'en', { numeric: true }) >= 0
+}

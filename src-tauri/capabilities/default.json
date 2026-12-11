@@ -12,6 +12,10 @@
     "allow-save-file",
     "allow-open-privacy-settings",
     "allow-relaunch",
+    "allow-list-backups",
+    "allow-pick-backup-folder",
+    "allow-open-backup",
+    "allow-close-backup",
     "allow-log-smoke"
   ]
 }

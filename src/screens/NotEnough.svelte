@@ -3,7 +3,8 @@
   import { MIN_MESSAGES } from '../lib/slides/registry'
   import { fmt } from '../lib/look/text'
 
-  let { onBack }: { onBack(): void } = $props()
+  /** `fromBackup`: these messages came from an iPhone backup. */
+  let { fromBackup = false, onBack }: { fromBackup?: boolean; onBack(): void } = $props()
 </script>
 
 <main>
@@ -12,6 +13,12 @@
     A recap needs at least {fmt(MIN_MESSAGES)} messages in the year, and there weren't quite that many. Try another
     year, or come back after a few more texts.
   </p>
+  {#if fromBackup}
+    <p>
+      Expected more? A backup only has what’s stored on the iPhone. Messages it has already cleared out (see Settings →
+      Apps → Messages → Keep Messages) or hasn’t downloaded from iCloud aren’t in it.
+    </p>
+  {/if}
   <button onclick={onBack}>Back</button>
 </main>
 

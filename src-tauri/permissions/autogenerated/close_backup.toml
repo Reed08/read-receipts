@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-close-backup"
+description = "Enables the close_backup command without any pre-configured scope."
+commands.allow = ["close_backup"]
+
+[[permission]]
+identifier = "deny-close-backup"
+description = "Denies the close_backup command without any pre-configured scope."
+commands.deny = ["close_backup"]

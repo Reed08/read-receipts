@@ -21,7 +21,7 @@ Follow `docs/ADDING_A_SLIDE.md`. A slide's frame is a pure function of `t` (no `
 ## Commands
 - `pnpm verify`: everything that has to pass before you call anything done (types, lint, tests, build)
 - `pnpm test` (vitest) · `pnpm check` (svelte-check + tsc) · `cargo test --workspace`
-- `pnpm synth`: regenerate the synthetic DB, expected facts, fake contacts and demo stats in `fixtures/` (run once after a fresh clone; also updates the insta snapshot)
+- `pnpm synth`: regenerate the synthetic DB, expected facts, fake contacts, fake iPhone backups (password `fixture`) and demo stats in `fixtures/` (run once after a fresh clone; also updates the insta snapshot)
 - `pnpm gen:types`: regenerate `src/lib/stats/types.ts` after changing `crates/receipts-core/src/stats.rs`
 - `pnpm dev:web`: slides in a browser with demo stats · `pnpm tauri dev`: app with the synthetic DB
 - `pnpm dev:site` / `pnpm build:site`: the website in `site/` (see `site/README.md`)

@@ -46,6 +46,9 @@ fn generate() -> String {
         Progress::decl(&cfg),
         AccessStatus::decl(&cfg),
         ContactsStatus::decl(&cfg),
+        BackupEntry::decl(&cfg),
+        BackupList::decl(&cfg),
+        OpenedBackup::decl(&cfg),
     ];
     let mut out = String::from(
         "// Generated from crates/receipts-core/src/stats.rs by ts-rs. Do not edit.\n// Regenerate with `pnpm gen:types`.\n\n",

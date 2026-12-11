@@ -26,3 +26,19 @@ The synthetic database can't prove the app works on a real Messages history. Bef
 ## What to report back
 
 Counts and timings only, never names, numbers or message text: number of messages in the year, seconds to crunch, which step failed (if any), and your macOS version.
+
+# iPhone backup
+
+For any release that changes backup reading. Same rules: a release build, your own iPhone, counts only. A backup is a full copy of the phone, so delete it when you're done (step 7).
+
+Note first whether **Messages in iCloud** is on (iPhone → Settings → your name → iCloud → Messages).
+
+1. **Unencrypted backup.** Plug the iPhone in, open Finder, click it, choose *Back up all of the data on your iPhone to this Mac*, leave *Encrypt local backup* off, and click *Back Up Now*. Send yourself one message just before you start.
+2. In the app: *Wrap an iPhone instead* → *My backup is ready* → Full Disk Access. The backup is listed with the right device name, iOS version and date, and no lock.
+3. Open it, wrap the same year you wrapped from the Mac, and compare the totals. The backup may have more (green-bubble texts) or fewer (messages the phone has cleared out). A big gap is worth reporting.
+4. **Newest messages.** Check that the busiest recent day, or the end date of a streak, includes the days just before the backup.
+5. **Names** come from the phone's contacts. *Leave someone out* still works.
+6. **Encrypted backup.** In Finder, tick *Encrypt local backup*, set a password, and back up again. The app shows a lock. A wrong password says so; the right one opens it. Note how long unlocking takes, and the app's peak memory in Activity Monitor.
+7. **Delete the backup:** Finder → the iPhone → *Manage Backups…* → right-click → *Delete Backup*.
+
+Report: messages in the year from the Mac and from the backup, whether Messages in iCloud is on, seconds to unlock and to crunch, peak memory, iOS version, and any step that failed.

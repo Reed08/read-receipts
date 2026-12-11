@@ -8,7 +8,13 @@ publish.workspace = true
 
 [dependencies]
 imessage-database.workspace = true
+crabapple.workspace = true
+plist.workspace = true
+aes-kw.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 chrono.workspace = true
 chrono-tz.workspace = true
+
+[dev-dependencies]
+sha1 = "0.11"

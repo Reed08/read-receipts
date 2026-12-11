@@ -1,6 +1,6 @@
-//! Data-path guard. Debug builds refuse to touch the real Messages database
-//! or the real address book unless `IMW_ALLOW_REAL_DATA=1` is set, and default
-//! to the synthetic fixture instead.
+//! Data-path guard. Debug builds refuse to touch the real Messages database,
+//! the real address book or real iPhone backups unless `IMW_ALLOW_REAL_DATA=1`
+//! is set, and default to the synthetic fixtures instead.
 
 use std::path::{Component, Path, PathBuf};
 
@@ -9,7 +9,7 @@ pub const ENV_ALLOW_REAL: &str = "IMW_ALLOW_REAL_DATA";
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum GuardError {
-    #[error("debug builds don't read real Messages or Contacts data; set IMW_DB_PATH to a fixture")]
+    #[error("debug builds don't read real Messages, Contacts or backup data; use the fixtures")]
     RealDataBlocked,
     #[error("could not find the home directory")]
     NoHome,
@@ -26,7 +26,8 @@ pub fn use_real_data() -> bool {
     !cfg!(debug_assertions) || real_data_allowed()
 }
 
-/// `true` if `path` points into `Library/Messages` or the AddressBook store.
+/// `true` if `path` points into `Library/Messages`, the AddressBook store or
+/// the iPhone backup folder (`Application Support/MobileSync`).
 /// Purely lexical: never touches the file system.
 pub fn is_real_data_path(path: &Path) -> bool {
     let parts: Vec<String> = path
@@ -38,7 +39,7 @@ pub fn is_real_data_path(path: &Path) -> bool {
         .collect();
     parts.windows(2).any(|w| {
         w[0] == "library" && w[1] == "messages"
-            || w[0] == "application support" && w[1] == "addressbook"
+            || w[0] == "application support" && (w[1] == "addressbook" || w[1] == "mobilesync")
     })
 }
 
@@ -78,6 +79,17 @@ pub fn fixture_db_path() -> PathBuf {
     fixture_dir().join("synthetic.db")
 }
 
+/// The folders that hold iPhone backups, one subfolder per device: Finder's
+/// in release builds (or with the opt-in), else the fixtures folder, whose
+/// `backup/` and `backup-encrypted/` are synthetic backups.
+pub fn backup_roots() -> Vec<PathBuf> {
+    if use_real_data() {
+        imessage_database::util::dirs::default_backup_roots()
+    } else {
+        vec![fixture_dir()]
+    }
+}
+
 /// Which database to open:
 /// `IMW_DB_PATH` if set; otherwise the real `~/Library/Messages/chat.db` in
 /// release builds (or with the opt-in), else the synthetic fixture.
@@ -108,6 +120,13 @@ mod tests {
         assert!(is_real_data_path(Path::new(
             "/Users/x/Library/Application Support/AddressBook/Sources/a.abcddb"
         )));
+        assert!(is_real_data_path(Path::new(
+            "/Users/x/Library/Application Support/MobileSync/Backup/0000/Manifest.db"
+        )));
+        assert!(is_real_data_path(Path::new(
+            "/Users/x/library/application support/mobilesync"
+        )));
+        assert!(!is_real_data_path(Path::new("fixtures/backup/Manifest.db")));
         assert!(!is_real_data_path(Path::new("fixtures/synthetic.db")));
         assert!(!is_real_data_path(Path::new("/tmp/messages/library.db")));
     }
@@ -153,6 +172,33 @@ mod tests {
         std::fs::write(&plain, b"x").unwrap();
         assert_eq!(check_path_with(&plain, false), Ok(()));
         std::fs::remove_dir_all(base).unwrap();
+    }
+
+    #[test]
+    fn backup_folders_are_blocked_as_given_and_through_a_symlink() {
+        // A stand-in folder structure inside the temp dir; nothing real is touched.
+        let base = std::env::temp_dir().join(format!("guard-backup-{}", std::process::id()));
+        let fake_real = base.join("home/Library/Application Support/MobileSync/Backup/0000");
+        std::fs::create_dir_all(&fake_real).unwrap();
+        let link = base.join("my-iphone");
+        let _ = std::fs::remove_file(&link);
+        std::os::unix::fs::symlink(&fake_real, &link).unwrap();
+
+        assert_eq!(
+            check_path_with(&fake_real, false),
+            Err(GuardError::RealDataBlocked)
+        );
+        assert_eq!(
+            check_path_with(&link, false),
+            Err(GuardError::RealDataBlocked)
+        );
+        assert_eq!(check_path_with(&link, true), Ok(()));
+        std::fs::remove_dir_all(base).unwrap();
+    }
+
+    #[test]
+    fn debug_tests_only_look_for_fixture_backups() {
+        assert_eq!(backup_roots(), vec![fixture_dir()]);
     }
 
     #[test]

@@ -18,7 +18,7 @@ This file is the single source of truth: a fresh session should be able to conti
 | 7. People count ("texted N people") | ✅ done (2026-12-09, merged to `main`). Reviewed and findings fixed; self-chats are ignored; the user approved the two slides |
 | 8. Project website (`readreceipts.reed920.xyz`) | ✅ done (2026-12-09, merged to `main`). The user approved the look; reviewed and findings fixed. Custom domain set up, HTTPS enforced |
 | Release v0.1.0 | ✅ **published 2026-12-10** (unsigned): https://github.com/Reed08/read-receipts/releases/tag/v0.1.0. The site switched to the download automatically; the `rc` release and tag are deleted |
-| 9. Wrap an iPhone backup | 📝 planned (2026-12-10, §8 M9). Next: **Sonnet, high**, in a new thread on branch `m9-iphone-backup` |
+| 9. Wrap an iPhone backup | ✅ done (2026-12-11, merged to `main`, not yet released). Code and security reviews done and findings fixed; the user tested it and reports it working. **v0.2.0 is not released yet** (§10) |
 
 ### Decisions
 - ~~D1: Name~~ **Decided 2026-12-08: "Read Receipts".** "iMessage" (Apple) and "Wrapped" (Spotify) are trademarks, so neither goes in the product name. They may appear only as plain description, e.g. "your year in iMessages", plus a non-affiliation disclaimer in the README. Use these identifiers everywhere:
@@ -45,7 +45,7 @@ This file is the single source of truth: a fresh session should be able to conti
 4. **Bonus Round** (opt-in after the finale): text-based slides and the interactive game.
 5. **Share:** MP4 (1080×1920, rendered frame by frame): the ≤ 60 s highlight by default, or the full show or a custom pick of slides; a PNG of any slide (Summary Card by default); names-redaction choice.
 6. **Demo mode:** the whole experience runs on bundled fake data, with no permissions needed.
-7. **iPhone backup mode** (M9, planned): wrap an iPhone from a local Finder backup on any Mac, unencrypted or encrypted.
+7. **iPhone backup mode** (M9): wrap an iPhone from a local Finder backup on any Mac, unencrypted or encrypted.
 
 ---
 
@@ -57,7 +57,8 @@ repo/
 ├─ package.json               # pnpm; scripts below
 ├─ crates/
 │  ├─ receipts-core/             # PURE Rust lib, no Tauri. Source → normalize → engine → WrappedStats
-│  │  ├─ src/source/          #   imessage-database adapter → Vec<NormMsg> (only place that touches chat.db)
+│  │  ├─ src/source/          #   imessage-database adapter → Vec<NormMsg> (only place that queries a Messages db)
+│  │  ├─ src/backup/          #   iPhone backups → an in-memory Db + the phone's contacts (list, decrypt, open)
 │  │  ├─ src/contacts/        #   ContactsProvider trait + FakeContacts (fixture JSON) + matching/normalization
 │  │  ├─ src/engine/          #   one module per stat family, pure fns over &[NormMsg]
 │  │  └─ src/stats.rs         #   WrappedStats (serde + ts-rs derive → src/lib/stats/types.ts)
@@ -83,7 +84,8 @@ repo/
 - `access_status() -> {fullDiskAccess, contacts: granted|denied|notDetermined}`
 - `request_contacts() -> status`
 - `available_years() -> [i32]`
-- `compute_stats(opts: StatsOptions, progress: Channel<Progress>) -> WrappedStats`
+- `compute_stats(opts: StatsOptions, source: 'mac' | {backup: id}, progress: Channel<Progress>) -> WrappedStats`
+- `list_backups() -> {needsAccess, backups: BackupEntry[], usingFixture}`, `pick_backup_folder() -> BackupEntry | null` (native dialog), `open_backup(id, password?) -> {years, encrypted}`, `close_backup()`. The front end refers to backups by id, never by path.
 - `save_file(bytes, suggestedName)` via the dialog + fs plugins (scoped to the user-chosen path)
 - `open_privacy_settings(pane)` opens the Full Disk Access or Contacts pane of System Settings (`x-apple.systempreferences:…`, a local URL scheme, not network; `pane` is a fixed enum, never a URL)
 - `relaunch()` (process plugin), needed after FDA is granted
@@ -124,7 +126,7 @@ repo/
 - **Recently deleted** rows (`chat_recoverable_message_join`) are not counted; the source reads with `Capabilities::without_derived_features()` (see Decision log).
 - **Chats with no `chat_handle_join` rows** take their participants from their messages' handles. A chat whose handles are all short codes/businesses is skipped entirely, including my replies to them.
 - **Available years** are the local years that actually contain messages (gaps stay gaps).
-- **Phone region** comes from the first preferred locale that names a 2-letter region (`zh-Hans-CN` → CN). With no region, numbers without a `+` are kept as bare digits, never given a guessed country code.
+- **Phone region** comes from the first preferred locale that names a 2-letter region (`zh-Hans-CN` → CN). With no region, numbers without a `+` are kept as bare digits, never given a guessed country code. For an iPhone backup, the country of the phone's own number (`Info.plist` "Phone Number") comes first, since the Mac may be someone else's; the Mac's locale is the fallback.
 - **Personality** evidence uses only my messages (Night Owl = share of *my* messages sent 00:00–04:59). The 3 AM Club slide counts both sides.
 - **Words and characters** leave out links.
 - **People texted** (`totals.people`): distinct merged people with a counted message in a 1:1 (either direction), plus anyone who sent one in a group where I also sent one. Silent members, groups I never spoke in and tapbacks don't count.
@@ -405,6 +407,13 @@ The same filters as everything else apply: businesses, short codes and spam chat
 **Done when:** `pnpm verify` is green, the user approves the look, the site builds in CI, and (after the user's steps) `https://readreceipts.reed920.xyz` serves it over HTTPS with the button showing "Coming soon" until v0.1.0 is published.
 
 ### M9: Wrap an iPhone backup
+**Result (2026-12-10):** all seven scope items built on `m9-iphone-backup`; `pnpm verify` green (356 TS tests; the planted facts pass through both fixture backups, giving stats identical to `synthetic.db` + `contacts.json`). No M9 decision had to change. Checked: the whole flow in headless WebKit on the production build under the app's CSP and a frozen `Object.prototype`, with `invoke` bridged to the real `backups.rs` and core (screenshots read by Claude); and the real IPC in `pnpm tauri dev` with a temporary script (both fixture backups and the Mac source give 14,735 sent, 25 people; wrong password and closed-backup errors arrive as codes). `cargo deny check licenses` passes and there's one `libsqlite3-sys`. **Not verified:** anything on a real iPhone backup, the native folder picker (needs a click), the Full Disk Access prompt for the backup folder.
+**Spike results:**
+- **WAL:** local backups don't include `-wal` files; the backup process commits them into the database ([DFRWS 2023](https://arxiv.org/abs/2404.12808), iPhone 8 / iOS 16, encrypted and unencrypted). So no WAL-applying code. The copy's header still says WAL mode, which an in-memory database can't be, so bytes 18–19 are set to 1 (SQLite's documented workaround). The real-data check covers "are the newest messages there".
+- **`crabapple` 0.4.8:** `Backup::open` is unusable here: for an encrypted backup it writes the decrypted `Manifest.db` to `$TMPDIR/crabapple-Manifest.db`, and for an unencrypted one it opens `Manifest.db` read-write. We use only `ManifestData::from_plist` and `Manifest::from_manifest_data` (keybag parsing, password check) and do the rest in `backup/decrypt.rs`. **Don't "simplify" this back to `Backup::open`.** It can't wrap keys publicly, so `synth-db` writes the fixture keybag itself and tests round-trip it through crabapple's parser.
+- **Address book:** `ABPerson(First, Last, Nickname)` joined to `ABMultiValue(record_id, property, value)`; property 3 = phone, 4 = email (public iOS-backup SQL; never from a real address book).
+- **Messages in iCloud:** still unconfirmed for local backups; the copy says "a backup only has what's stored on the iPhone". The real-data check notes whether it's on.
+
 **Why:** people with an iPhone but no Mac of their own (or whose Mac doesn't have their messages) can't use the app today. Planned 2026-12-10 at the user's request; Windows support is out of scope.
 **What's possible (researched 2026-12-10):**
 - **On the iPhone itself: impossible.** iOS gives no app (App Store or sideloaded) access to Messages history; only a jailbreak could, and we won't ask for that.
@@ -574,16 +583,23 @@ Then release **v0.2.0**, with an `-rc` dry run first.
 | 2026-12-10 | **Release dry run `v0.1.0-rc.1`:** Release (10 min), CI and Website runs all green. The draft is marked prerelease, with `Read.Receipts_0.1.0_universal.dmg`, `Read-Receipts.dmg` (identical, 15.4 MB), `SHA256SUMS.txt` (matches) and a `Read.Receipts_universal.app.tar.gz` (tauri-action's default; harmless). Inspected without launching: bundle id `xyz.reed920.readreceipts`, version 0.1.0, min macOS 14.0, universal (x86_64 + arm64), ad-hoc signed with hardened runtime, the Contacts entitlement and usage string present, Gatekeeper rejects it (expected: unsigned). The live site still says Coming soon, and the latest-download link 404s until v0.1.0 is published (expected). |
 | 2026-12-10 | **M9 planned: wrap an iPhone backup.** There's no way to read Messages on the iPhone itself or from a plugged-in iPhone without a backup, so a local Finder backup on any Mac is the source. `crabapple` (GPL-3.0+, same `rusqlite =0.41.1` as `imessage-database`) decrypts encrypted backups. Both files are read into memory (rusqlite `deserialize`); nothing is written to disk, and the backup is never changed or deleted by the app. Names come from the backup's address book, not the Mac's Contacts. Windows is out of scope. |
 | 2026-12-10 | **v0.1.0 published** (unsigned). Releases keep only `Read-Receipts.dmg` + `SHA256SUMS.txt`: the release step deletes every other asset (tauri-action's versioned DMG and `.app.tar.gz`). |
+| 2026-12-10 | **M9, reading a backup:** both files are read into a `Vec` (decrypted in place, so there's one copy) and handed to `sqlite3_deserialize` read-only; `MemoryDb` in `source.rs` owns the bytes and the connection together, and holds the only `unsafe`. Every connection, the live `chat.db` too, sets `temp_store = MEMORY`: SQLite would otherwise spill a large sort of message rows to a temp file. |
+| 2026-12-10 | **M9, how long a backup stays open:** from unlock until the final stats, because leaving someone out computes again and the password isn't kept. Added `close_backup` for that; it also runs on back, cancel-while-opening, start over and demo. Backup errors cross IPC as codes (`backup/wrong-password`) that `flow/errors.ts` explains. |
+| 2026-12-10 | **Svelte 5 gotcha:** in `onDestroy`, reading `$state` gives the value from *before* the update that destroys the component. The password screen's "still unlocking?" check read true after success and closed the backup it had just opened; use a plain variable for that (caught by the browser flow test). |
+| 2026-12-10 | **M9 website copy is gated:** the iPhone text on the site appears only when the latest release is ≥ 0.2.0 (`hasIphoneBackup` in `site/build/config.ts`), so merging before releasing can't advertise it. |
+| 2026-12-10 | **M9 reviews:** the security review found nothing; the code review's 8 findings are fixed, each Rust one with a test. A damaged `Manifest.plist` is `Damaged` on open (listing still tolerates it); an unreadable subfolder is skipped, and only an unreadable *root* means "needs Full Disk Access"; an unreadable address book is never fatal; a file the index lists but the disk lacks is `Incomplete`; backup phone numbers use the phone's region; permission errors offer "Allow access"; a hand-picked folder shows "Opening…". The site no longer says derived keys are wiped: crabapple leaves its intermediate PBKDF2 output (and, on a wrong password, the main key) in freed memory. |
 
 ## 10. Next steps
-**State (2026-12-10):** **v0.1.0 is out.** M1–M8 merged and pushed. The website (`https://readreceipts.reed920.xyz`) shows "Download for Mac · Version 0.1.0 · 15 MB"; the download link, `SHA256SUMS.txt`, the demo's end card and the tech page's checksum link all point at the release. Releases now keep only `Read-Receipts.dmg` and `SHA256SUMS.txt` (`release.yml` removes tauri-action's extra files).
+**State (2026-12-10):** **v0.1.0 is out.** M1–M8 merged and pushed; M9 merged (not yet pushed or released). The website (`https://readreceipts.reed920.xyz`) shows "Download for Mac · Version 0.1.0 · 15 MB"; the download link, `SHA256SUMS.txt`, the demo's end card and the tech page's checksum link all point at the release. Releases now keep only `Read-Receipts.dmg` and `SHA256SUMS.txt` (`release.yml` removes tauri-action's extra files).
 
 **Possibly still open (unconfirmed by the user):**
 1. Open the demo in Firefox once, and check a link pasted into Messages shows the preview image.
 2. GitHub → profile Settings → Pages → **Add a verified domain** `reed920.xyz` (TXT record in Cloudflare; prevents domain takeover). The repo's Website field is already set.
 3. Repo → About → a one-line description (currently empty).
 
-**Next: M9, wrap an iPhone backup** (§8). Start a new **Sonnet, high** thread: "Read CLAUDE.md and PLAN.md, then do milestone 9." Its first step is the spike (WAL, `crabapple`'s real API, the address book schema); escalate any of the decisions in M9 that the spike breaks (especially anything that would write message data to disk). Before merging: `/code-review high` + `/security-review`. After merging: the user's real-data check with their own iPhone backup, then a v0.2.0 `-rc` dry run.
+**M9 is merged to `main` (2026-12-11), not released.** The user tested it and reports it working. Left:
+1. **Release v0.2.0** when the user says: bump `version` in `src-tauri/tauri.conf.json` and `package.json`, an `-rc` dry run first (see "Making a release" below). The website's iPhone copy turns on by itself once 0.2.0 is published; until then the site doesn't mention it.
+2. Optional: the "iPhone backup" part of `docs/REAL_DATA_SMOKE_TEST.md` records what to check on a real phone (newest messages present, counts vs. the Mac, an encrypted backup's unlock time and memory), if any of it wasn't covered.
 
 **Later (not planned yet; start an Opus planning thread for any of these):**
 - **Signing and notarization:** an Apple Developer ID, the secrets at the top of `release.yml`, then set `SIGNED = true` in `site/build/config.ts` (removes the "Open Anyway" step and the "I haven't paid Apple yet" copy).

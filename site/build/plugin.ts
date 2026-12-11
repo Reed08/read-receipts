@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import type { Plugin } from 'vite'
-import { DOWNLOAD_URL, releaseFrom, REPO_URL, SIGNED, SITE_URL } from './config.ts'
+import { DOWNLOAD_URL, hasIphoneBackup, releaseFrom, REPO_URL, SIGNED, SITE_URL } from './config.ts'
 import { megabytes, renderHtml } from './html.ts'
 import { tokensCss } from './tokens-css.ts'
 
@@ -12,7 +12,7 @@ const generated = fileURLToPath(new URL('../src/generated/', import.meta.url))
 
 export function sitePlugin(): Plugin {
   const release = releaseFrom(process.env)
-  const flags = { released: release !== null, signed: SIGNED }
+  const flags = { released: release !== null, signed: SIGNED, iphone: hasIphoneBackup(release) }
   const values = {
     siteUrl: SITE_URL,
     repoUrl: REPO_URL,
