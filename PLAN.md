@@ -18,9 +18,10 @@ This file is the single source of truth: a fresh session should be able to conti
 | 7. People count ("texted N people") | ✅ done (2026-12-09, merged to `main`). Reviewed and findings fixed; self-chats are ignored; the user approved the two slides |
 | 8. Project website (`readreceipts.reed920.xyz`) | ✅ done (2026-12-09, merged to `main`). The user approved the look; reviewed and findings fixed. Custom domain set up, HTTPS enforced |
 | Release v0.1.0 | ✅ **published 2026-12-10** (unsigned): https://github.com/Reed08/read-receipts/releases/tag/v0.1.0. The site switched to the download automatically; the `rc` release and tag are deleted |
-| 9. Wrap an iPhone backup | ✅ done (2026-12-11, merged to `main`, not yet released). Code and security reviews done and findings fixed; the user tested it and reports it working. **v0.2.0 is not released yet** (§10) |
-| 10. Replay other years (smoother flow) | ✅ done (2026-12-11, merged to `main`, not yet released). Screens approved by the user; `/code-review high` (6 findings, fixed) and `/security-review` (no findings) done |
-| Signing (Developer ID + notarization) | 🔧 set up 2026-12-11 on `signing-v0.2.0`: the user's Developer ID certificate and the six secrets are in GitHub; the workflow also notarizes the DMG; the site drops "Open Anyway" once 0.2.0 is the latest release. **Not yet proven:** the first signed build is the `v0.2.0-rc.1` dry run |
+| 9. Wrap an iPhone backup | ✅ done (2026-12-11, merged to `main`, released in v0.2.0). Code and security reviews done and findings fixed; the user tested it and reports it working. **v0.2.0 is not released yet** (§10) |
+| 10. Replay other years (smoother flow) | ✅ done (2026-12-11, merged to `main`, released in v0.2.0). Screens approved by the user; `/code-review high` (6 findings, fixed) and `/security-review` (no findings) done |
+| Signing (Developer ID + notarization) | ✅ done (2026-12-11). Releases from 0.2.0 are signed and notarized (app and DMG); the site dropped "Open Anyway" by itself |
+| Release v0.2.0 | ✅ **published 2026-12-12** (signed and notarized): https://github.com/Reed08/read-receipts/releases/tag/v0.2.0. M9 iPhone backups + M10 replay. The site switched by itself: 2 install steps, Version 0.2.0 · 16 MB, the iPhone, other-years and update FAQs |
 
 ### Decisions
 - ~~D1: Name~~ **Decided 2026-12-08: "Read Receipts".** "iMessage" (Apple) and "Wrapped" (Spotify) are trademarks, so neither goes in the product name. They may appear only as plain description, e.g. "your year in iMessages", plus a non-affiliation disclaimer in the README. Use these identifiers everywhere:
@@ -697,19 +698,14 @@ Then release **v0.2.0**, with an `-rc` dry run first.
 | 2026-12-11 | **`v0.2.0-rc.1`, the first signed build:** notarization of the app and of the DMG `Accepted` in minutes; `spctl` accepts both (`source=Notarized Developer ID`), also on the downloaded asset. The user installed it over 0.1.0 from a browser download: no "Open Anyway", only the internet-download prompt; re-granting worked; replaying years worked on the Mac and from an iPhone backup. |
 
 ## 10. Next steps
-**State (2026-12-11):** **v0.1.0 is out.** M1–M8 merged and pushed; M9 and M10 merged (not yet pushed or released); signing set up on `signing-v0.2.0`. The website (`https://readreceipts.reed920.xyz`) shows "Download for Mac · Version 0.1.0 · 15 MB"; the download link, `SHA256SUMS.txt`, the demo's end card and the tech page's checksum link all point at the release. Releases now keep only `Read-Receipts.dmg` and `SHA256SUMS.txt` (`release.yml` removes tauri-action's extra files).
+**State (2026-12-12):** **v0.2.0 is out**, signed and notarized (M9 iPhone backups, M10 replay). Everything is merged and pushed. The website (`https://readreceipts.reed920.xyz`) shows "Download for Mac · Version 0.2.0 · 16 MB" and the 2-step install guide; the download link and `SHA256SUMS.txt` point at the release. Releases keep only `Read-Receipts.dmg` and `SHA256SUMS.txt`.
 
 **Possibly still open (unconfirmed by the user):**
 1. Open the demo in Firefox once, and check a link pasted into Messages shows the preview image.
 2. GitHub → profile Settings → Pages → **Add a verified domain** `reed920.xyz` (TXT record in Cloudflare; prevents domain takeover). The repo's Website field is already set.
 3. Repo → About → a one-line description (currently empty).
 
-**Next: release v0.2.0** (M9 iPhone backups + M10 replay + the first signed build). Version is bumped to 0.2.0 on `signing-v0.2.0`.
-1. Merge `signing-v0.2.0` and push `main`. The site redeploys, but the iPhone, replay and signed copy stays hidden until 0.2.0 is the latest release.
-2. Push the tag `v0.2.0-rc.1`. Check the run: "Notarize the DMG" says `Accepted` (an account's first notarizations can take hours) and "Check Gatekeeper accepts it" passes. Download `Read-Receipts.dmg` from the prerelease and check: it opens with only the "downloaded from the internet" prompt, no "Open Anyway"; `spctl --assess --verbose=2` on the installed app says `Notarized Developer ID`.
-3. The user installs the rc over 0.1.0: Full Disk Access has to be re-granted (− then +; the Access screen and the FAQ say so); check Contacts names still show. Replay a few years on the Mac and from an iPhone backup (M10's last open item, if not already done).
-4. Delete the rc (`gh release delete v0.2.0-rc.1 --cleanup-tag`), push `v0.2.0`, put in the release notes, publish. Then check the live site: 2 install steps, the iPhone and other-years FAQ, `faq-update`.
-If the DMG step fails, the app inside is still notarized; the fallback is to drop the DMG notarization step (users may then see a warning when opening the DMG) and escalate.
+**Release from now on:** every tag on `main` builds signed and notarized (the six `APPLE_*` secrets; the certificate is in the maintainer's login keychain, with Apple's Developer ID intermediates). The first notarizations took ~5 min. If notarization or the Gatekeeper check fails, the run fails before anything is uploaded.
 
 **Later (not planned yet; start an Opus planning thread for any of these):**
 - Ideas and bug reports from users (GitHub issues).
