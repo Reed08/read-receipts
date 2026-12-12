@@ -5,9 +5,11 @@ name: Release
 # with SHA256SUMS.txt, and nothing else. Tags with a suffix (v0.1.0-rc.1,
 # v0.2.0-beta.1) are marked prerelease, so the website ignores them.
 #
-# Signing and notarization are optional: without the secrets below the app is
-# only ad-hoc signed, and users have to allow it in System Settings (see
-# README "Unsigned builds").
+# Releases from 0.2.0 are signed with a Developer ID and notarized: Tauri signs
+# the app and the DMG and notarizes the app; the step after the build notarizes
+# the DMG too, so opening the download raises no Gatekeeper warning either.
+# Without the secrets below (a fork, say) the app is only ad-hoc signed, and
+# users have to allow it in System Settings (README "Signed and notarized").
 #
 # Secrets (Settings → Secrets and variables → Actions):
 #   APPLE_CERTIFICATE            base64 of your "Developer ID Application" .p12
@@ -79,6 +81,40 @@ jobs:
           args: --target universal-apple-darwin
       - name: Check the app's signature
         run: codesign --verify --deep --strict --verbose=2 "target/universal-apple-darwin/release/bundle/macos/Read Receipts.app"
+      # Tauri notarizes and staples the app inside the DMG but not the DMG
+      # itself, and a quarantined, signed DMG without a ticket can make macOS
+      # say "Apple could not verify" before anyone sees the app.
+      - name: Notarize the DMG
+        if: env.HAS_SIGNING == 'true'
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          dmg=(target/universal-apple-darwin/release/bundle/dmg/*.dmg)
+          creds=(--apple-id "$APPLE_ID" --password "$APPLE_PASSWORD" --team-id "$APPLE_TEAM_ID")
+          out=$(xcrun notarytool submit "${dmg[0]}" "${creds[@]}" --wait --timeout 2h --output-format json)
+          id=$(jq -r '.id' <<<"$out")
+          status=$(jq -r '.status' <<<"$out")
+          echo "Notarization $id: $status"
+          if [ "$status" != "Accepted" ]; then
+            xcrun notarytool log "$id" "${creds[@]}" || true
+            exit 1
+          fi
+          xcrun stapler staple "${dmg[0]}"
+      # What a user's Mac checks on a download, for both the app and the DMG.
+      - name: Check Gatekeeper accepts it
+        if: env.HAS_SIGNING == 'true'
+        run: |
+          set -euo pipefail
+          app="target/universal-apple-darwin/release/bundle/macos/Read Receipts.app"
+          dmg=(target/universal-apple-darwin/release/bundle/dmg/*.dmg)
+          xcrun stapler validate "$app"
+          xcrun stapler validate "${dmg[0]}"
+          spctl --assess --type execute --verbose=2 "$app"
+          spctl --assess --type open --context context:primary-signature --verbose=2 "${dmg[0]}"
+          codesign -dvv "$app" 2>&1 | grep -E '^(Authority|TeamIdentifier)='
       # The website links to releases/latest/download/Read-Receipts.dmg, so
       # every release needs the DMG under that fixed name. It and its checksum
       # are the only files a release keeps: tauri-action also uploads a

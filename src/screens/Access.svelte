@@ -96,6 +96,10 @@
       <button class="btn" onclick={openSettings}>Open System Settings</button>
       <button class="btn secondary" onclick={() => relaunch()}>Relaunch</button>
     </div>
+    <p class="muted">
+      Read Receipts already switched on? That can happen after updating from an older version. Select it, click
+      <strong>−</strong>, then add it again with <strong>+</strong>.
+    </p>
     <p class="muted">This only lets the app read on your Mac. It never uses the internet.</p>
   {/if}
   {#if openError}

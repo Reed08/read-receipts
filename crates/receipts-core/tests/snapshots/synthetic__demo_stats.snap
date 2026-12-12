@@ -12,7 +12,7 @@ expression: s
     "rangeEnd": "2026-12-31",
     "includeText": true,
     "demo": true,
-    "engineVersion": "0.1.0"
+    "engineVersion": "0.2.0"
   },
   "people": [
     {

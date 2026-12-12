@@ -1,11 +1,5 @@
 // Facts the pages are built from. Change them here, not in the HTML.
 
-/**
- * Is the released app signed and notarized by Apple? While false, the install
- * guide includes the "Open Anyway" step; set it to true to remove that step.
- */
-export const SIGNED = false
-
 export const SITE_URL = 'https://readreceipts.reed920.xyz'
 export const REPO_URL = 'https://github.com/Reed08/read-receipts'
 /** The release workflow uploads the DMG under this fixed name, so the link never changes. */
@@ -33,6 +27,12 @@ export function releaseFrom(env: Record<string, string | undefined>): Release | 
   return { version, bytes }
 }
 
+/** Is the version the Download button gives out `version` or newer? */
+function since(release: Release | null, version: string): boolean {
+  if (!release) return false
+  return release.version.localeCompare(version, 'en', { numeric: true }) >= 0
+}
+
 /** The first version that can wrap an iPhone backup. */
 export const IPHONE_SINCE = '0.2.0'
 
@@ -41,6 +41,17 @@ export const IPHONE_SINCE = '0.2.0'
  * only mention it once it does, however early the copy is merged.
  */
 export function hasIphoneBackup(release: Release | null): boolean {
-  if (!release) return false
-  return release.version.localeCompare(IPHONE_SINCE, 'en', { numeric: true }) >= 0
+  return since(release, IPHONE_SINCE)
+}
+
+/** The first version signed with a Developer ID and notarized by Apple. */
+export const SIGNED_SINCE = '0.2.0'
+
+/**
+ * Is the version the Download button gives out signed and notarized? Until it
+ * is, the install guide keeps the "Open Anyway" step, so merging the signed
+ * copy before the signed release is published can't drop that step too early.
+ */
+export function isSigned(release: Release | null): boolean {
+  return since(release, SIGNED_SINCE)
 }

@@ -16,6 +16,14 @@ describe('release.yml', () => {
     // One for the signed build, one for the unsigned.
     expect(rules).toEqual(Array(2).fill("${{ contains(github.ref_name, '-') }}"))
   })
+
+  it('notarizes and checks the DMG before uploading it as Read-Receipts.dmg', () => {
+    const steps = [...read('.github/workflows/release.yml').matchAll(/^ {6}- name: (.+)$/gm)].map((m) => m[1])
+    const at = (name: string) => steps.indexOf(name)
+    expect(at('Notarize the DMG')).toBeGreaterThan(at('Build, sign and notarize'))
+    expect(at('Check Gatekeeper accepts it')).toBeGreaterThan(at('Notarize the DMG'))
+    expect(at('Keep only Read-Receipts.dmg and checksums')).toBeGreaterThan(at('Check Gatekeeper accepts it'))
+  })
 })
 
 describe('pages.yml', () => {

@@ -131,6 +131,9 @@
                   <li>Click <strong>Download for Mac</strong>.</li>
                   <li>Open the file that lands in your Downloads folder.</li>
                   <li>Drag <strong>Read Receipts</strong> onto the <strong>Applications</strong> folder.</li>
+                  <!--@if signed-->
+                  <li>Open <strong>Read Receipts</strong> from Applications. Your Mac asks if you’re sure, because it came from the internet. Click <strong>Open</strong>.</li>
+                  <!--@end-->
                 </ol>
               </div>
               <svg class="art" viewBox="0 0 400 280" role="img" aria-label="Drag the Read Receipts icon onto the Applications folder">
@@ -200,6 +203,13 @@
                   <li>Under <strong>Full Disk Access</strong>, switch on <strong>Read Receipts</strong>. (Not in the list? Click <strong>+</strong> and pick it from Applications.)</li>
                   <li>Go back to the app. It usually notices right away and moves on by itself. If your Mac offers to <strong>Quit &amp; Reopen</strong> the app, either button is fine. If it doesn’t move on, click <strong>Relaunch</strong>.</li>
                 </ol>
+                <!--@if signed-->
+                <p class="aside">
+                  <strong>Updating from version 0.1.0?</strong> If Read Receipts is already switched on but the app
+                  doesn’t move on, select it, click <strong>−</strong>, then add it again with <strong>+</strong>.
+                  <a href="#faq-update">Why?</a>
+                </p>
+                <!--@end-->
                 <p class="aside">
                   <strong>Contacts are optional.</strong> Say yes and your recap shows names. Say no and it shows phone
                   numbers, which you can rename. Everything else works the same.
@@ -323,6 +333,17 @@
             <summary>Why does my Mac say Apple couldn’t verify it?</summary>
             <p>Apple charges a yearly fee to check apps, and I haven’t paid it yet. The warning means Apple hasn’t looked at this app. It doesn’t mean Apple found something wrong.</p>
             <p><a href="#install">See how to open it the first time.</a></p>
+          </details>
+          <!--@else-->
+          <details id="faq-update">
+            <summary>I updated, and it asks for access again.</summary>
+            <p>Version 0.2.0 is the first one checked and signed by Apple. To your Mac, that makes it a new app, so the switches you turned on for the old one don’t count anymore, even if they still look on.</p>
+            <ol>
+              <li>Open <strong>System Settings</strong>, then <strong>Privacy &amp; Security</strong>, then <strong>Full Disk Access</strong>.</li>
+              <li>Select Read Receipts and click <strong>−</strong>. Then click <strong>+</strong> and pick it from Applications.</li>
+              <li>If names stopped showing, check that Read Receipts is switched on under <strong>Contacts</strong> too.</li>
+            </ol>
+            <p>You only have to do this once. Later updates keep their access.</p>
           </details>
           <!--@end-->
           <details id="faq-free">
