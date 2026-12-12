@@ -52,7 +52,7 @@ Both use the name style you choose on that screen.
 
 From version 0.2.0, releases are signed with a Developer ID and notarized by Apple, so the app opens like any other download (macOS asks once whether you're sure). To check: `spctl --assess --verbose=2 "/Applications/Read Receipts.app"` should say `accepted` and `source=Notarized Developer ID`.
 
-**Updating from 0.1.0:** 0.1.0 wasn't signed, so to macOS the signed version is a new app, and the Full Disk Access you gave the old one no longer counts, even if the switch still looks on. In System Settings → Privacy & Security → Full Disk Access, select Read Receipts, click **−**, then add it again with **+**. Check Contacts too if names stop showing. Later updates keep their access.
+**Updating from 0.1.0:** 0.1.0 wasn't signed, so to macOS the signed version is a new app, and the permissions you gave the old one no longer count. Switch Full Disk Access back on when the app asks, and allow Contacts again. If the switch already looks on but the app doesn't move on, select Read Receipts, click **−**, then add it again with **+**. Later updates keep their access.
 
 Version 0.1.0 itself, and any build without the signing secrets, isn't notarized: macOS refuses to open it the first time. Try to open it, then go to System Settings → Privacy & Security, scroll down to the message about Read Receipts and click **Open Anyway**. If you'd rather not trust a build, [build it yourself](#build-from-source).
 

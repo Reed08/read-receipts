@@ -205,9 +205,8 @@
                 </ol>
                 <!--@if signed-->
                 <p class="aside">
-                  <strong>Updating from version 0.1.0?</strong> If Read Receipts is already switched on but the app
-                  doesn’t move on, select it, click <strong>−</strong>, then add it again with <strong>+</strong>.
-                  <a href="#faq-update">Why?</a>
+                  <strong>Updating from version 0.1.0?</strong> You’ll need to switch Full Disk Access on again, and
+                  allow Contacts again. <a href="#faq-update">Why?</a>
                 </p>
                 <!--@end-->
                 <p class="aside">
@@ -337,12 +336,12 @@
           <!--@else-->
           <details id="faq-update">
             <summary>I updated, and it asks for access again.</summary>
-            <p>Version 0.2.0 is the first one checked and signed by Apple. To your Mac, that makes it a new app, so the switches you turned on for the old one don’t count anymore, even if they still look on.</p>
+            <p>Version 0.2.0 is the first one checked and signed by Apple. To your Mac, that makes it a new app, so the permissions you gave the old one don’t count anymore.</p>
             <ol>
-              <li>Open <strong>System Settings</strong>, then <strong>Privacy &amp; Security</strong>, then <strong>Full Disk Access</strong>.</li>
-              <li>Select Read Receipts and click <strong>−</strong>. Then click <strong>+</strong> and pick it from Applications.</li>
-              <li>If names stopped showing, check that Read Receipts is switched on under <strong>Contacts</strong> too.</li>
+              <li>In the app, click <strong>Wrap my year</strong>, then <strong>Open System Settings</strong>, and switch <strong>Read Receipts</strong> back on under <strong>Full Disk Access</strong>.</li>
+              <li>When the app asks about Contacts again, click <strong>Allow</strong>.</li>
             </ol>
+            <p>Switch already on, but the app doesn’t move on? Select Read Receipts, click <strong>−</strong>, then add it again with <strong>+</strong>.</p>
             <p>You only have to do this once. Later updates keep their access.</p>
           </details>
           <!--@end-->
